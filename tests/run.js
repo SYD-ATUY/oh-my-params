@@ -1,0 +1,223 @@
+#!/usr/bin/env node
+/*
+ * Tests without dependencies: `node tests/run.js` (or `npm test`).
+ * Fixtures under tests/fixtures/ are invented data only (see tests/fixtures/README.md).
+ */
+"use strict";
+const fs = require("fs");
+const path = require("path");
+const assert = require("assert");
+const ROOT = path.resolve(__dirname, "..");
+const yaml = require(path.join(ROOT, "vendor/js-yaml.min.js"));
+const N = require(path.join(ROOT, "src/nac.js"));
+const { Model } = require(path.join(ROOT, "src/model.js"));
+const S = require(path.join(ROOT, "src/sheets.js"));
+const C = require(path.join(ROOT, "src/checks.js"));
+const X = require(path.join(ROOT, "src/xlsx.js"));
+
+const overrides = yaml.load(fs.readFileSync(path.join(ROOT, "catalog/overrides.yaml"), "utf8"));
+const catalogs = fs.readdirSync(path.join(ROOT, "catalog")).filter((f) => /^nac-aci-.*\.json$/.test(f))
+  .map((f) => JSON.parse(fs.readFileSync(path.join(ROOT, "catalog", f), "utf8")));
+
+let failed = 0, passed = 0;
+function test(name, fn) {
+  try { fn(); passed++; console.log(`  ok   ${name}`); }
+  catch (e) { failed++; console.log(`  FAIL ${name}\n       ${e.message.split("\n").join("\n       ")}`); }
+}
+
+function load(dir, model) {
+  const docs = [];
+  for (const f of fs.readdirSync(dir).filter((x) => /\.ya?ml$/.test(x)).sort()) {
+    for (const d of N.parseYaml(fs.readFileSync(path.join(dir, f), "utf8"), yaml)) docs.push({ doc: d, source: f });
+  }
+  const comb = N.combine(docs, (mp, it, i) => model.label(mp, it, i));
+  const built = S.buildSheets(comb.apic, model, comb.defaults, {});
+  const checks = C.checkAll(comb.apic, model, comb.events, built.unknown);
+  return { comb, sheets: built.sheets, unknown: built.unknown, checks };
+}
+const sheet = (r, p) => r.sheets.find((s) => s.path === p);
+const col = (s, h) => s.columns.findIndex((c) => c.h === h);
+const cellAt = (s, row, h) => { const i = col(s, h); assert.ok(i >= 0, `column ${h} not in ${s.title}: ${s.columns.map((c) => c.h)}`); return s.rows[row][i]; };
+
+for (const catalog of catalogs) {
+  const model = new Model(catalog, overrides);
+  console.log(`catalog nac-aci ${model.version}`);
+
+  // ---------- overrides.yaml がカタログと食い違っていないか（nac-aci の版上げで壊れたら気付けるように） ----------
+  test("overrides: keys / ignore_attrs / default_not_applicable refer to existing lists", () => {
+    const bad = [];
+    for (const sec of ["keys", "ignore_attrs", "default_not_applicable"]) for (const p of Object.keys(overrides[sec] || {})) if (!model.node(p)) bad.push(`${sec}: ${p}`);
+    assert.deepStrictEqual(bad, []);
+  });
+  test("overrides: references point to existing attributes and lists", () => {
+    const bad = [];
+    for (const r of overrides.references) {
+      const i = r.from.lastIndexOf(".");
+      const p = r.from.slice(0, i), a = r.from.slice(i + 1);
+      if (!model.node(p) || !(a in model.attrs(p))) bad.push(`from ${r.from}`);
+      for (const t of [].concat(r.to)) if (!model.isList(t)) bad.push(`to ${t}`);
+    }
+    assert.deepStrictEqual(bad, []);
+  });
+  test("overrides: every tab/group prefix exists in the catalog", () => {
+    const bad = [];
+    for (const t of overrides.tabs) for (const g of t.groups) for (const m of g.match) {
+      if (m === "") continue;
+      const i = m.lastIndexOf(".");
+      const exists = model.node(m) || (i > 0 && m.slice(i + 1) in model.attrs(m.slice(0, i)));
+      if (!exists) bad.push(m);
+    }
+    assert.deepStrictEqual(bad, []);
+  });
+  test("catalog: every defaults path of the module is in the catalog", () => {
+    assert.ok(Object.keys(catalog.nodes).length > 400);
+    for (const p of ["tenants.bridge_domains", "access_policies.vlan_pools", "fabric_policies.pod_policies.date_time_policies", "interface_policies.nodes.interfaces", "node_policies.nodes", "pod_policies.pods"]) {
+      assert.ok(model.isList(p), `${p} should be a list`);
+    }
+  });
+
+  // ---------- YAML ----------
+  test("yaml: !env and !vault are kept as tags, not resolved", () => {
+    const [d] = N.parseYaml("a: !env SECRET_VAR\nb: !vault abc\n", yaml);
+    assert.ok(N.isTag(d.a) && String(d.a) === "!env SECRET_VAR");
+    assert.ok(N.isTag(d.b) && String(d.b) === "!vault abc");
+  });
+  test("yaml: core schema keeps yes/no and dates as strings", () => {
+    const [d] = N.parseYaml("a: yes\nb: 2024-01-01\nc: 0x10\n", yaml);
+    assert.strictEqual(d.a, "yes"); assert.strictEqual(d.b, "2024-01-01");
+  });
+  test("yaml: syntax error carries the line", () => {
+    assert.throws(() => N.parseYaml("a: [1,\n", yaml), (e) => !!e.where);
+  });
+
+  // ---------- 結合（terraform-provider-utils の yaml_merge と同じ規則） ----------
+  const merge = (...docs) => N.combine(docs.map((d, i) => ({ doc: d, source: `f${i}` })));
+  test("merge: list items merge when shared primitives match (not by name only)", () => {
+    const r = merge({ apic: { x: [{ name: "a", v: 1 }] } }, { apic: { x: [{ name: "a", w: 2 }] } });
+    assert.deepStrictEqual(r.apic.x, [{ name: "a", v: 1, w: 2 }]);
+  });
+  test("merge: items with a differing shared primitive are both kept", () => {
+    const r = merge({ apic: { x: [{ name: "a", id: 1 }] } }, { apic: { x: [{ name: "a", id: 2 }] } });
+    assert.strictEqual(r.apic.x.length, 2);
+  });
+  test("merge: scalar list items are appended, duplicates reported", () => {
+    const r = merge({ apic: { x: ["p"] } }, { apic: { x: ["p"] } });
+    assert.deepStrictEqual(r.apic.x, ["p", "p"]);
+    assert.strictEqual(r.events.scalarDuplicates.length, 1);
+  });
+  test("merge: later scalar wins and the conflict is reported", () => {
+    const r = merge({ apic: { a: { b: 1 } } }, { apic: { a: { b: 2 } } });
+    assert.strictEqual(r.apic.a.b, 2);
+    assert.deepStrictEqual(r.events.conflicts.map((c) => [c.path, c.before, c.after]), [["a.b", "1", "2"]]);
+  });
+  test("merge: a list that already has duplicates is concatenated, not merged", () => {
+    const r = merge({ apic: { x: [{ name: "a" }, { name: "a" }] } }, { apic: { x: [{ name: "a", v: 1 }] } });
+    assert.strictEqual(r.apic.x.length, 3);
+    assert.strictEqual(r.events.duplicates.length, 1);
+  });
+  test("merge: map vs list is reported as a shape conflict", () => {
+    const r = merge({ apic: { a: { b: 1 } } }, { apic: { a: [1] } });
+    assert.strictEqual(r.events.shapes.length, 1);
+  });
+  test("merge: null values are ignored", () => {
+    const r = merge({ apic: { a: 1 } }, { apic: { a: null } });
+    assert.strictEqual(r.apic.a, 1);
+  });
+
+  // ---------- サンプル（固有情報なし） ----------
+  const sample = load(path.join(__dirname, "fixtures/sample"), model);
+  test("sample: no checks are raised", () => {
+    assert.deepStrictEqual(sample.checks.map((c) => c.title), []);
+  });
+  test("sample: Tenant and Fabric data are on their tabs, nothing falls into Other except defaults", () => {
+    const tabs = new Set(sample.sheets.map((s) => s.tab));
+    assert.ok(tabs.has("tenant") && tabs.has("fabric"));
+    assert.deepStrictEqual(sample.sheets.filter((s) => s.tab === "other").map((s) => s.id), []);
+  });
+  test("sample: every list in the data has its own sheet", () => {
+    for (const p of ["tenants.bridge_domains.subnets", "tenants.l3outs.node_profiles.interface_profiles.interfaces.bgp_peers", "access_policies.vlan_pools.ranges",
+      "interface_policies.nodes.interfaces", "node_policies.vpc_groups.groups", "fabric_policies.pod_policies.date_time_policies.ntp_servers"]) assert.ok(sheet(sample, p), p);
+  });
+  test("sample: child sheets carry the parent keys", () => {
+    const s = sheet(sample, "tenants.application_profiles.endpoint_groups.static_ports");
+    assert.deepStrictEqual(s.columns.slice(0, 3).map((c) => c.h), ["tenant", "application_profile", "endpoint_group"]);
+    assert.deepStrictEqual(s.rows[0].slice(0, 3).map((c) => c.v), ["TENANT-A", "AP-1", "EPG-WEB"]);
+  });
+  test("sample: omitted values show the module default, marked as default", () => {
+    const s = sheet(sample, "tenants.bridge_domains");
+    const c = cellAt(s, 0, "unknown_unicast");
+    assert.strictEqual(c.d, true); assert.strictEqual(c.v, "flood");
+    assert.strictEqual(cellAt(s, 1, "unicast_routing").d, false);
+  });
+  test("sample: defaults.nac.yaml overrides the module default", () => {
+    const s = sheet(sample, "tenants.application_profiles.endpoint_groups.static_ports");
+    const c = cellAt(s, 0, "deployment_immediacy");
+    assert.strictEqual(c.v, "immediate"); assert.strictEqual(c.d, true);
+  });
+  test("sample: module default is not shown where it does not apply (module with channel)", () => {
+    const s = sheet(sample, "tenants.application_profiles.endpoint_groups.static_ports");
+    const vpcRow = s.rows.findIndex((r) => r[col(s, "channel")].v === "PG-VPC-HOST1");
+    assert.strictEqual(cellAt(s, vpcRow, "module").v, "");
+    assert.strictEqual(cellAt(s, 0, "module").v, "1");
+  });
+  test("sample: secrets are masked, !env tags are shown", () => {
+    const bgp = sheet(sample, "tenants.l3outs.node_profiles.interface_profiles.interfaces.bgp_peers");
+    assert.strictEqual(cellAt(bgp, 0, "password").v, S.MASK);
+    const ip = sheet(sample, "tenants.l3outs.node_profiles.interface_profiles");
+    assert.strictEqual(cellAt(ip, 0, "ospf.auth_key").v, S.MASK);
+    const snmp = sheet(sample, "fabric_policies.pod_policies.snmp_policies");
+    assert.strictEqual(cellAt(snmp, 0, "communities").v, "!env SAMPLE_SNMP_COMMUNITY");
+    const all = JSON.stringify(sample.sheets);
+    assert.ok(!all.includes("sample-not-a-real"), "secret value leaked into a sheet");
+  });
+  test("sample: masking can be turned off", () => {
+    const built = S.buildSheets(sample.comb.apic, model, sample.comb.defaults, { mask: false });
+    assert.ok(JSON.stringify(built.sheets).includes("sample-not-a-real-password"));
+  });
+  test("sample: settings outside lists go to Settings sheets of their group", () => {
+    const sys = sample.sheets.find((s) => s.id === "settings:fabric/system");
+    assert.ok(sys.rows.some((r) => r[0].v === "fabric_policies.fabric_bgp_as" && r[1].v === "65001"));
+    assert.ok(sys.rows.some((r) => r[0].v === "new_interface_configuration"));
+  });
+  test("sample: node_policies.nodes and interface_policies.nodes get distinct titles", () => {
+    const a = sheet(sample, "node_policies.nodes").title, b = sheet(sample, "interface_policies.nodes").title;
+    assert.notStrictEqual(a, b);
+  });
+  test("sample: numbers stay numbers (for Excel)", () => {
+    const s = sheet(sample, "access_policies.vlan_pools.ranges");
+    assert.strictEqual(cellAt(s, 0, "from").n, true);
+  });
+  test("sample: name_suffix adds the APIC name column", () => {
+    const d = { apic: { tenants: { bridge_domains: { name_suffix: "_bd" } } } };
+    const built = S.buildSheets(sample.comb.apic, model, d, {});
+    const s = built.sheets.find((x) => x.path === "tenants.bridge_domains");
+    assert.strictEqual(cellAt(s, 0, "name (APIC)").v, "BD-WEB_bd");
+  });
+  test("sample: workbook sheet names are unique and at most 31 characters", () => {
+    const used = new Set(["表紙", "改版履歴", "目次", "確認事項"]);
+    const names = sample.sheets.map((s) => X.sheetName(s, used));
+    assert.strictEqual(new Set(names.map((n) => n.toLowerCase())).size, names.length);
+    for (const n of names) { assert.ok(n.length <= 31, n); assert.ok(!/[\[\]:*?\/\\]/.test(n), n); }
+  });
+
+  // ---------- 確認事項（意図的に問題を入れたデータ） ----------
+  const issues = load(path.join(__dirname, "fixtures/issues"), model);
+  const ids = new Set(issues.checks.map((c) => c.id));
+  const expectIds = ["dup-scalar", "dup-key", "ref:tenants.bridge_domains.vrf", "ref:tenants.application_profiles.endpoint_groups.bridge_domain",
+    "ref:interface_policies.nodes.interfaces.policy_group", "sp-dup", "sp-path-vlan", "sp-pool", "sp-aaep", "sp-leaf-vlan", "unknown-attr"];
+  for (const id of expectIds) test(`issues: ${id} is detected`, () => assert.ok(ids.has(id), [...ids].join(", ")));
+  test("issues: vPC with reversed node order is the same path", () => {
+    const c = issues.checks.find((x) => x.id === "sp-dup");
+    assert.ok(c.detail.some((d) => d.includes("Node101-102")));
+  });
+  test("issues: pod_id omitted and pod_id: 1 are the same path", () => {
+    const c = issues.checks.find((x) => x.id === "sp-path-vlan");
+    assert.ok(c.detail.some((d) => d.includes("eth1/5 VLAN 120")));
+  });
+  test("issues: contracts are not checked when no contract is defined anywhere", () => {
+    assert.ok(!ids.has("ref:tenants.application_profiles.endpoint_groups.contracts.providers"));
+  });
+}
+
+console.log(`\n${passed} passed, ${failed} failed`);
+process.exit(failed ? 1 : 0);

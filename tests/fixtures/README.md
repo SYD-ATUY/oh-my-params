@@ -1,0 +1,14 @@
+# Test data
+
+Everything here is invented and safe to publish:
+
+- names: `TENANT-A`, `BD-WEB`, `LEAF101`, … (no real customer, site or host names)
+- addresses: documentation ranges only (192.0.2.0/24, 198.51.100.0/24, 203.0.113.0/24) and private ranges for TEP pools
+- secrets: obviously fake strings (`sample-not-a-real-...`) or `!env` tags
+
+Do not copy real `*.nac.yaml` files here, not even partly. `tests/check_public.py` checks this in CI.
+
+| Folder | Purpose |
+|---|---|
+| `sample/` | A small, valid fabric. The tests expect no checks to fire. |
+| `issues/` | Data with intentional problems. The tests expect each check to fire. |

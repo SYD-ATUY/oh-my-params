@@ -1,0 +1,9 @@
+apic:
+  tenants:
+    - name: T1
+      vrfs: [{ name: V1, description: second-file }]
+      application_profiles:
+        - name: AP
+          endpoint_groups:
+            - name: E1
+              physical_domains: [PD-1]

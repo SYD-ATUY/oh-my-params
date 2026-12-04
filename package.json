@@ -1,0 +1,9 @@
+{
+  "name": "oh-my-params-nac-aci",
+  "private": true,
+  "description": "Parameter sheets (Excel) from Network as Code YAML for Cisco ACI",
+  "scripts": {
+    "test": "node tests/run.js && python3 tests/check_public.py",
+    "build": "python3 build.py"
+  }
+}

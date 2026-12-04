@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Oh My Params for NaC-ACI｜Network as Code（ACI）YAML からパラメータシート作成</title>
+<style>
+/*@STYLE@*/
+</style>
+<script>
+  // 描画前にテーマを決める（読み込み直後に一瞬違う配色が見えるのを防ぐため）
+  (function () {
+    var t; try { t = localStorage.getItem("nacs-theme"); } catch (e) {}
+    if (t !== "light" && t !== "dark" && t !== "nac") t = window.matchMedia && matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+    document.documentElement.setAttribute("data-theme", t);
+  })();
+</script>
+</head>
+<body>
+<header>
+  <div class="brand"><span class="brand-mark" aria-hidden="true">N</span><h1>Oh My Params</h1><span class="crumb">for NaC-ACI <span id="toolVersion"></span></span></div>
+  <nav>
+    <button data-tab="tabConvert" class="on">変換結果</button>
+    <button data-tab="tabChecks">確認事項<span class="badge" id="checkBadge">0</span></button>
+    <button data-tab="tabOutput">表紙・Excel 出力</button>
+  </nav>
+  <div class="hdr-right">
+    <span class="chip" id="hdrCatalog" title="シートの元にしたデータモデル（nac-aci モジュールの版）"></span>
+    <span class="chip" id="hdrFiles">0 files</span>
+    <span class="chip" id="hdrRows">0 rows</span>
+    <span class="chip" title="処理はすべてこのブラウザ内で行い、データは外部に送信しません。YAML は保存しません">local only</span>
+    <span class="theme" role="group" aria-label="配色"><button data-theme-set="dark" aria-pressed="false">Dark</button><button data-theme-set="light" aria-pressed="false">Light</button><button data-theme-set="nac" aria-pressed="false">NaC</button></span>
+    <span class="state" id="hdrState">READY</span>
+  </div>
+</header>
+
+<!-- ============ 変換結果 ============ -->
+<section class="tab on" id="tabConvert">
+  <div class="panel">
+    <div class="head"><h2><b>INPUT</b> NaC YAML</h2><button class="b" id="clearAll">すべて外す</button></div>
+    <div class="body">
+      <label class="drop" id="drop" for="file">
+        <b>*.nac.yaml</b> またはフォルダをここにドロップ<br>またはクリックして選択（複数可）
+        <input type="file" id="file" multiple accept=".yaml,.yml,text/yaml,application/yaml" hidden>
+      </label>
+      <div class="sources" id="sources"></div>
+      <div class="opts">
+        <label><input type="checkbox" id="optMask" checked> 秘密の値（パスワード・鍵など）を伏せる</label>
+        <label><input type="checkbox" id="optDefaults" checked> 既定値だけの列も表示する</label>
+        <label id="catalogRow" hidden>データモデル <select id="optCatalog"></select></label>
+      </div>
+      <label class="f" for="paste">または貼り付け</label>
+      <textarea id="paste" spellcheck="false" placeholder="apic:&#10;  tenants:&#10;  - name: …"></textarea>
+      <div class="hint">
+        ・ファイルは <b>上から順に</b> 結合します（NaC と同じ規則。後のファイルの値が優先）。フォルダはパスの昇順です。<br>
+        ・<code>defaults.nac.yaml</code>（<code>defaults:</code> を含む文書）を一緒に読み込むと、既定値をその内容で上書きします。<br>
+        ・YAML で省略した項目は NaC の既定値で埋め、<i>灰色斜体</i>で表示します。<br>
+        ・<code>!env</code> / <code>!vault</code> は値を解決せず、そのまま表示します。
+      </div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="head">
+      <h2 style="--dot:var(--accent)"><b>SHEETS</b> パラメータシート</h2>
+      <button class="b" id="copyTsv" title="表示中のシートを Excel に貼り付けられる形式でコピーします">TSV コピー</button>
+    </div>
+    <div class="tabsbar" id="tabsbar"></div>
+    <div class="groupbar" id="groupbar"></div>
+    <div class="sheetbar" id="sheetbar"></div>
+    <div class="toolrow"><input type="search" id="filter" placeholder="このシートを絞り込み（部分一致）"><span class="path" id="sheetPath"></span></div>
+    <div class="status" id="status">YAML を読み込んでください。</div>
+    <div id="out"><div class="empty"><b>NaC の YAML を読み込むと、ここにシートが表示されます</b>左のエリアにファイルやフォルダをドロップするか、内容を貼り付けてください。</div></div>
+  </div>
+</section>
+
+<!-- ============ 確認事項 ============ -->
+<section class="tab" id="tabChecks">
+  <div class="panel">
+    <div class="head"><h2 style="--dot:var(--red)"><b>CHECKS</b> 確認事項</h2><span class="chip">読み込んだデータの範囲で確認</span></div>
+    <div class="body" id="checks"><div class="empty"><b>確認事項はありません</b>YAML を読み込むと、参照切れや Static Port の重複などを確認します。</div></div>
+  </div>
+</section>
+
+<!-- ============ 表紙・出力 ============ -->
+<section class="tab" id="tabOutput">
+  <div class="panel">
+    <div class="head"><h2><b>COVER</b> 文書情報</h2><span class="chip">表紙</span></div>
+    <div class="body">
+      <label class="f" style="margin-top:0">文書名</label><input type="text" data-doc="title" placeholder="例：ACI 詳細設計書 パラメータシート">
+      <div class="grid2">
+        <div><label class="f">顧客名</label><input type="text" data-doc="customer"></div>
+        <div><label class="f">案件名</label><input type="text" data-doc="project"></div>
+        <div><label class="f">文書番号</label><input type="text" data-doc="docNo"></div>
+        <div><label class="f">版数</label><input type="text" data-doc="version" placeholder="1.0"></div>
+        <div><label class="f">作成日</label><input type="date" data-doc="date"></div>
+        <div><label class="f">作成者</label><input type="text" data-doc="author"></div>
+        <div><label class="f">作成会社</label><input type="text" data-doc="company"></div>
+        <div><label class="f">フォント</label><select data-doc="font"><option>Meiryo UI</option><option>メイリオ</option><option>游ゴシック</option><option>MS Pゴシック</option><option>BIZ UDPゴシック</option></select></div>
+      </div>
+      <div style="display:flex;align-items:center;margin-top:18px"><h2 class="section-title" style="--dot:var(--accent)"><b>REVISIONS</b> 改版履歴</h2><button class="b" id="revAdd">行を追加</button></div>
+      <table class="list" id="revTable"><thead><tr><th style="width:52px">版数</th><th style="width:128px">改訂日</th><th>改訂内容</th><th style="width:76px">作成者</th><th style="width:34px"></th></tr></thead><tbody></tbody></table>
+    </div>
+  </div>
+  <div class="panel">
+    <div class="head">
+      <h2 style="--dot:var(--accent)"><b>EXPORT</b> 出力するシート</h2>
+      <button class="b" id="selAll">全選択</button><button class="b" id="selNone">全解除</button>
+      <button class="b primary" id="exportXlsx">Excel 出力（.xlsx）</button>
+    </div>
+    <div class="status" id="outStatus">出力順：表紙 → 改版履歴 → 目次 → 下のシート（Tenant → Fabric） → 確認事項</div>
+    <div class="body">
+      <table class="list" id="outTable"><thead><tr><th style="width:40px">出力</th><th>シート</th><th style="width:120px">件数</th></tr></thead><tbody></tbody></table>
+      <label style="display:flex;gap:8px;align-items:center;margin-top:14px;font-size:13px"><input type="checkbox" id="incChecks"> 確認事項もシートとして出力する（社内レビュー用）</label>
+      <div class="secnote" id="maskNote"></div>
+    </div>
+  </div>
+</section>
+
+<div class="toast" id="toast"></div>
+<!--@SCRIPTS@-->
+</body>
+</html>

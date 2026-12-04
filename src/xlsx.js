@@ -1,0 +1,189 @@
+/*
+ * ブック（表紙・改版履歴・目次・各シート・確認事項）を ExcelJS で組み立てる。
+ * 既定値由来のセルは灰色の斜体にし、明示値と見分けられるようにする。
+ * 書式の決定はこのファイルに閉じる（納品書式の変更はここだけ直せばよい）。
+ */
+(function (root) {
+  "use strict";
+
+  const HEADER_FILL = { type: "pattern", pattern: "solid", fgColor: { argb: "FFDCE6F1" } };
+  const LABEL_FILL = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF2F2F2" } };
+  const SECTION_FILL = { type: "pattern", pattern: "solid", fgColor: { argb: "FFE7EEF7" } };
+  const THIN = { style: "thin", color: { argb: "FF808080" } };
+  const BORDER = { top: THIN, left: THIN, bottom: THIN, right: THIN };
+  const DEFAULT_COLOR = "FF7F7F7F";
+  const EXCEL_MAX_CELL = 32767;
+  const PREFIX = { tenant: "T-", fabric: "F-", other: "O-" };
+
+  const styleRange = (ws, r1, c1, r2, c2, style) => {
+    for (let r = r1; r <= r2; r++) for (let c = c1; c <= c2; c++) Object.assign(ws.getCell(r, c), style);
+  };
+  const quoteSheet = (n) => "'" + n.replace(/'/g, "''") + "'";
+  const width = (s) => Math.max(0, ...String(s).split("\n").map((l) => [...l].reduce((w, ch) => w + (ch.charCodeAt(0) > 0xff ? 2 : 1), 0)));
+
+  // シート名：31 文字以内・禁止文字なし・大文字小文字を区別せず一意
+  function sheetName(sheet, used) {
+    const pre = PREFIX[sheet.tab] || "O-";
+    const segs = sheet.title.split(" / ");
+    const cands = [segs.join("-"), segs.slice(-2).join("-"), segs.slice(-1).join("-")].map((t) => (pre + t).replace(/[\[\]:*?\/\\]/g, "_"));
+    let base = cands.find((c) => c.length <= 31) || cands[cands.length - 1].slice(0, 31);
+    const lower = new Set([...used].map((s) => s.toLowerCase()));
+    let c = base, n = 2;
+    while (lower.has(c.toLowerCase())) { const s = "(" + n++ + ")"; c = base.slice(0, 31 - s.length) + s; }
+    used.add(c);
+    return c;
+  }
+
+  function addCover(wb, doc, font, meta) {
+    const ws = wb.addWorksheet("表紙", { views: [{ showGridLines: false }] });
+    ws.columns = [{ width: 4 }, { width: 18 }, { width: 18 }, { width: 18 }, { width: 18 }, { width: 18 }];
+    ws.mergeCells("B6:F6");
+    Object.assign(ws.getCell("B6"), { value: doc.title || "ACI パラメータシート", font: { name: font, size: 20, bold: true }, alignment: { horizontal: "center", vertical: "middle" } });
+    ws.getRow(6).height = 40;
+    if (doc.project) {
+      ws.mergeCells("B8:F8");
+      Object.assign(ws.getCell("B8"), { value: doc.project, font: { name: font, size: 14 }, alignment: { horizontal: "center" } });
+    }
+    const items = [["顧客名", doc.customer], ["案件名", doc.project], ["文書番号", doc.docNo], ["版数", doc.version], ["作成日", doc.date], ["作成者", doc.author], ["作成会社", doc.company]];
+    items.forEach(([label, value], i) => {
+      const r = 12 + i;
+      ws.getCell(r, 2).value = label;
+      ws.mergeCells(r, 3, r, 6);
+      ws.getCell(r, 3).value = value || "";
+      styleRange(ws, r, 2, r, 2, { fill: LABEL_FILL });
+      styleRange(ws, r, 2, r, 6, { border: BORDER, font: { name: font, size: 11 }, alignment: { vertical: "middle" } });
+      ws.getRow(r).height = 22;
+    });
+    // 何から作ったかを残す（設計書と YAML・モジュールの版を突き合わせられるように）
+    Object.assign(ws.getCell("B21"), { value: `${meta.tool}／データモデル：nac-aci ${meta.catalog}`, font: { name: font, size: 9, color: { argb: DEFAULT_COLOR } } });
+    ws.pageSetup = { paperSize: 9, orientation: "portrait", fitToPage: true, fitToWidth: 1, fitToHeight: 1 };
+  }
+
+  function addRevisions(wb, revisions, font) {
+    const ws = wb.addWorksheet("改版履歴", { views: [{ state: "frozen", ySplit: 3 }] });
+    ws.columns = [{ width: 10 }, { width: 14 }, { width: 60 }, { width: 16 }];
+    Object.assign(ws.getCell("A1"), { value: "改版履歴", font: { name: font, size: 14, bold: true } });
+    ["版数", "改訂日", "改訂内容", "作成者"].forEach((h, i) => { ws.getRow(3).getCell(i + 1).value = h; });
+    styleRange(ws, 3, 1, 3, 4, { fill: HEADER_FILL, border: BORDER, font: { name: font, size: 10, bold: true } });
+    const rows = (revisions || []).filter((x) => x.some((v) => v)).concat([["", "", "", ""], ["", "", "", ""], ["", "", "", ""]]);
+    rows.forEach((rev, i) => {
+      rev.forEach((v, j) => { ws.getRow(4 + i).getCell(j + 1).value = v || ""; });
+      styleRange(ws, 4 + i, 1, 4 + i, 4, { border: BORDER, font: { name: font, size: 10 }, alignment: { vertical: "top", wrapText: true } });
+    });
+  }
+
+  function addToc(wb, entries, font, legend) {
+    const ws = wb.addWorksheet("目次", { views: [{ showGridLines: false }] });
+    ws.columns = [{ width: 6 }, { width: 30 }, { width: 44 }, { width: 56 }, { width: 10 }];
+    Object.assign(ws.getCell("A1"), { value: "目次", font: { name: font, size: 14, bold: true } });
+    ["No.", "シート", "内容", "データモデルのパス", "件数"].forEach((h, i) => { ws.getRow(3).getCell(i + 1).value = h; });
+    styleRange(ws, 3, 1, 3, 5, { fill: HEADER_FILL, border: BORDER, font: { name: font, size: 10, bold: true } });
+    let r = 4, no = 1, section = "";
+    for (const e of entries) {
+      const sec = `${e.tabLabel} › ${e.groupLabel}`;
+      if (sec !== section) {
+        section = sec;
+        ws.mergeCells(r, 1, r, 5);
+        Object.assign(ws.getCell(r, 1), { value: sec, fill: SECTION_FILL, border: BORDER, font: { name: font, size: 10, bold: true } });
+        r++;
+      }
+      const row = ws.getRow(r);
+      row.getCell(1).value = no++;
+      // ExcelJS の hyperlink 指定は外部リンク扱いになるため、ブック内移動が確実な HYPERLINK 関数を使う
+      const target = ("#" + quoteSheet(e.sheetName) + "!A1").replace(/"/g, '""');
+      row.getCell(2).value = { formula: `HYPERLINK("${target}","${e.sheetName.replace(/"/g, '""')}")`, result: e.sheetName };
+      row.getCell(3).value = e.title;
+      row.getCell(4).value = e.path;
+      row.getCell(5).value = e.count;
+      styleRange(ws, r, 1, r, 5, { border: BORDER, font: { name: font, size: 10 } });
+      row.getCell(2).font = { name: font, size: 10, color: { argb: "FF0563C1" }, underline: true };
+      r++;
+    }
+    r += 2;
+    Object.assign(ws.getCell(r, 2), { value: "凡例", font: { name: font, size: 10, bold: true } });
+    Object.assign(ws.getCell(r + 1, 2), { value: "灰色斜体の値", font: { name: font, size: 10, italic: true, color: { argb: DEFAULT_COLOR } } });
+    Object.assign(ws.getCell(r + 1, 3), { value: legend, font: { name: font, size: 10 } });
+    Object.assign(ws.getCell(r + 2, 2), { value: "********", font: { name: font, size: 10 } });
+    Object.assign(ws.getCell(r + 2, 3), { value: "秘密の値（伏せ字で出力）", font: { name: font, size: 10 } });
+  }
+
+  function addDataSheet(wb, sheet, name, font, truncated) {
+    const HR = 3;
+    const cols = sheet.columns;
+    const ws = wb.addWorksheet(name, { views: [{ state: "frozen", ySplit: HR, xSplit: 1 + cols.filter((c) => c.ctx).length }] });
+    ws.columns = [{ width: 6 }].concat(cols.map((c, i) => ({
+      width: Math.min(48, Math.max(8, width(c.h) + 2, ...sheet.rows.slice(0, 300).map((r) => width(r[i].v) + 2))),
+    })));
+    Object.assign(ws.getCell("A1"), { value: sheet.title, font: { name: font, size: 14, bold: true } });
+    if (sheet.path) Object.assign(ws.getCell("A2"), { value: `apic.${sheet.path}`, font: { name: font, size: 9, color: { argb: DEFAULT_COLOR } } });
+
+    const head = ws.getRow(HR);
+    head.getCell(1).value = "No.";
+    cols.forEach((c, i) => { head.getCell(i + 2).value = c.h; });
+    styleRange(ws, HR, 1, HR, cols.length + 1, { fill: HEADER_FILL, border: BORDER, font: { name: font, size: 10, bold: true }, alignment: { vertical: "middle", horizontal: "center", wrapText: true } });
+
+    const plain = { name: font, size: 10 };
+    const ctxFont = { name: font, size: 10, bold: true };
+    const dflt = { name: font, size: 10, italic: true, color: { argb: DEFAULT_COLOR } };
+    sheet.rows.forEach((r, i) => {
+      const row = ws.getRow(HR + 1 + i);
+      row.getCell(1).value = i + 1;
+      r.forEach((c, j) => {
+        const x = row.getCell(j + 2);
+        if (c.n && c.v !== "" && isFinite(Number(c.v))) x.value = Number(c.v);
+        else {
+          // Excel の 1 セル上限を超える値は切り詰めるしかないため、件数を数えて出力時に知らせる（画面には全文が出る）
+          if (c.v.length > EXCEL_MAX_CELL) truncated.push(`${sheet.title} ${i + 1} 行目`);
+          x.value = c.v.length > EXCEL_MAX_CELL ? c.v.slice(0, EXCEL_MAX_CELL - 20) + "…（以下省略）" : c.v;
+        }
+        x.font = c.d ? dflt : c.k ? ctxFont : plain;
+        x.border = BORDER;
+        x.alignment = { vertical: "top", wrapText: true, horizontal: c.n ? "right" : "left" };
+      });
+      Object.assign(row.getCell(1), { font: plain, border: BORDER, alignment: { vertical: "top", horizontal: "right" } });
+    });
+    if (sheet.rows.length) ws.autoFilter = { from: { row: HR, column: 1 }, to: { row: HR + sheet.rows.length, column: cols.length + 1 } };
+    ws.pageSetup = { paperSize: 8, orientation: "landscape", fitToPage: true, fitToWidth: 1, fitToHeight: 0, printTitlesRow: `${HR}:${HR}` };
+  }
+
+  function addChecks(wb, checks, font) {
+    const ws = wb.addWorksheet("確認事項");
+    ws.columns = [{ width: 8 }, { width: 60 }, { width: 90 }];
+    Object.assign(ws.getCell("A1"), { value: "確認事項", font: { name: font, size: 14, bold: true } });
+    ["区分", "内容", "対象"].forEach((h, i) => { ws.getRow(3).getCell(i + 1).value = h; });
+    styleRange(ws, 3, 1, 3, 3, { fill: HEADER_FILL, border: BORDER, font: { name: font, size: 10, bold: true } });
+    const label = { error: "要修正", warn: "要確認", info: "情報" };
+    let r = 4;
+    for (const c of checks) {
+      for (const d of (c.detail.length ? c.detail : [""])) {
+        ws.getRow(r).values = [label[c.level], c.title, d];
+        styleRange(ws, r, 1, r, 3, { border: BORDER, font: { name: font, size: 10 }, alignment: { vertical: "top", wrapText: true } });
+        r++;
+      }
+    }
+  }
+
+  // book: { doc, revisions, sheets, checks, includeChecks, legend, meta: { tool, catalog } }
+  function buildWorkbook(ExcelJS, book) {
+    const sheets = book.sheets.filter((s) => s.rows.length);
+    if (!sheets.length) throw new Error("出力するデータがありません。");
+    const truncated = [];
+    const font = (book.doc && book.doc.font) || "Meiryo UI";
+    const wb = new ExcelJS.Workbook();
+    wb.creator = (book.doc && book.doc.author) || "";
+    wb.created = new Date();
+    const used = new Set(["表紙", "改版履歴", "目次", "確認事項"]);
+    const named = sheets.map((s) => ({ s, n: sheetName(s, used) }));
+    addCover(wb, book.doc || {}, font, book.meta || {});
+    addRevisions(wb, book.revisions, font);
+    addToc(wb, named.map((x) => ({ sheetName: x.n, title: x.s.title, path: x.s.path ? `apic.${x.s.path}` : "", count: x.s.rows.length, tabLabel: x.s.tabLabel, groupLabel: x.s.groupLabel })), font, book.legend || "");
+    named.forEach((x) => addDataSheet(wb, x.s, x.n, font, truncated));
+    if (book.includeChecks && book.checks && book.checks.length) addChecks(wb, book.checks, font);
+    wb.ompTruncated = truncated;
+    return wb;
+  }
+
+  const api = { buildWorkbook, sheetName };
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
+  else (root.OMP = root.OMP || {}).xlsx = api;
+})(typeof window !== "undefined" ? window : globalThis);

@@ -1,0 +1,49 @@
+# Data with intentional problems, for the checks tests. Invented names only.
+apic:
+  node_policies:
+    nodes:
+      - { id: 101, pod: 1, role: leaf }
+      - { id: 102, pod: 1, role: leaf }
+  access_policies:
+    vlan_pools:
+      - { name: POOL-1, ranges: [{ from: 100, to: 199 }] }
+    physical_domains:
+      - { name: PD-1, vlan_pool: POOL-1 }
+      - { name: PD-2, vlan_pool: POOL-1 }
+    aaeps:
+      - { name: AAEP-1, physical_domains: [PD-1] }
+    leaf_interface_policy_groups:
+      - { name: PG-1, type: access, aaep: AAEP-1 }
+      - { name: PG-VPC, type: vpc, aaep: AAEP-1 }
+  interface_policies:
+    nodes:
+      - id: 101
+        interfaces:
+          - { port: 1, policy_group: PG-1 }
+          - { port: 2, policy_group: PG-MISSING }
+  tenants:
+    - name: T1
+      vrfs: [{ name: V1 }]
+      bridge_domains:
+        - { name: BD1, vrf: V1 }
+        - { name: BD1, vrf: V-MISSING }
+      application_profiles:
+        - name: AP
+          endpoint_groups:
+            - name: E1
+              bridge_domain: BD1
+              physical_domains: [PD-1]
+              contracts: { providers: [C-MISSING] }
+              static_ports:
+                - { node_id: 101, node2_id: 102, channel: PG-VPC, vlan: 100 }
+                - { node_id: 102, node2_id: 101, channel: PG-VPC, vlan: 101 }
+                - { node_id: 101, port: 1, vlan: 300 }
+                - { pod_id: 1, node_id: 101, port: 5, vlan: 120 }
+            - name: E2
+              bridge_domain: BD-MISSING
+              physical_domains: [PD-2]
+              typo_attribute: true
+              static_ports:
+                - { node_id: 101, port: 5, vlan: 120 }
+                - { node_id: 101, port: 1, vlan: 150 }
+                - { node_id: 101, port: 6, vlan: 100 }

@@ -1,0 +1,131 @@
+# Hand-maintained adjustments to the generated catalog (catalog/nac-aci-*.json).
+# Keep this file free of any site- or customer-specific value.
+#
+# When nac-aci is updated, re-run catalog/extract.py and check `npm test`:
+# tests fail if a path listed here no longer exists in the new catalog.
+
+# Where each part of the data model is shown. Tabs and groups follow the APIC GUI
+# menu. The most specific (longest) matching path wins. "" is the apic: root.
+tabs:
+  - id: tenant
+    label: Tenant
+    groups:
+      - { id: tenant, label: Tenant, match: [tenants] }
+      - { id: networking, label: Networking, match: [tenants.vrfs, tenants.bridge_domains, tenants.l3outs, tenants.sr_mpls_l3outs, tenants.vxlan_l3outs] }
+      - { id: application, label: Application Profiles, match: [tenants.application_profiles] }
+      - { id: contracts, label: Contracts, match: [tenants.contracts, tenants.filters, tenants.imported_contracts, tenants.oob_contracts] }
+      - { id: policies, label: Policies, match: [tenants.policies] }
+      - { id: services, label: Services, match: [tenants.services] }
+      - { id: node_mgmt, label: Node Management, match: [tenants.inb_endpoint_groups, tenants.oob_endpoint_groups, tenants.ext_mgmt_instances] }
+  - id: fabric
+    label: Fabric
+    groups:
+      - { id: inventory, label: Inventory, match: [node_policies, pod_policies, interface_policies] }
+      - { id: fabric_policies, label: Fabric Policies, match: [fabric_policies] }
+      - { id: access_policies, label: Access Policies, match: [access_policies] }
+      - { id: virtual_networking, label: Virtual Networking, match: [fabric_policies.vmware_vmm_domains, fabric_policies.nutanix_vmm_domains] }
+      - id: system
+        label: System Settings
+        match:
+          - ""
+          - fabric_policies.apic_conn_pref
+          - fabric_policies.control_plane_mtu
+          - fabric_policies.coop_group_policy
+          - fabric_policies.date_time_format
+          - fabric_policies.ep_loop_protection
+          - fabric_policies.err_disabled_recovery
+          - fabric_policies.fabric_bgp_as
+          - fabric_policies.fabric_bgp_rr
+          - fabric_policies.fabric_bgp_ext_rr
+          - fabric_policies.fabric_isis_bfd
+          - fabric_policies.fabric_isis_redistribute_metric
+          - fabric_policies.global_settings
+          - fabric_policies.ip_aging
+          - fabric_policies.port_tracking
+          - fabric_policies.ptp
+          - fabric_policies.rogue_ep_control
+          - fabric_policies.system_performance
+          - fabric_policies.remote_leaf_pod_redundancy_policy
+          - fabric_policies.sr_mpls_global_configuration
+          - fabric_policies.infra_dscp_translation_policy
+          - fabric_policies.atomic_counter
+          - fabric_policies.use_infra_gipo
+          - fabric_policies.ignore_acked_faults
+      - id: admin
+        label: Admin
+        match:
+          - fabric_policies.aaa
+          - fabric_policies.banners
+          - fabric_policies.config_exports
+          - fabric_policies.config_passphrase
+          - fabric_policies.remote_locations
+          - fabric_policies.schedulers
+          - fabric_policies.smart_licensing
+          - fabric_policies.proxy_policy
+
+# Attributes that identify a list item, where the generated catalog guesses wrong.
+# Used for labels (e.g. nodes[101]) and duplicate checks. Merging itself follows
+# the NaC rules and does not use keys.
+keys:
+  interface_policies.nodes: [id]
+  interface_policies.nodes.interfaces: [module, port]
+  interface_policies.nodes.fexes: [id]
+  node_policies.nodes: [id]
+  pod_policies.pods: [id]
+  tenants.application_profiles.endpoint_groups.static_ports: [pod_id, node_id, node2_id, fex_id, fex2_id, module, port, sub_port, channel, vlan]
+  tenants.l3outs.node_profiles.nodes: [node_id]
+  tenants.l3outs.node_profiles.interface_profiles.interfaces: [node_id, node2_id, module, port, sub_port, channel, vlan]
+
+# Attributes read by the module from a re-shaped list, not from the data model.
+ignore_attrs:
+  interface_policies.nodes: [name, role]
+
+# Values shown masked unless the user turns masking off. Matched against the
+# attribute name (regex, case-insensitive) and against full paths.
+secrets:
+  attr_patterns:
+    - "(^|_)password$"
+    - "(^|_)pwd$"
+    - "(^|_)passphrase$"
+    - "(^|_)secret$"
+    - "(^|_)key$"
+    - "(^|_)psk$"
+    - "(^|_)token$"
+    - "private_key"
+    - "auth_key"
+    - "privacy_key"
+    - "authorization_key"
+  paths:
+    - fabric_policies.pod_policies.snmp_policies.communities
+    - fabric_policies.pod_policies.snmp_policies.communities.name
+    - fabric_policies.monitoring.snmp_traps.destinations.community
+    - fabric_policies.config_passphrase
+    - tenants.vrfs.snmp_context.community_profiles.name
+
+# The default of an attribute is not shown when one of these attributes is set
+# (the default does not apply then).
+default_not_applicable:
+  tenants.application_profiles.endpoint_groups.static_ports:
+    module: [channel]
+  tenants.application_profiles.endpoint_groups.static_endpoints:
+    module: [channel]
+
+# References checked on the 確認事項 tab. scope: tenant = same tenant or "common".
+references:
+  - { from: tenants.bridge_domains.vrf, to: tenants.vrfs, scope: tenant }
+  - { from: tenants.bridge_domains.l3outs, to: tenants.l3outs, scope: tenant }
+  - { from: tenants.application_profiles.endpoint_groups.bridge_domain, to: tenants.bridge_domains, scope: tenant }
+  - { from: tenants.application_profiles.endpoint_groups.contracts.providers, to: tenants.contracts, scope: tenant }
+  - { from: tenants.application_profiles.endpoint_groups.contracts.consumers, to: tenants.contracts, scope: tenant }
+  - { from: tenants.application_profiles.endpoint_groups.physical_domains, to: access_policies.physical_domains, scope: global }
+  - { from: tenants.l3outs.vrf, to: tenants.vrfs, scope: tenant }
+  - { from: tenants.l3outs.domain, to: access_policies.routed_domains, scope: global }
+  - { from: tenants.l3outs.external_endpoint_groups.contracts.providers, to: tenants.contracts, scope: tenant }
+  - { from: tenants.l3outs.external_endpoint_groups.contracts.consumers, to: tenants.contracts, scope: tenant }
+  - { from: tenants.contracts.subjects.filters.filter, to: tenants.filters, scope: tenant }
+  - { from: access_policies.physical_domains.vlan_pool, to: access_policies.vlan_pools, scope: global }
+  - { from: access_policies.routed_domains.vlan_pool, to: access_policies.vlan_pools, scope: global }
+  - { from: access_policies.aaeps.physical_domains, to: access_policies.physical_domains, scope: global }
+  - { from: access_policies.aaeps.routed_domains, to: access_policies.routed_domains, scope: global }
+  - { from: access_policies.leaf_interface_policy_groups.aaep, to: access_policies.aaeps, scope: global }
+  - { from: interface_policies.nodes.interfaces.policy_group, to: [access_policies.leaf_interface_policy_groups, access_policies.spine_interface_policy_groups], scope: global }

@@ -1,0 +1,12 @@
+apic:
+  new_interface_configuration: true
+  interface_policies:
+    nodes:
+      - id: 101
+        interfaces:
+          - { port: 1, policy_group: PG-SERVER, description: host-a }
+          - { port: 10, policy_group: PG-VPC-HOST1 }
+          - { port: 48, policy_group: PG-WAN, description: to-wan-router }
+      - id: 102
+        interfaces:
+          - { port: 10, policy_group: PG-VPC-HOST1 }

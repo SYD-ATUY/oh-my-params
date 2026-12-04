@@ -1,0 +1,14 @@
+# Sample data for tests and demos. All names are invented; addresses use the
+# documentation ranges (RFC 5737). Do not put real site data in this folder.
+apic:
+  node_policies:
+    nodes:
+      - { id: 101, pod: 1, role: leaf, serial_number: SAMPLE0101, name: LEAF101, oob_address: 192.0.2.101/24, oob_gateway: 192.0.2.1 }
+      - { id: 102, pod: 1, role: leaf, serial_number: SAMPLE0102, name: LEAF102, oob_address: 192.0.2.102/24, oob_gateway: 192.0.2.1 }
+      - { id: 201, pod: 1, role: spine, serial_number: SAMPLE0201, name: SPINE201, oob_address: 192.0.2.201/24, oob_gateway: 192.0.2.1 }
+    vpc_groups:
+      groups:
+        - { name: VPC-101-102, id: 10, switch_1: 101, switch_2: 102 }
+  pod_policies:
+    pods:
+      - { id: 1, tep_pool: 10.0.0.0/16 }

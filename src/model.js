@@ -1,0 +1,80 @@
+/*
+ * データモデルの一覧（カタログ）と、人が保守する補正（overrides）を引く。
+ * カタログは catalog/extract.py が nac-aci から生成したもの。手で直さない。
+ */
+(function (root) {
+  "use strict";
+  const N = typeof require !== "undefined" && typeof module !== "undefined" ? require("./nac.js") : root.OMP.nac;
+  const { isMap } = N;
+
+  class Model {
+    constructor(catalog, overrides) {
+      this.catalog = catalog;
+      this.nodes = catalog.nodes;
+      this.ov = overrides || {};
+      this.version = (catalog.source && catalog.source.version) || "?";
+      this.secretRes = ((this.ov.secrets && this.ov.secrets.attr_patterns) || []).map((p) => new RegExp(p, "i"));
+      this.secretPaths = new Set((this.ov.secrets && this.ov.secrets.paths) || []);
+      // タブとグループ：長いパスほど優先
+      this.placement = [];
+      for (const tab of this.ov.tabs || []) {
+        for (const g of tab.groups || []) (g.match || []).forEach((m, i) => this.placement.push({ prefix: m, order: i, tab: tab.id, tabLabel: tab.label, group: g.id, groupLabel: g.label }));
+      }
+      this.placement.sort((a, b) => b.prefix.length - a.prefix.length);
+    }
+
+    node(path) { return this.nodes[path]; }
+    isList(path) { const n = this.nodes[path]; return !!n && n.kind === "list"; }
+    attrs(path) { const n = this.nodes[path]; return n ? n.attrs : {}; }
+    ignored(path, attr) { const ig = this.ov.ignore_attrs && this.ov.ignore_attrs[path]; return !!ig && ig.includes(attr); }
+    // 項目を識別する属性
+    keyOf(path) {
+      if (this.ov.keys && this.ov.keys[path]) return this.ov.keys[path];
+      const n = this.nodes[path];
+      return (n && n.key) || null;
+    }
+    // 要素の見出し（nodes[101]、bridge_domains[BD1] など）
+    label(path, item, index) {
+      if (!isMap(item)) return String(index);
+      const ks = (this.keyOf(path) || ["name", "id"]).filter((k) => item[k] !== undefined && item[k] !== null);
+      if (!ks.length) {
+        for (const k of ["name", "id", "node_id", "ip", "prefix"]) if (item[k] !== undefined) return String(item[k]);
+        return String(index);
+      }
+      return ks.map((k) => String(item[k])).join("/");
+    }
+    place(path) {
+      for (const p of this.placement) if (p.prefix === "" ? path === "" : path === p.prefix || path.startsWith(p.prefix + ".")) return p;
+      return { tab: "other", tabLabel: "Other", group: "other", groupLabel: "Other", order: 0 };
+    }
+    isSecret(path, attr) {
+      const full = path ? `${path}.${attr}` : attr;
+      if (this.secretPaths.has(full) || this.secretPaths.has(path)) return true;
+      return this.secretRes.some((re) => re.test(attr));
+    }
+    /**
+     * 既定値：defaults.nac.yaml（利用者）→ カタログ（nac-aci の defaults.yaml）の順。
+     * 返り値 { v, src: "user"|"module" } または null
+     */
+    defaultOf(path, attr, userDefaults) {
+      let cur = userDefaults && userDefaults.apic;
+      for (const seg of path ? path.split(".") : []) { cur = isMap(cur) ? cur[seg] : undefined; }
+      if (isMap(cur) && cur[attr] !== undefined && cur[attr] !== null && !isMap(cur[attr])) return { v: cur[attr], src: "user" };
+      const a = this.attrs(path)[attr];
+      if (a && a.default !== undefined && a.default !== null && !isMap(a.default)) return { v: a.default, src: "module" };
+      return null;
+    }
+    defaultNotApplicable(path, attr, item) {
+      const r = this.ov.default_not_applicable && this.ov.default_not_applicable[path];
+      return !!(r && r[attr] && r[attr].some((k) => item[k] !== undefined && item[k] !== null));
+    }
+    nameSuffix(path, userDefaults) {
+      const d = this.defaultOf(path, "name_suffix", userDefaults);
+      return d && d.v ? String(d.v) : "";
+    }
+  }
+
+  const api = { Model };
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
+  else (root.OMP = root.OMP || {}).model = api;
+})(typeof window !== "undefined" ? window : globalThis);

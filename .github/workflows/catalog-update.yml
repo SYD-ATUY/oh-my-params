@@ -1,0 +1,45 @@
+# Weekly: when nac-aci has a release without a catalog here, generate it and open a pull request.
+name: catalog-update
+on:
+  schedule:
+    - cron: "17 3 * * 1"
+  workflow_dispatch:
+permissions:
+  contents: write
+  pull-requests: write
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install pyyaml
+      - name: Find latest nac-aci release
+        id: tag
+        run: |
+          tag=$(git ls-remote --tags --refs https://github.com/netascode/terraform-aci-nac-aci.git 'v*' \
+                | sed 's#.*/##' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1)
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "version=${tag#v}" >> "$GITHUB_OUTPUT"
+          if [ -f "catalog/nac-aci-${tag#v}.json" ]; then echo "exists=true" >> "$GITHUB_OUTPUT"; fi
+      - name: Generate catalog
+        if: steps.tag.outputs.exists != 'true'
+        run: |
+          git clone --depth 1 --branch "${{ steps.tag.outputs.tag }}" https://github.com/netascode/terraform-aci-nac-aci.git /tmp/nac-aci
+          python3 catalog/extract.py /tmp/nac-aci -o "catalog/nac-aci-${{ steps.tag.outputs.version }}.json" --report 2> report.txt
+          cat report.txt
+      - uses: actions/setup-node@v4
+        if: steps.tag.outputs.exists != 'true'
+        with: { node-version: 22 }
+      - name: Test with the new catalog
+        if: steps.tag.outputs.exists != 'true'
+        run: node tests/run.js || echo "TESTS_FAILED=1" >> "$GITHUB_ENV"
+      - uses: peter-evans/create-pull-request@v6
+        if: steps.tag.outputs.exists != 'true'
+        with:
+          branch: catalog/nac-aci-${{ steps.tag.outputs.version }}
+          title: "Catalog for nac-aci ${{ steps.tag.outputs.version }}"
+          body-path: report.txt
+          commit-message: "Add catalog for nac-aci ${{ steps.tag.outputs.version }}"
+          add-paths: catalog/nac-aci-${{ steps.tag.outputs.version }}.json

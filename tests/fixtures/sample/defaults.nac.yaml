@@ -1,0 +1,7 @@
+defaults:
+  apic:
+    tenants:
+      application_profiles:
+        endpoint_groups:
+          static_ports:
+            deployment_immediacy: immediate

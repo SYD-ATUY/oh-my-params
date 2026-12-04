@@ -1,0 +1,11 @@
+# Built file: attach it to a GitHub release instead of committing it
+dist/
+# Never commit real data or outputs
+*.xlsx
+/data/
+/local/
+# Words that must never appear in published files (customer names, site codes, host names)
+.public-denylist
+node_modules/
+__pycache__/
+.DS_Store

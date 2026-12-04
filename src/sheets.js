@@ -1,0 +1,234 @@
+/*
+ * 結合済みのデータから、カタログに沿ってシートを組み立てる。
+ *
+ * 方針：
+ *  - オブジェクトのリスト 1 つにつき 1 シート。親のキーを先頭の列に置く。
+ *  - 入れ子の map は ospf.area のように列に平らにする。入れ子のリストは子シートにする。
+ *  - リストの外にある設定値（fabric_policies.fabric_bgp_as など）は、グループごとの Settings シートに Path / Value で出す。
+ *  - YAML で省略された属性は既定値で埋め、既定値由来であることをセルに残す。
+ *  - カタログに無い属性もデータにあれば必ず出す（値が黙って消えないように）。
+ */
+(function (root) {
+  "use strict";
+  const N = typeof require !== "undefined" && typeof module !== "undefined" ? require("./nac.js") : root.OMP.nac;
+  const { isMap, isTag } = N;
+
+  const MASK = "********";
+  const ACRONYMS = {
+    l3out: "L3Out", l3outs: "L3Outs", epg: "EPG", epgs: "EPGs", bd: "BD", vrf: "VRF", vrfs: "VRFs", aaep: "AAEP", aaeps: "AAEPs", bgp: "BGP", ospf: "OSPF",
+    eigrp: "EIGRP", ip: "IP", ipv4: "IPv4", ipv6: "IPv6", vpc: "vPC", snmp: "SNMP", ntp: "NTP", dns: "DNS", ptp: "PTP", mcp: "MCP", cdp: "CDP", lldp: "LLDP",
+    stp: "STP", vlan: "VLAN", vlans: "VLANs", vmm: "VMM", vmware: "VMware", qos: "QoS", dhcp: "DHCP", igmp: "IGMP", pim: "PIM", nd: "ND", ra: "RA", bfd: "BFD", hsrp: "HSRP", sla: "SLA",
+    mpls: "MPLS", sr: "SR", vxlan: "VXLAN", span: "SPAN", vspan: "VSPAN", aaa: "AAA", ldap: "LDAP", tacacs: "TACACS+", radius: "RADIUS", oob: "OOB", inb: "INB",
+    mgmt: "Mgmt", fex: "FEX", tep: "TEP", isis: "IS-IS", macsec: "MACsec", ep: "EP", l4l7: "L4-L7", l2: "L2", l3: "L3", mtu: "MTU", rr: "RR", ext: "Ext",
+    id: "ID", apic: "APIC", coop: "COOP", gipo: "GIPo", dscp: "DSCP", esg: "ESG", useg: "uSeg", tcp: "TCP", udp: "UDP", mac: "MAC", rp: "RP", rps: "RPs",
+  };
+  const singular = (s) => (/ies$/.test(s) ? s.slice(0, -3) + "y" : /(ss|us)$/.test(s) ? s : /s$/.test(s) ? s.slice(0, -1) : s);
+  const human = (seg) => seg.split("_").map((w) => ACRONYMS[w] || (w ? w[0].toUpperCase() + w.slice(1) : w)).join(" ");
+  const titleOf = (path) => {
+    const segs = path.split(".");
+    const rel = segs.length > 1 ? segs.slice(1) : segs;
+    return rel.map((s) => human(singular(s))).join(" / ");
+  };
+  const ctxHeader = (path) => singular(path.split(".").pop());
+
+  // 値を表示用の文字列にする。値は YAML の表記のまま（true/false などを言い換えない）
+  function show(v) {
+    if (v === undefined || v === null) return "";
+    if (isTag(v)) return String(v);
+    if (Array.isArray(v)) return v.map(show).join("\n");
+    if (isMap(v)) return "{" + Object.entries(v).map(([k, x]) => `${k}: ${show(x)}`).join(", ") + "}";
+    return String(v);
+  }
+  const isNum = (v) => typeof v === "number" && isFinite(v);
+
+  function buildSheets(apic, model, userDefaults, opts) {
+    opts = Object.assign({ mask: true, defaultColumns: true }, opts || {});
+    const sheets = new Map();
+    const unknown = []; // カタログに無い属性 { path, attr, where }
+    const unknownSeen = new Set();
+
+    // Settings の行は、属性のパスで置き場所が決まらなければ親の map のパスで決める
+    const placeOf = (path, parent) => { const p = model.place(path); return p.tab === "other" && parent !== undefined ? model.place(parent) : p; };
+    function sheetFor(path, kind, parent) {
+      const pl = kind === "settings" ? placeOf(path, parent) : model.place(path);
+      const id = kind === "settings" ? `settings:${pl.tab}/${pl.group}` : path;
+      if (sheets.has(id)) return sheets.get(id);
+      const s = {
+        id, path: kind === "settings" ? "" : path, kind: kind || "list",
+        tab: pl.tab, tabLabel: pl.tabLabel, group: pl.group, groupLabel: pl.groupLabel,
+        title: kind === "settings" ? (/Settings$/.test(pl.groupLabel) ? pl.groupLabel : `${pl.groupLabel} Settings`) : titleOf(path),
+        ctx: [], explicit: [], dflt: [], rows: [],
+      };
+      sheets.set(id, s);
+      return s;
+    }
+
+    const noteUnknown = (path, attr, where) => {
+      if (model.node(path) === undefined) return; // カタログに無い親：親の側で報告済み
+      const k = `${path}|${attr}`;
+      if (unknownSeen.has(k)) return;
+      unknownSeen.add(k);
+      unknown.push({ path, attr, where });
+    };
+    const known = (path, attr) => {
+      const n = model.node(path);
+      if (!n) return true;
+      const child = path ? `${path}.${attr}` : attr;
+      return attr in n.attrs || model.node(child) !== undefined;
+    };
+
+    function cellOf(path, attr, v, isDefault) {
+      if (opts.mask && model.isSecret(path, attr) && v !== undefined && v !== null && v !== "" && !isTag(v)) {
+        // タグ（!env など）は値ではなく参照なので伏せない
+        const masked = Array.isArray(v) ? v.map((x) => (isTag(x) ? String(x) : MASK)).join("\n") : MASK;
+        return { v: masked, d: !!isDefault, s: true };
+      }
+      const c = { v: show(v), d: !!isDefault };
+      if (isNum(v)) c.n = true;
+      if (isTag(v)) c.t = true;
+      return c;
+    }
+
+    // 入れ子の map を列に平らにする。mapPath はその map のデータモデル上のパス
+    function flatten(obj, mapPath, prefix, row, s, ctx, where, itemForDefaults) {
+      for (const [k, v] of Object.entries(obj)) {
+        if (v === null || v === undefined) continue;
+        const col = prefix + k, child = mapPath ? `${mapPath}.${k}` : k;
+        if (!known(mapPath, k)) noteUnknown(mapPath, k, where);
+        if (Array.isArray(v) && v.some(isMap)) {
+          walkList(child, v, ctx, `${where}.${k}`);
+          put(s, row, `${col} (#)`, { v: String(v.length), n: true, d: false, child });
+        } else if (isMap(v)) {
+          flatten(v, child, col + ".", row, s, ctx, `${where}.${k}`, v);
+        } else {
+          put(s, row, col, cellOf(mapPath, k, v, false));
+        }
+      }
+      // 省略された属性の既定値（map が書かれているときだけ）
+      for (const [a, meta] of Object.entries(model.attrs(mapPath))) {
+        if (a === "name_suffix" || obj[a] !== undefined || meta.list || model.ignored(mapPath, a)) continue;
+        if (model.node(mapPath ? `${mapPath}.${a}` : a)) continue;
+        if (model.defaultNotApplicable(mapPath, a, itemForDefaults || obj)) continue;
+        const d = model.defaultOf(mapPath, a, userDefaults);
+        if (d && opts.defaultColumns) put(s, row, prefix + a, cellOf(mapPath, a, d.v, true), true);
+      }
+    }
+
+    function put(s, row, col, cell, isDefault) {
+      if (!row.has(col)) {
+        if (isDefault) { if (!s.dflt.includes(col) && !s.explicit.includes(col)) s.dflt.push(col); }
+        else if (!s.explicit.includes(col)) { s.explicit.push(col); const i = s.dflt.indexOf(col); if (i >= 0) s.dflt.splice(i, 1); }
+      }
+      row.set(col, cell);
+    }
+
+    function walkList(path, list, ctx, where) {
+      const s = sheetFor(path);
+      if (!s.ctx.length && ctx.length) s.ctx = ctx.map((c) => c.h);
+      const suffix = model.nameSuffix(path, userDefaults);
+      list.forEach((item, i) => {
+        const row = new Map();
+        if (!isMap(item)) { put(s, row, "value", cellOf(path, "value", item, false)); s.rows.push({ ctx: ctx.map((c) => c.v), row }); return; }
+        const label = model.label(path, item, i);
+        const here = `${where}[${label}]`;
+        const childCtx = ctx.concat([{ h: ctxHeader(path), v: label }]);
+        // 先にキー列を作る（列の並びをキー → name → YAML の順にするため）
+        for (const k of (model.keyOf(path) || []).concat(["name"])) if (item[k] !== undefined && item[k] !== null) put(s, row, k, cellOf(path, k, item[k], false));
+        if (suffix && item.name !== undefined) put(s, row, "name (APIC)", { v: String(item.name) + suffix, d: false });
+        flattenItem(item, path, row, s, childCtx, here);
+        s.rows.push({ ctx: ctx.map((c) => c.v), row });
+      });
+    }
+    const flattenItem = (item, path, row, s, ctx, where) => flatten(item, path, "", row, s, ctx, where, item);
+
+    // リストの外の map：設定値は Settings シートへ、リストは各シートへ
+    function walkMap(obj, path, where, showDefaults) {
+      for (const [k, v] of Object.entries(obj)) {
+        if (v === null || v === undefined) continue;
+        const child = path ? `${path}.${k}` : k;
+        if (!known(path, k)) noteUnknown(path, k, where || "apic");
+        if (Array.isArray(v) && v.some(isMap)) walkList(child, v, [], `${where ? where + "." : ""}${k}`);
+        // 既定値は 2 階層目以降の map だけ補う（fabric_policies 直下などは、書いていない領域の既定値まで並んでしまうため）
+        else if (isMap(v)) walkMap(v, child, `${where ? where + "." : ""}${k}`, path !== "");
+        else settingRow(path, k, cellOf(path, k, v, false));
+      }
+      if (!showDefaults) return;
+      for (const [a, meta] of Object.entries(model.attrs(path))) {
+        if (a === "name_suffix" || obj[a] !== undefined || meta.list || model.node(path ? `${path}.${a}` : a)) continue;
+        const d = model.defaultOf(path, a, userDefaults);
+        if (d && opts.defaultColumns) settingRow(path, a, cellOf(path, a, d.v, true));
+      }
+    }
+    function settingRow(path, attr, cell) {
+      const full = path ? `${path}.${attr}` : attr;
+      const s = sheetFor(full, "settings", path);
+      s.ctx = ["path"];
+      const row = new Map([["value", cell]]);
+      if (!s.explicit.includes("value")) s.explicit.push("value");
+      s.rows.push({ ctx: [full], row });
+    }
+
+    walkMap(isMap(apic) ? apic : {}, "", "", false);
+
+    // 仕上げ：列を確定して 2 次元の表にする
+    const out = [];
+    for (const s of sheets.values()) {
+      const cols = s.explicit.concat(opts.defaultColumns ? s.dflt : []);
+      s.columns = s.ctx.map((h) => ({ h, ctx: true })).concat(cols.map((h) => ({ h })));
+      s.rows = s.rows.map((r) => r.ctx.map((v) => ({ v: String(v), d: false, k: true })).concat(cols.map((c) => r.row.get(c) || { v: "", d: false })));
+      delete s.explicit; delete s.dflt;
+      out.push(s);
+    }
+    // 同じタブで、別の最上位区分の下に同じ見出しが現れるときは、最上位の区分名を前に付ける
+    // （node_policies.nodes と interface_policies.nodes は、どちらも Node になってしまうため。子のシートにも付ける）
+    const roots = new Map(); // tab|最初の見出し -> Set(最上位区分)
+    const rel = (s) => s.path.split(".");
+    for (const s of out) if (s.kind === "list" && s.path.includes(".")) {
+      const k = `${s.tab}|${rel(s)[1]}`;
+      if (!roots.has(k)) roots.set(k, new Set());
+      roots.get(k).add(rel(s)[0]);
+    }
+    for (const s of out) if (s.kind === "list" && s.path.includes(".") && roots.get(`${s.tab}|${rel(s)[1]}`).size > 1) s.title = `${human(singular(rel(s)[0]))} / ${s.title}`;
+    // 並び：overrides の tabs / groups の順 → 生成順
+    const order = [];
+    for (const t of model.ov.tabs || []) for (const g of t.groups || []) order.push(`${t.id}/${g.id}`);
+    const pos = (s) => { const i = order.indexOf(`${s.tab}/${s.group}`); return i < 0 ? order.length : i; };
+    // グループ内は Settings → overrides の match の順 → 生成順（YAML の階層順）
+    out.forEach((s, i) => { s._i = i; s._o = s.kind === "settings" ? -1 : model.place(s.path).order; });
+    out.sort((a, b) => pos(a) - pos(b) || a._o - b._o || a._i - b._i);
+    out.forEach((s) => { delete s._i; delete s._o; });
+    return { sheets: out, unknown };
+  }
+
+  // 補助シート：利用者の defaults.nac.yaml と、apic 以外の最上位キー
+  function auxSheets(userDefaults, other, opts, model) {
+    const out = [];
+    const leafRows = (v, path, push) => {
+      if (Array.isArray(v)) { if (!v.length) push(path, "[]"); v.forEach((x, i) => leafRows(x, `${path}[${isMap(x) && x.name !== undefined ? x.name : i}]`, push)); }
+      else if (isMap(v)) { const ks = Object.keys(v); if (!ks.length) push(path, "{}"); ks.forEach((k) => leafRows(v[k], path ? `${path}.${k}` : k, push)); }
+      else push(path, v);
+    };
+    const mk = (id, title, obj, prefix) => {
+      const rows = [];
+      leafRows(obj, prefix, (p, v) => {
+        const attr = p.split(".").pop();
+        const masked = opts && opts.mask && model && model.isSecret("", attr.replace(/\[.*$/, "")) && v !== "" && !isTag(v);
+        rows.push([{ v: p, d: false, k: true }, masked ? { v: MASK, d: false, s: true } : { v: show(v), d: false, n: isNum(v) }]);
+      });
+      if (rows.length) out.push({ id, path: "", kind: "aux", tab: "other", tabLabel: "Other", group: id, groupLabel: title, title, columns: [{ h: "path", ctx: true }, { h: "value" }], rows });
+    };
+    if (isMap(userDefaults) && Object.keys(userDefaults).length) mk("defaults", "Defaults (defaults.nac.yaml)", userDefaults, "defaults");
+    if (isMap(other) && Object.keys(other).length) mk("other", "Other top-level keys", other, "");
+    return out;
+  }
+
+  // TSV（Excel に貼り付けられる形式）
+  function toTsv(sheet) {
+    const q = (s) => (/[\t"\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s);
+    return [sheet.columns.map((c) => q(c.h)).join("\t")].concat(sheet.rows.map((r) => r.map((c) => q(c.v)).join("\t"))).join("\r\n");
+  }
+
+  const api = { buildSheets, auxSheets, toTsv, titleOf, human, show, MASK };
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
+  else (root.OMP = root.OMP || {}).sheets = api;
+})(typeof window !== "undefined" ? window : globalThis);

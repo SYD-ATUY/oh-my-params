@@ -1,0 +1,9512 @@
+{
+ "generator": "catalog/extract.py",
+ "source": {
+  "module": "netascode/nac-aci",
+  "version": "2.1.0",
+  "license": "Apache-2.0"
+ },
+ "nodes": {
+  "": {
+   "kind": "root",
+   "attrs": {
+    "auto_generate_access_leaf_switch_interface_profiles": {
+     "default": false
+    },
+    "auto_generate_access_spine_switch_interface_profiles": {
+     "default": false
+    },
+    "auto_generate_fabric_leaf_switch_interface_profiles": {
+     "default": false
+    },
+    "auto_generate_fabric_spine_switch_interface_profiles": {
+     "default": false
+    },
+    "auto_generate_pod_profiles": {
+     "default": false
+    },
+    "auto_generate_switch_pod_profiles": {
+     "default": false
+    },
+    "bulk_static_ports": {
+     "default": false
+    },
+    "interface_selector_description": {
+     "default": false
+    },
+    "new_interface_configuration": {
+     "default": false
+    },
+    "version": {
+     "default": "5.2.1g"
+    }
+   }
+  },
+  "access_policies": {
+   "kind": "map",
+   "attrs": {
+    "fex_interface_selector_name": {
+     "default": "ETH\\g<mod>-\\g<port>"
+    },
+    "fex_profile_name": {
+     "default": "LEAF\\g<id>-FEX\\g<fex>"
+    },
+    "infra_vlan": {},
+    "leaf_interface_profile_name": {
+     "default": "LEAF\\g<id>"
+    },
+    "leaf_interface_selector_name": {
+     "default": "ETH\\g<mod>-\\g<port>"
+    },
+    "leaf_interface_selector_sub_port_name": {
+     "default": "ETH\\g<mod>-\\g<port>-\\g<sport>"
+    },
+    "leaf_switch_profile_name": {
+     "default": "LEAF\\g<id>"
+    },
+    "leaf_switch_selector_name": {
+     "default": "LEAF\\g<id>"
+    },
+    "spine_interface_profile_name": {
+     "default": "SPINE\\g<id>"
+    },
+    "spine_interface_selector_name": {
+     "default": "ETH\\g<mod>-\\g<port>"
+    },
+    "spine_switch_profile_name": {
+     "default": "SPINE\\g<id>"
+    },
+    "spine_switch_selector_name": {
+     "default": "SPINE\\g<id>"
+    },
+    "vpc_group_name": {
+     "default": "VPC\\g<switch1_id>-\\g<switch2_id>"
+    }
+   }
+  },
+  "access_policies.aaeps": {
+   "kind": "list",
+   "attrs": {
+    "description": {},
+    "infra_vlan": {
+     "default": false
+    },
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "nutanix_vmm_domains": {},
+    "physical_domains": {
+     "list": true
+    },
+    "routed_domains": {
+     "list": true
+    },
+    "vmware_vmm_domains": {}
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "access_policies.aaeps.endpoint_groups": {
+   "kind": "list",
+   "attrs": {
+    "application_profile": {},
+    "deployment_immediacy": {
+     "default": "lazy"
+    },
+    "endpoint_group": {},
+    "mode": {
+     "default": "regular"
+    },
+    "primary_vlan": {},
+    "secondary_vlan": {},
+    "tenant": {},
+    "vlan": {}
+   }
+  },
+  "access_policies.dhcp_relay_policies": {
+   "kind": "list",
+   "attrs": {
+    "description": {},
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    }
+   },
+   "key": [
+    "name"
+   ],
+   "key_guessed": true
+  },
+  "access_policies.dhcp_relay_policies.providers": {
+   "kind": "list",
+   "attrs": {
+    "application_profile": {},
+    "endpoint_group": {},
+    "external_endpoint_group": {},
+    "ip": {},
+    "l3out": {},
+    "tenant": {},
+    "type": {}
+   },
+   "key": [
+    "ip"
+   ],
+   "key_guessed": true
+  },
+  "access_policies.fex_interface_profiles": {
+   "kind": "list",
+   "attrs": {
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    }
+   },
+   "key": [
+    "name"
+   ],
+   "key_guessed": true
+  },
+  "access_policies.fex_interface_profiles.selectors": {
+   "kind": "list",
+   "attrs": {
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "policy_group": {}
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "access_policies.fex_interface_profiles.selectors.port_blocks": {
+   "kind": "list",
+   "attrs": {
+    "description": {},
+    "from_module": {
+     "default": 1
+    },
+    "from_port": {},
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "to_module": {},
+    "to_port": {}
+   },
+   "key": [
+    "name"
+   ],
+   "key_guessed": true
+  },
+  "access_policies.interface_policies": {
+   "kind": "map",
+   "attrs": {}
+  },
+  "access_policies.interface_policies.cdp_policies": {
+   "kind": "list",
+   "attrs": {
+    "admin_state": {},
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    }
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "access_policies.interface_policies.data_plane_policing_policies": {
+   "kind": "list",
+   "attrs": {
+    "admin_state": {
+     "default": false
+    },
+    "burst": {
+     "default": "unspecified"
+    },
+    "burst_excessive": {
+     "default": "unspecified"
+    },
+    "burst_excessive_unit": {
+     "default": "unspecified"
+    },
+    "burst_unit": {
+     "default": "unspecified"
+    },
+    "conform_action": {
+     "default": "transmit"
+    },
+    "conform_mark_cos": {
+     "default": "unspecified"
+    },
+    "conform_mark_dscp": {
+     "default": "unspecified"
+    },
+    "exceed_action": {
+     "default": "drop"
+    },
+    "exceed_mark_cos": {
+     "default": "unspecified"
+    },
+    "exceed_mark_dscp": {
+     "default": "unspecified"
+    },
+    "mode": {
+     "default": "bit"
+    },
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "peak_rate": {
+     "default": 0
+    },
+    "peak_rate_unit": {
+     "default": "unspecified"
+    },
+    "rate": {
+     "default": 0
+    },
+    "rate_unit": {
+     "default": "unspecified"
+    },
+    "sharing_mode": {
+     "default": "dedicated"
+    },
+    "type": {
+     "default": "1R2C"
+    },
+    "violate_action": {
+     "default": "drop"
+    },
+    "violate_mark_cos": {
+     "default": "unspecified"
+    },
+    "violate_mark_dscp": {
+     "default": "unspecified"
+    }
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "access_policies.interface_policies.l2_policies": {
+   "kind": "list",
+   "attrs": {
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "qinq": {
+     "default": "disabled"
+    },
+    "reflective_relay": {
+     "default": false
+    },
+    "vlan_scope": {
+     "default": "global"
+    }
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "access_policies.interface_policies.link_level_policies": {
+   "kind": "list",
+   "attrs": {
+    "auto": {
+     "default": true
+    },
+    "auto_enforce": {
+     "default": false
+    },
+    "fec_mode": {
+     "default": "inherit"
+    },
+    "link_debounce_interval": {
+     "default": 100
+    },
+    "link_delay_interval": {
+     "default": 0
+    },
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "physical_media_type": {},
+    "speed": {
+     "default": "inherit"
+    }
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "access_policies.interface_policies.lldp_policies": {
+   "kind": "list",
+   "attrs": {
+    "admin_rx_state": {},
+    "admin_tx_state": {},
+    "dcbxp_version": {},
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    }
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "access_policies.interface_policies.macsec_interfaces_policies": {
+   "kind": "list",
+   "attrs": {
+    "admin_state": {
+     "default": true
+    },
+    "description": {},
+    "macsec_keychain_policy": {},
+    "macsec_parameters_policy": {},
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    }
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "access_policies.interface_policies.macsec_keychain_policies": {
+   "kind": "list",
+   "attrs": {
+    "description": {},
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    }
+   },
+   "key": [
+    "name"
+   ],
+   "key_guessed": true
+  },
+  "access_policies.interface_policies.macsec_keychain_policies.key_policies": {
+   "kind": "list",
+   "attrs": {
+    "description": {},
+    "end_time": {
+     "default": "infinite"
+    },
+    "key_name": {},
+    "name": {},
+    "pre_shared_key": {},
+    "start_time": {
+     "default": "now"
+    }
+   },
+   "key": [
+    "name"
+   ],
+   "key_guessed": true
+  },
+  "access_policies.interface_policies.macsec_parameters_policies": {
+   "kind": "list",
+   "attrs": {
+    "cipher_suite": {
+     "default": "gcm-aes-xpn-256"
+    },
+    "confidentiality_offset": {
+     "default": "offset-0"
+    },
+    "description": {},
+    "key_expiry_time": {
+     "default": "disabled"
+    },
+    "key_server_priority": {
+     "default": 16
+    },
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "security_policy": {
+     "default": "should-secure"
+    },
+    "window_size": {
+     "default": 64
+    }
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "access_policies.interface_policies.mcp_policies": {
+   "kind": "list",
+   "attrs": {
+    "admin_state": {
+     "default": false
+    },
+    "frequency_msec": {
+     "default": 500
+    },
+    "frequency_sec": {
+     "default": 0
+    },
+    "grace_period": {
+     "default": 3
+    },
+    "grace_period_msec": {
+     "default": 0
+    },
+    "initial_delay": {
+     "default": 0
+    },
+    "max_vlans": {
+     "default": 256
+    },
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "per_vlan_mcp": {
+     "default": true
+    },
+    "strict_mode": {
+     "default": false
+    }
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "access_policies.interface_policies.netflow_exporters": {
+   "kind": "list",
+   "attrs": {
+    "application_profile": {},
+    "description": {},
+    "destination_ip": {},
+    "destination_port": {},
+    "dscp": {
+     "default": "CS2"
+    },
+    "endpoint_group": {},
+    "epg_type": {},
+    "external_endpoint_group": {},
+    "l3out": {},
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "source_ip": {
+     "default": "0.0.0.0"
+    },
+    "source_type": {
+     "default": "custom-src-ip"
+    },
+    "tenant": {},
+    "vrf": {}
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "access_policies.interface_policies.netflow_monitors": {
+   "kind": "list",
+   "attrs": {
+    "description": {},
+    "flow_exporters": {
+     "list": true
+    },
+    "flow_record": {},
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    }
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "access_policies.interface_policies.netflow_records": {
+   "kind": "list",
+   "attrs": {
+    "description": {},
+    "match_parameters": {},
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    }
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "access_policies.interface_policies.netflow_vmm_exporters": {
+   "kind": "list",
+   "attrs": {
+    "description": {},
+    "destination_ip": {},
+    "destination_port": {},
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "source_ip": {
+     "default": "0.0.0.0"
+    }
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "access_policies.interface_policies.port_channel_member_policies": {
+   "kind": "list",
+   "attrs": {
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "priority": {
+     "default": 32768
+    },
+    "rate": {
+     "default": "normal"
+    }
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "access_policies.interface_policies.port_channel_policies": {
+   "kind": "list",
+   "attrs": {
+    "fast_select_standby": {
+     "default": true
+    },
+    "graceful_convergence": {
+     "default": true
+    },
+    "hash_key": {},
+    "load_defer": {
+     "default": false
+    },
+    "max_links": {
+     "default": 16
+    },
+    "min_links": {
+     "default": 1
+    },
+    "mode": {},
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "suspend_individual": {
+     "default": true
+    },
+    "symmetric_hash": {
+     "default": false
+    }
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "access_policies.interface_policies.port_security_policies": {
+   "kind": "list",
+   "attrs": {
+    "description": {},
+    "maximum_endpoints": {
+     "default": 0
+    },
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "timeout": {
+     "default": 60
+    }
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "access_policies.interface_policies.priority_flow_control_policies": {
+   "kind": "list",
+   "attrs": {
+    "admin_state": {
+     "default": true
+    },
+    "auto_state": {
+     "default": true
+    },
+    "description": {},
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    }
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "access_policies.interface_policies.spanning_tree_policies": {
+   "kind": "list",
+   "attrs": {
+    "bpdu_filter": {
+     "default": false
+    },
+    "bpdu_guard": {
+     "default": false
+    },
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    }
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "access_policies.interface_policies.storm_control_policies": {
+   "kind": "list",
+   "attrs": {
+    "action": {
+     "default": "drop"
+    },
+    "alias": {},
+    "broadcast_burst_pps": {
+     "default": "unspecified"
+    },
+    "broadcast_burst_rate": {
+     "default": "100.000000"
+    },
+    "broadcast_pps": {
+     "default": "unspecified"
+    },
+    "broadcast_rate": {
+     "default": "100.000000"
+    },
+    "burst_pps": {
+     "default": "unspecified"
+    },
+    "burst_rate": {
+     "default": "100.000000"
+    },
+    "description": {},
+    "multicast_burst_pps": {
+     "default": "unspecified"
+    },
+    "multicast_burst_rate": {
+     "default": "100.000000"
+    },
+    "multicast_pps": {
+     "default": "unspecified"
+    },
+    "multicast_rate": {
+     "default": "100.000000"
+    },
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "rate": {
+     "default": "100.000000"
+    },
+    "rate_pps": {
+     "default": "unspecified"
+    },
+    "unknown_unicast_burst_pps": {
+     "default": "unspecified"
+    },
+    "unknown_unicast_burst_rate": {
+     "default": "100.000000"
+    },
+    "unknown_unicast_pps": {
+     "default": "unspecified"
+    },
+    "unknown_unicast_rate": {
+     "default": "100.000000"
+    }
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "access_policies.leaf_interface_policy_groups": {
+   "kind": "list",
+   "attrs": {
+    "aaep": {},
+    "cdp_policy": {},
+    "description": {},
+    "egress_data_plane_policing_policy": {},
+    "ingress_data_plane_policing_policy": {},
+    "l2_policy": {},
+    "link_level_policy": {},
+    "lldp_policy": {},
+    "macsec_interface_policy": {},
+    "map": {
+     "default": "none"
+    },
+    "mcp_policy": {},
+    "monitoring_policy": {},
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "port_channel_member_name": {},
+    "port_channel_member_policy": {},
+    "port_channel_policy": {},
+    "port_security_policy": {},
+    "priority_flow_control_policy": {},
+    "spanning_tree_policy": {},
+    "storm_control_policy": {},
+    "type": {}
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "access_policies.leaf_interface_policy_groups.netflow_monitor_policies": {
+   "kind": "list",
+   "attrs": {
+    "ip_filter_type": {
+     "default": "ipv4"
+    },
+    "name": {}
+   },
+   "key": [
+    "name"
+   ],
+   "key_guessed": true
+  },
+  "access_policies.leaf_interface_profiles": {
+   "kind": "list",
+   "attrs": {
+    "description": {},
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    }
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "access_policies.leaf_interface_profiles.selectors": {
+   "kind": "list",
+   "attrs": {
+    "description": {},
+    "fex_id": {},
+    "fex_profile": {},
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "policy_group": {}
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "access_policies.leaf_interface_profiles.selectors.port_blocks": {
+   "kind": "list",
+   "attrs": {
+    "description": {},
+    "from_module": {
+     "default": 1
+    },
+    "from_port": {},
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "port_channel_member_policy": {},
+    "to_module": {},
+    "to_port": {}
+   },
+   "key": [
+    "name"
+   ],
+   "key_guessed": true
+  },
+  "access_policies.leaf_interface_profiles.selectors.sub_port_blocks": {
+   "kind": "list",
+   "attrs": {
+    "description": {},
+    "from_module": {
+     "default": 1
+    },
+    "from_port": {},
+    "from_sub_port": {},
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "port_channel_member_policy": {},
+    "to_module": {},
+    "to_port": {},
+    "to_sub_port": {}
+   },
+   "key": [
+    "name"
+   ],
+   "key_guessed": true
+  },
+  "access_policies.leaf_switch_policy_groups": {
+   "kind": "list",
+   "attrs": {
+    "bfd_ipv4_policy": {},
+    "bfd_ipv6_policy": {},
+    "cdp_policy": {},
+    "forwarding_scale_policy": {},
+    "lldp_policy": {},
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    }
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "access_policies.leaf_switch_profiles": {
+   "kind": "list",
+   "attrs": {
+    "interface_profiles": {
+     "list": true
+    },
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    }
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "access_policies.leaf_switch_profiles.selectors": {
+   "kind": "list",
+   "attrs": {
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "policy": {}
+   },
+   "key": [
+    "name"
+   ],
+   "key_guessed": true
+  },
+  "access_policies.leaf_switch_profiles.selectors.node_blocks": {
+   "kind": "list",
+   "attrs": {
+    "from": {},
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "to": {}
+   },
+   "key": [
+    "name"
+   ],
+   "key_guessed": true
+  },
+  "access_policies.mcp": {
+   "kind": "map",
+   "attrs": {
+    "action": {
+     "default": true
+    },
+    "admin_state": {
+     "default": true
+    },
+    "frequency_msec": {
+     "default": 0
+    },
+    "frequency_sec": {
+     "default": 2
+    },
+    "initial_delay": {
+     "default": 180
+    },
+    "key": {
+     "default": "cisco"
+    },
+    "loop_detection": {
+     "default": 3
+    },
+    "per_vlan": {
+     "default": true
+    }
+   }
+  },
+  "access_policies.monitoring": {
+   "kind": "map",
+   "attrs": {}
+  },
+  "access_policies.monitoring.policies": {
+   "kind": "list",
+   "attrs": {
+    "description": {},
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    }
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "access_policies.monitoring.policies.fault_severity_policies": {
+   "kind": "list",
+   "attrs": {
+    "class": {},
+    "initial_severity": {
+     "default": "inherit"
+    },
+    "target_severity": {
+     "default": "inherit"
+    }
+   }
+  },
+  "access_policies.monitoring.policies.fault_severity_policies.faults": {
+   "kind": "list",
+   "attrs": {
+    "description": {},
+    "fault_id": {},
+    "initial_severity": {},
+    "target_severity": {}
+   }
+  },
+  "access_policies.monitoring.policies.snmp_traps": {
+   "kind": "list",
+   "attrs": {
+    "destination_group": {},
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    }
+   },
+   "key": [
+    "name"
+   ],
+   "key_guessed": true
+  },
+  "access_policies.monitoring.policies.syslogs": {
+   "kind": "list",
+   "attrs": {
+    "audit": {
+     "default": true
+    },
+    "destination_group": {},
+    "events": {
+     "default": true
+    },
+    "faults": {
+     "default": true
+    },
+    "minimum_severity": {
+     "default": "warnings"
+    },
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "session": {
+     "default": false
+    }
+   },
+   "key": [
+    "name"
+   ],
+   "key_guessed": true
+  },
+  "access_policies.physical_domains": {
+   "kind": "list",
+   "attrs": {
+    "allocation": {
+     "default": "static"
+    },
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "security_domains": {},
+    "vlan_pool": {}
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "access_policies.ptp_profiles": {
+   "kind": "list",
+   "attrs": {
+    "announce_interval": {
+     "default": 1
+    },
+    "announce_timeout": {
+     "default": 3
+    },
+    "delay_interval": {
+     "default": -3
+    },
+    "forwardable": {
+     "default": true
+    },
+    "mismatch_handling": {
+     "default": "configured"
+    },
+    "name": {},
+    "priority": {
+     "default": 128
+    },
+    "sync_interval": {
+     "default": -3
+    },
+    "template": {
+     "default": "aes67"
+    }
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "access_policies.qos": {
+   "kind": "map",
+   "attrs": {
+    "preserve_cos": {
+     "default": false
+    }
+   }
+  },
+  "access_policies.qos.qos_classes": {
+   "kind": "list",
+   "attrs": {
+    "admin_state": {},
+    "bandwidth_percent": {},
+    "congestion_algorithm": {},
+    "ecn": {},
+    "forward_non_ecn": {},
+    "level": {},
+    "minimum_buffer": {},
+    "mtu": {},
+    "no_drop_cos": {},
+    "pfc_scope": {},
+    "pfc_state": {},
+    "scheduling": {},
+    "weight": {},
+    "wred_max_threshold": {},
+    "wred_min_threshold": {},
+    "wred_probability": {}
+   }
+  },
+  "access_policies.routed_domains": {
+   "kind": "list",
+   "attrs": {
+    "allocation": {
+     "default": "static"
+    },
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "security_domains": {},
+    "vlan_pool": {}
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "access_policies.span": {
+   "kind": "map",
+   "attrs": {}
+  },
+  "access_policies.span.destination_groups": {
+   "kind": "list",
+   "attrs": {
+    "application_profile": {},
+    "channel": {},
+    "description": {},
+    "dscp": {
+     "default": "unspecified"
+    },
+    "endpoint_group": {},
+    "enforce_version": {
+     "default": false
+    },
+    "flow_id": {
+     "default": 1
+    },
+    "ip": {},
+    "module": {
+     "default": 1
+    },
+    "mtu": {
+     "default": 1518
+    },
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "node_id": {},
+    "pod_id": {},
+    "port": {},
+    "source_prefix": {},
+    "span_version": {},
+    "sub_port": {},
+    "tenant": {},
+    "ttl": {
+     "default": 64
+    },
+    "version": {
+     "default": 2
+    }
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "access_policies.span.filter_groups": {
+   "kind": "list",
+   "attrs": {
+    "description": {},
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    }
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "access_policies.span.filter_groups.entries": {
+   "kind": "list",
+   "attrs": {
+    "description": {},
+    "destination_from_port": {
+     "default": "unspecified"
+    },
+    "destination_ip": {},
+    "destination_to_port": {},
+    "ip_protocol": {
+     "default": "unspecified"
+    },
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "source_from_port": {
+     "default": "unspecified"
+    },
+    "source_ip": {},
+    "source_to_port": {}
+   },
+   "key": [
+    "name"
+   ],
+   "key_guessed": true
+  },
+  "access_policies.span.source_groups": {
+   "kind": "list",
+   "attrs": {
+    "admin_state": {
+     "default": true
+    },
+    "description": {},
+    "destination_description": {},
+    "destination_name": {},
+    "filter_group": {},
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    }
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "access_policies.span.source_groups.destination": {
+   "kind": "map",
+   "attrs": {
+    "description": {},
+    "name": {}
+   }
+  },
+  "access_policies.span.source_groups.sources": {
+   "kind": "list",
+   "attrs": {
+    "application_profile": {},
+    "description": {},
+    "direction": {
+     "default": "both"
+    },
+    "endpoint_group": {},
+    "l3out": {},
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "span_drop": {
+     "default": false
+    },
+    "tenant": {},
+    "vlan": {}
+   },
+   "key": [
+    "name"
+   ],
+   "key_guessed": true
+  },
+  "access_policies.span.source_groups.sources.access_paths": {
+   "kind": "list",
+   "attrs": {
+    "channel": {},
+    "fex2_id": {},
+    "fex_id": {},
+    "module": {
+     "default": 1
+    },
+    "node2_id": {},
+    "node_id": {},
+    "pod_id": {
+     "default": 1
+    },
+    "port": {},
+    "sub_port": {},
+    "type": {}
+   },
+   "key": [
+    "node_id"
+   ],
+   "key_guessed": true
+  },
+  "access_policies.spine_interface_policy_groups": {
+   "kind": "list",
+   "attrs": {
+    "aaep": {},
+    "cdp_policy": {},
+    "link_level_policy": {},
+    "macsec_interface_policy": {},
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    }
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "access_policies.spine_interface_profiles": {
+   "kind": "list",
+   "attrs": {
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    }
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "access_policies.spine_interface_profiles.selectors": {
+   "kind": "list",
+   "attrs": {
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "policy_group": {}
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "access_policies.spine_interface_profiles.selectors.port_blocks": {
+   "kind": "list",
+   "attrs": {
+    "description": {},
+    "from_module": {
+     "default": 1
+    },
+    "from_port": {},
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "to_module": {},
+    "to_port": {}
+   },
+   "key": [
+    "name"
+   ],
+   "key_guessed": true
+  },
+  "access_policies.spine_switch_policy_groups": {
+   "kind": "list",
+   "attrs": {
+    "bfd_ipv4_policy": {},
+    "bfd_ipv6_policy": {},
+    "cdp_policy": {},
+    "lldp_policy": {},
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    }
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "access_policies.spine_switch_profiles": {
+   "kind": "list",
+   "attrs": {
+    "interface_profiles": {
+     "list": true
+    },
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    }
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "access_policies.spine_switch_profiles.selectors": {
+   "kind": "list",
+   "attrs": {
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "policy": {}
+   },
+   "key": [
+    "name"
+   ],
+   "key_guessed": true
+  },
+  "access_policies.spine_switch_profiles.selectors.node_blocks": {
+   "kind": "list",
+   "attrs": {
+    "from": {},
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "to": {}
+   },
+   "key": [
+    "name"
+   ],
+   "key_guessed": true
+  },
+  "access_policies.switch_policies": {
+   "kind": "map",
+   "attrs": {}
+  },
+  "access_policies.switch_policies.bfd_ipv4_policies": {
+   "kind": "list",
+   "attrs": {
+    "description": {},
+    "detection_multiplier": {
+     "default": 3
+    },
+    "echo_frame_source_address": {
+     "default": "0.0.0.0"
+    },
+    "echo_receive_interval": {
+     "default": 50
+    },
+    "min_receive_interval": {
+     "default": 50
+    },
+    "min_transmit_interval": {
+     "default": 50
+    },
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "slow_timer_interval": {
+     "default": 2000
+    },
+    "startup_timer_interval": {}
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "access_policies.switch_policies.bfd_ipv6_policies": {
+   "kind": "list",
+   "attrs": {
+    "description": {},
+    "detection_multiplier": {
+     "default": 3
+    },
+    "echo_frame_source_address": {
+     "default": "0.0.0.0"
+    },
+    "echo_receive_interval": {
+     "default": 50
+    },
+    "min_receive_interval": {
+     "default": 50
+    },
+    "min_transmit_interval": {
+     "default": 50
+    },
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "slow_timer_interval": {
+     "default": 2000
+    },
+    "startup_timer_interval": {}
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "access_policies.switch_policies.forwarding_scale_policies": {
+   "kind": "list",
+   "attrs": {
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "profile": {
+     "default": "dual-stack"
+    }
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "access_policies.switch_policies.mst_policies": {
+   "kind": "list",
+   "attrs": {
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "region": {},
+    "revision": {}
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "access_policies.switch_policies.mst_policies.instances": {
+   "kind": "list",
+   "attrs": {
+    "id": {},
+    "name": {}
+   },
+   "key": [
+    "name"
+   ],
+   "key_guessed": true
+  },
+  "access_policies.switch_policies.mst_policies.instances.vlan_ranges": {
+   "kind": "list",
+   "attrs": {
+    "from": {},
+    "to": {}
+   }
+  },
+  "access_policies.switch_policies.vpc_policies": {
+   "kind": "list",
+   "attrs": {
+    "delay_restore_timer": {},
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "peer_dead_interval": {
+     "default": 200
+    }
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "access_policies.vlan_pools": {
+   "kind": "list",
+   "attrs": {
+    "allocation": {
+     "default": "static"
+    },
+    "description": {},
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    }
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "access_policies.vlan_pools.ranges": {
+   "kind": "list",
+   "attrs": {
+    "allocation": {
+     "default": "inherit"
+    },
+    "description": {},
+    "from": {},
+    "role": {
+     "default": "external"
+    },
+    "to": {}
+   }
+  },
+  "access_policies.vspan": {
+   "kind": "map",
+   "attrs": {}
+  },
+  "access_policies.vspan.destination_groups": {
+   "kind": "list",
+   "attrs": {
+    "description": {},
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    }
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "access_policies.vspan.destination_groups.destinations": {
+   "kind": "list",
+   "attrs": {
+    "application_profile": {},
+    "description": {},
+    "dscp": {
+     "default": "unspecified"
+    },
+    "endpoint": {},
+    "endpoint_group": {},
+    "flow_id": {
+     "default": 1
+    },
+    "ip": {},
+    "mtu": {
+     "default": 1518
+    },
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "tenant": {},
+    "ttl": {
+     "default": 64
+    }
+   },
+   "key": [
+    "name"
+   ],
+   "key_guessed": true
+  },
+  "access_policies.vspan.sessions": {
+   "kind": "list",
+   "attrs": {
+    "admin_state": {
+     "default": true
+    },
+    "description": {},
+    "destination_description": {},
+    "destination_name": {},
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    }
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "access_policies.vspan.sessions.destination": {
+   "kind": "map",
+   "attrs": {
+    "description": {},
+    "name": {}
+   }
+  },
+  "access_policies.vspan.sessions.sources": {
+   "kind": "list",
+   "attrs": {
+    "application_profile": {},
+    "description": {},
+    "direction": {
+     "default": "both"
+    },
+    "endpoint": {},
+    "endpoint_group": {},
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "tenant": {}
+   },
+   "key": [
+    "name"
+   ],
+   "key_guessed": true
+  },
+  "access_policies.vspan.sessions.sources.access_paths": {
+   "kind": "list",
+   "attrs": {
+    "channel": {},
+    "fex2_id": {},
+    "fex_id": {},
+    "module": {
+     "default": 1
+    },
+    "node2_id": {},
+    "node_id": {},
+    "pod_id": {},
+    "port": {},
+    "sub_port": {}
+   },
+   "key": [
+    "node_id"
+   ],
+   "key_guessed": true
+  },
+  "fabric_policies": {
+   "kind": "map",
+   "attrs": {
+    "apic_conn_pref": {
+     "default": "inband"
+    },
+    "config_passphrase": {},
+    "coop_group_policy": {
+     "default": "strict"
+    },
+    "fabric_bgp_as": {},
+    "fabric_bgp_ext_rr": {
+     "list": true
+    },
+    "fabric_bgp_rr": {
+     "list": true
+    },
+    "fabric_isis_bfd": {
+     "default": false
+    },
+    "fabric_isis_redistribute_metric": {
+     "default": 60
+    },
+    "ignore_acked_faults": {
+     "default": false
+    },
+    "ip_aging": {
+     "default": true
+    },
+    "l2_port_mtu": {
+     "default": 9000
+    },
+    "leaf_interface_profile_name": {
+     "default": "LEAF\\g<id>"
+    },
+    "leaf_interface_selector_name": {
+     "default": "ETH\\g<mod>-\\g<port>"
+    },
+    "leaf_interface_selector_sub_port_name": {
+     "default": "ETH\\g<mod>-\\g<port>-\\g<sport>"
+    },
+    "leaf_switch_profile_name": {
+     "default": "LEAF\\g<id>"
+    },
+    "leaf_switch_selector_name": {
+     "default": "LEAF\\g<id>"
+    },
+    "pod_profile_name": {
+     "default": "POD\\g<id>"
+    },
+    "pod_profile_pod_selector_name": {
+     "default": "POD\\g<id>"
+    },
+    "spine_interface_profile_name": {
+     "default": "SPINE\\g<id>"
+    },
+    "spine_interface_selector_name": {
+     "default": "ETH\\g<mod>-\\g<port>"
+    },
+    "spine_interface_selector_sub_port_name": {
+     "default": "ETH\\g<mod>-\\g<port>-\\g<sport>"
+    },
+    "spine_switch_profile_name": {
+     "default": "SPINE\\g<id>"
+    },
+    "spine_switch_selector_name": {
+     "default": "SPINE\\g<id>"
+    },
+    "use_infra_gipo": {
+     "default": false
+    }
+   }
+  },
+  "fabric_policies.aaa": {
+   "kind": "map",
+   "attrs": {
+    "console_login_domain": {},
+    "console_realm": {
+     "default": "local"
+    },
+    "default_fallback_check": {
+     "default": false
+    },
+    "default_login_domain": {},
+    "default_realm": {
+     "default": "local"
+    },
+    "remote_user_login_policy": {
+     "default": "no-login"
+    }
+   }
+  },
+  "fabric_policies.aaa.ca_certificates": {
+   "kind": "list",
+   "attrs": {
+    "certificate_chain": {},
+    "description": {},
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    }
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "fabric_policies.aaa.key_rings": {
+   "kind": "list",
+   "attrs": {
+    "ca_certificate": {},
+    "certificate": {},
+    "description": {},
+    "modulus": {
+     "default": "mod2048"
+    },
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "private_key": {}
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "fabric_policies.aaa.ldap": {
+   "kind": "map",
+   "attrs": {}
+  },
+  "fabric_policies.aaa.ldap.group_map_rules": {
+   "kind": "list",
+   "attrs": {
+    "description": {},
+    "group_dn": {},
+    "name": {}
+   },
+   "key": [
+    "name"
+   ],
+   "key_guessed": true
+  },
+  "fabric_policies.aaa.ldap.group_map_rules.security_domains": {
+   "kind": "list",
+   "attrs": {
+    "name": {}
+   },
+   "key": [
+    "name"
+   ],
+   "key_guessed": true
+  },
+  "fabric_policies.aaa.ldap.group_map_rules.security_domains.roles": {
+   "kind": "list",
+   "attrs": {
+    "name": {},
+    "privilege_type": {
+     "default": "write"
+    }
+   },
+   "key": [
+    "name"
+   ],
+   "key_guessed": true
+  },
+  "fabric_policies.aaa.ldap.group_maps": {
+   "kind": "list",
+   "attrs": {
+    "name": {}
+   },
+   "key": [
+    "name"
+   ],
+   "key_guessed": true
+  },
+  "fabric_policies.aaa.ldap.group_maps.rules": {
+   "kind": "list",
+   "attrs": {
+    "name": {}
+   },
+   "key": [
+    "name"
+   ],
+   "key_guessed": true
+  },
+  "fabric_policies.aaa.ldap.providers": {
+   "kind": "list",
+   "attrs": {
+    "attribute": {},
+    "base_dn": {},
+    "bind_dn": {},
+    "description": {},
+    "enable_ssl": {
+     "default": false
+    },
+    "filter": {},
+    "hostname_ip": {},
+    "mgmt_epg": {
+     "default": "inb"
+    },
+    "monitoring_password": {},
+    "monitoring_username": {
+     "default": "default"
+    },
+    "password": {},
+    "port": {
+     "default": 389
+    },
+    "retries": {},
+    "server_monitoring": {
+     "default": false
+    },
+    "ssl_validation_level": {
+     "default": "strict"
+    },
+    "timeout": {
+     "default": 30
+    }
+   },
+   "key": [
+    "filter"
+   ],
+   "key_guessed": true
+  },
+  "fabric_policies.aaa.login_domains": {
+   "kind": "list",
+   "attrs": {
+    "auth_choice": {
+     "default": "CiscoAVPair"
+    },
+    "description": {},
+    "ldap_group_map": {},
+    "name": {},
+    "realm": {}
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "fabric_policies.aaa.login_domains.ldap_providers": {
+   "kind": "list",
+   "attrs": {
+    "hostname_ip": {},
+    "priority": {
+     "default": 0
+    }
+   }
+  },
+  "fabric_policies.aaa.login_domains.radius_providers": {
+   "kind": "list",
+   "attrs": {
+    "hostname_ip": {},
+    "priority": {
+     "default": 0
+    }
+   }
+  },
+  "fabric_policies.aaa.login_domains.tacacs_providers": {
+   "kind": "list",
+   "attrs": {
+    "hostname_ip": {},
+    "priority": {
+     "default": 0
+    }
+   }
+  },
+  "fabric_policies.aaa.management_settings": {
+   "kind": "map",
+   "attrs": {
+    "enable_login_block": {
+     "default": false
+    },
+    "include_refresh_session_records": {
+     "default": true
+    },
+    "login_block_duration": {
+     "default": 60
+    },
+    "login_max_failed_attempts": {
+     "default": 5
+    },
+    "login_max_failed_attempts_window": {
+     "default": 5
+    },
+    "password_change_count": {
+     "default": 2
+    },
+    "password_change_during_interval": {
+     "default": true
+    },
+    "password_change_interval": {
+     "default": 48
+    },
+    "password_history_count": {
+     "default": 5
+    },
+    "password_no_change_interval": {
+     "default": 24
+    },
+    "password_strength_check": {
+     "default": false
+    },
+    "web_session_idle_timeout": {
+     "default": 1200
+    },
+    "web_token_max_validity": {
+     "default": 24
+    },
+    "web_token_timeout": {
+     "default": 600
+    }
+   }
+  },
+  "fabric_policies.aaa.management_settings.password_strength_profile": {
+   "kind": "map",
+   "attrs": {
+    "password_class_flags": {
+     "default": [
+      "digits",
+      "lowercase",
+      "uppercase"
+     ]
+    },
+    "password_maximum_length": {
+     "default": 64
+    },
+    "password_mininum_length": {
+     "default": 8
+    },
+    "password_strength_test_type": {
+     "default": "default"
+    }
+   }
+  },
+  "fabric_policies.aaa.radius_providers": {
+   "kind": "list",
+   "attrs": {
+    "description": {},
+    "hostname_ip": {},
+    "key": {},
+    "mgmt_epg": {
+     "default": "inb"
+    },
+    "monitoring": {
+     "default": false
+    },
+    "monitoring_password": {},
+    "monitoring_username": {},
+    "port": {
+     "default": 1812
+    },
+    "protocol": {
+     "default": "pap"
+    },
+    "retries": {},
+    "timeout": {
+     "default": 5
+    }
+   },
+   "key": [
+    "hostname_ip"
+   ]
+  },
+  "fabric_policies.aaa.security_domains": {
+   "kind": "list",
+   "attrs": {
+    "description": {},
+    "name": {},
+    "restricted_rbac_domain": {
+     "default": false
+    }
+   },
+   "key": [
+    "name"
+   ],
+   "key_guessed": true
+  },
+  "fabric_policies.aaa.tacacs_providers": {
+   "kind": "list",
+   "attrs": {
+    "description": {},
+    "hostname_ip": {},
+    "key": {},
+    "mgmt_epg": {
+     "default": "inb"
+    },
+    "monitoring": {
+     "default": false
+    },
+    "monitoring_password": {},
+    "monitoring_username": {},
+    "port": {
+     "default": 49
+    },
+    "protocol": {
+     "default": "pap"
+    },
+    "retries": {},
+    "timeout": {
+     "default": 5
+    }
+   },
+   "key": [
+    "hostname_ip"
+   ]
+  },
+  "fabric_policies.aaa.users": {
+   "kind": "list",
+   "attrs": {
+    "certificate_name": {},
+    "certificates": {},
+    "description": {},
+    "email": {},
+    "expire_date": {},
+    "expires": {
+     "default": false
+    },
+    "first_name": {},
+    "last_name": {},
+    "password": {},
+    "phone": {},
+    "ssh_keys": {},
+    "status": {
+     "default": "active"
+    },
+    "username": {}
+   },
+   "key": [
+    "username"
+   ]
+  },
+  "fabric_policies.aaa.users.domains": {
+   "kind": "list",
+   "attrs": {
+    "name": {}
+   },
+   "key": [
+    "name"
+   ],
+   "key_guessed": true
+  },
+  "fabric_policies.aaa.users.domains.roles": {
+   "kind": "list",
+   "attrs": {
+    "name": {},
+    "privilege_type": {
+     "default": "write"
+    }
+   },
+   "key": [
+    "name"
+   ],
+   "key_guessed": true
+  },
+  "fabric_policies.atomic_counter": {
+   "kind": "map",
+   "attrs": {
+    "admin_state": {},
+    "mode": {
+     "default": "trail"
+    }
+   }
+  },
+  "fabric_policies.banners": {
+   "kind": "map",
+   "attrs": {
+    "apic_app_banner": {
+     "default": ""
+    },
+    "apic_app_banner_severity": {
+     "default": "info"
+    },
+    "apic_cli_banner": {
+     "default": ""
+    },
+    "apic_gui_alias": {
+     "default": ""
+    },
+    "apic_gui_banner_message": {},
+    "apic_gui_banner_url": {
+     "default": ""
+    },
+    "escape_html": {
+     "default": true
+    },
+    "switch_cli_banner": {
+     "default": ""
+    }
+   }
+  },
+  "fabric_policies.config_exports": {
+   "kind": "list",
+   "attrs": {
+    "description": {},
+    "format": {
+     "default": "json"
+    },
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "remote_location": {},
+    "scheduler": {},
+    "snapshot": {
+     "default": false
+    }
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "fabric_policies.control_plane_mtu": {
+   "kind": "map",
+   "attrs": {
+    "apic_mtu_apply": {},
+    "mtu": {
+     "default": 9000
+    }
+   }
+  },
+  "fabric_policies.date_time_format": {
+   "kind": "map",
+   "attrs": {
+    "display_format": {
+     "default": "local"
+    },
+    "show_offset": {
+     "default": true
+    },
+    "timezone": {
+     "default": "p0_UTC"
+    }
+   }
+  },
+  "fabric_policies.dns_policies": {
+   "kind": "list",
+   "attrs": {
+    "mgmt_epg": {
+     "default": "inb"
+    },
+    "mgmt_epg_oob": {
+     "default": "default"
+    },
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    }
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "fabric_policies.dns_policies.domains": {
+   "kind": "list",
+   "attrs": {
+    "default": {
+     "default": true
+    },
+    "name": {}
+   },
+   "key": [
+    "name"
+   ],
+   "key_guessed": true
+  },
+  "fabric_policies.dns_policies.providers": {
+   "kind": "list",
+   "attrs": {
+    "ip": {},
+    "preferred": {
+     "default": false
+    }
+   },
+   "key": [
+    "ip"
+   ],
+   "key_guessed": true
+  },
+  "fabric_policies.ep_loop_protection": {
+   "kind": "map",
+   "attrs": {
+    "action": {},
+    "admin_state": {
+     "default": false
+    },
+    "bd_learn_disable": {
+     "default": true
+    },
+    "detection_interval": {
+     "default": 60
+    },
+    "detection_multiplier": {
+     "default": 4
+    },
+    "port_disable": {
+     "default": false
+    }
+   }
+  },
+  "fabric_policies.err_disabled_recovery": {
+   "kind": "map",
+   "attrs": {
+    "bpdu_guard": {
+     "default": false
+    },
+    "ep_move": {
+     "default": false
+    },
+    "interval": {
+     "default": 300
+    },
+    "mcp_loop": {
+     "default": false
+    }
+   }
+  },
+  "fabric_policies.external_connectivity_policy": {
+   "kind": "map",
+   "attrs": {
+    "bgp_password": {},
+    "fabric_id": {
+     "default": 1
+    },
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "peering_type": {
+     "default": "full_mesh"
+    },
+    "route_target": {
+     "default": "extended:as2-nn4:5:16"
+    },
+    "site_id": {
+     "default": 1
+    }
+   }
+  },
+  "fabric_policies.external_connectivity_policy.routing_profiles": {
+   "kind": "list",
+   "attrs": {
+    "description": {},
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "subnets": {}
+   },
+   "key": [
+    "name"
+   ],
+   "key_guessed": true
+  },
+  "fabric_policies.fabric_bgp_ext_rr": {
+   "kind": "map",
+   "attrs": {
+    "pod_id": {
+     "default": 1
+    }
+   }
+  },
+  "fabric_policies.fabric_bgp_rr": {
+   "kind": "map",
+   "attrs": {
+    "pod_id": {
+     "default": 1
+    }
+   }
+  },
+  "fabric_policies.geolocation": {
+   "kind": "map",
+   "attrs": {}
+  },
+  "fabric_policies.geolocation.sites": {
+   "kind": "list",
+   "attrs": {
+    "description": {},
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    }
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "fabric_policies.geolocation.sites.buildings": {
+   "kind": "list",
+   "attrs": {
+    "description": {},
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    }
+   },
+   "key": [
+    "name"
+   ],
+   "key_guessed": true
+  },
+  "fabric_policies.geolocation.sites.buildings.floors": {
+   "kind": "list",
+   "attrs": {
+    "description": {},
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    }
+   },
+   "key": [
+    "name"
+   ],
+   "key_guessed": true
+  },
+  "fabric_policies.geolocation.sites.buildings.floors.rooms": {
+   "kind": "list",
+   "attrs": {
+    "description": {},
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    }
+   },
+   "key": [
+    "name"
+   ],
+   "key_guessed": true
+  },
+  "fabric_policies.geolocation.sites.buildings.floors.rooms.rows": {
+   "kind": "list",
+   "attrs": {
+    "description": {},
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    }
+   },
+   "key": [
+    "name"
+   ],
+   "key_guessed": true
+  },
+  "fabric_policies.geolocation.sites.buildings.floors.rooms.rows.racks": {
+   "kind": "list",
+   "attrs": {
+    "description": {},
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "nodes": {
+     "list": true
+    }
+   },
+   "key": [
+    "name"
+   ],
+   "key_guessed": true
+  },
+  "fabric_policies.global_settings": {
+   "kind": "map",
+   "attrs": {
+    "disable_remote_endpoint_learn": {
+     "default": false
+    },
+    "domain_validation": {
+     "default": true
+    },
+    "enforce_subnet_check": {
+     "default": true
+    },
+    "opflex_authentication": {
+     "default": false
+    },
+    "overlapping_vlan_validation": {
+     "default": true
+    },
+    "reallocate_gipo": {
+     "default": false
+    },
+    "remote_leaf_direct": {
+     "default": true
+    }
+   }
+  },
+  "fabric_policies.infra_dscp_translation_policy": {
+   "kind": "map",
+   "attrs": {
+    "admin_state": {
+     "default": false
+    },
+    "control_plane": {
+     "default": "CS7"
+    },
+    "level_1": {
+     "default": "EF"
+    },
+    "level_2": {
+     "default": "CS3"
+    },
+    "level_3": {
+     "default": "CS0"
+    },
+    "level_4": {
+     "default": "AF11"
+    },
+    "level_5": {
+     "default": "AF21"
+    },
+    "level_6": {
+     "default": "AF31"
+    },
+    "policy_plane": {
+     "default": "CS4"
+    },
+    "span": {
+     "default": "CS1"
+    },
+    "traceroute": {
+     "default": "CS2"
+    }
+   }
+  },
+  "fabric_policies.interface_policies": {
+   "kind": "map",
+   "attrs": {}
+  },
+  "fabric_policies.interface_policies.link_level_policies": {
+   "kind": "list",
+   "attrs": {
+    "description": {},
+    "link_debounce_interval": {
+     "default": 0
+    },
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    }
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "fabric_policies.l2_mtu_policies": {
+   "kind": "list",
+   "attrs": {
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "port_mtu_size": {
+     "default": 9000
+    }
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "fabric_policies.leaf_interface_policy_groups": {
+   "kind": "list",
+   "attrs": {
+    "description": {},
+    "link_level_policy": {},
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    }
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "fabric_policies.leaf_interface_profiles": {
+   "kind": "list",
+   "attrs": {
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    }
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "fabric_policies.leaf_interface_profiles.selectors": {
+   "kind": "list",
+   "attrs": {
+    "description": {},
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "policy_group": {}
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "fabric_policies.leaf_interface_profiles.selectors.port_blocks": {
+   "kind": "list",
+   "attrs": {
+    "description": {},
+    "from_module": {
+     "default": 1
+    },
+    "from_port": {},
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "to_module": {},
+    "to_port": {}
+   },
+   "key": [
+    "name"
+   ],
+   "key_guessed": true
+  },
+  "fabric_policies.leaf_interface_profiles.selectors.sub_port_blocks": {
+   "kind": "list",
+   "attrs": {
+    "description": {},
+    "from_module": {
+     "default": 1
+    },
+    "from_port": {},
+    "from_sub_port": {},
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "to_module": {},
+    "to_port": {},
+    "to_sub_port": {}
+   },
+   "key": [
+    "name"
+   ],
+   "key_guessed": true
+  },
+  "fabric_policies.leaf_switch_policy_groups": {
+   "kind": "list",
+   "attrs": {
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "node_control_policy": {},
+    "psu_policy": {}
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "fabric_policies.leaf_switch_profiles": {
+   "kind": "list",
+   "attrs": {
+    "interface_profiles": {
+     "list": true
+    },
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    }
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "fabric_policies.leaf_switch_profiles.selectors": {
+   "kind": "list",
+   "attrs": {
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "policy": {}
+   },
+   "key": [
+    "name"
+   ],
+   "key_guessed": true
+  },
+  "fabric_policies.leaf_switch_profiles.selectors.node_blocks": {
+   "kind": "list",
+   "attrs": {
+    "from": {},
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "to": {}
+   },
+   "key": [
+    "name"
+   ],
+   "key_guessed": true
+  },
+  "fabric_policies.macsec_interfaces_policies": {
+   "kind": "list",
+   "attrs": {
+    "admin_state": {
+     "default": true
+    },
+    "description": {},
+    "macsec_keychain_policy": {},
+    "macsec_parameters_policy": {},
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    }
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "fabric_policies.macsec_keychain_policies": {
+   "kind": "list",
+   "attrs": {
+    "description": {},
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    }
+   },
+   "key": [
+    "name"
+   ],
+   "key_guessed": true
+  },
+  "fabric_policies.macsec_keychain_policies.key_policies": {
+   "kind": "list",
+   "attrs": {
+    "description": {},
+    "end_time": {
+     "default": "infinite"
+    },
+    "key_name": {},
+    "name": {},
+    "pre_shared_key": {},
+    "start_time": {
+     "default": "now"
+    }
+   },
+   "key": [
+    "name"
+   ],
+   "key_guessed": true
+  },
+  "fabric_policies.macsec_parameters_policies": {
+   "kind": "list",
+   "attrs": {
+    "cipher_suite": {
+     "default": "gcm-aes-xpn-256"
+    },
+    "description": {},
+    "key_expiry_time": {
+     "default": "disabled"
+    },
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "security_policy": {
+     "default": "should-secure"
+    },
+    "window_size": {
+     "default": 64
+    }
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "fabric_policies.monitoring": {
+   "kind": "map",
+   "attrs": {}
+  },
+  "fabric_policies.monitoring.policies": {
+   "kind": "list",
+   "attrs": {
+    "description": {},
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    }
+   },
+   "key": [
+    "name"
+   ],
+   "key_guessed": true
+  },
+  "fabric_policies.monitoring.policies.fault_severity_policies": {
+   "kind": "list",
+   "attrs": {
+    "class": {},
+    "fault_severity_policies": {},
+    "name_suffix": {
+     "default": ""
+    }
+   }
+  },
+  "fabric_policies.monitoring.policies.fault_severity_policies.faults": {
+   "kind": "list",
+   "attrs": {
+    "description": {},
+    "fault_id": {},
+    "initial_severity": {
+     "default": "inherit"
+    },
+    "target_severity": {
+     "default": "inherit"
+    }
+   }
+  },
+  "fabric_policies.monitoring.policies.snmp_traps": {
+   "kind": "list",
+   "attrs": {
+    "destination_group": {},
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    }
+   },
+   "key": [
+    "name"
+   ],
+   "key_guessed": true
+  },
+  "fabric_policies.monitoring.policies.syslogs": {
+   "kind": "list",
+   "attrs": {
+    "audit": {
+     "default": true
+    },
+    "destination_group": {},
+    "events": {
+     "default": true
+    },
+    "faults": {
+     "default": true
+    },
+    "minimum_severity": {
+     "default": "warnings"
+    },
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "session": {
+     "default": false
+    }
+   },
+   "key": [
+    "name"
+   ],
+   "key_guessed": true
+  },
+  "fabric_policies.monitoring.policies.tacacs": {
+   "kind": "list",
+   "attrs": {
+    "audit": {},
+    "destination_group": {},
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    }
+   },
+   "key": [
+    "name"
+   ],
+   "key_guessed": true
+  },
+  "fabric_policies.monitoring.snmp_traps": {
+   "kind": "list",
+   "attrs": {
+    "description": {},
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    }
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "fabric_policies.monitoring.snmp_traps.destinations": {
+   "kind": "list",
+   "attrs": {
+    "community": {},
+    "hostname_ip": {},
+    "mgmt_epg": {
+     "default": "inb"
+    },
+    "port": {
+     "default": 162
+    },
+    "security": {
+     "default": "priv"
+    },
+    "version": {
+     "default": "v2c"
+    }
+   }
+  },
+  "fabric_policies.monitoring.syslogs": {
+   "kind": "list",
+   "attrs": {
+    "admin_state": {
+     "default": true
+    },
+    "console_admin_state": {
+     "default": true
+    },
+    "console_severity": {
+     "default": "alerts"
+    },
+    "description": {},
+    "format": {
+     "default": "aci"
+    },
+    "local_admin_state": {
+     "default": true
+    },
+    "local_severity": {
+     "default": "information"
+    },
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "show_millisecond": {
+     "default": false
+    },
+    "show_timezone": {
+     "default": false
+    }
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "fabric_policies.monitoring.syslogs.destinations": {
+   "kind": "list",
+   "attrs": {
+    "admin_state": {
+     "default": true
+    },
+    "facility": {
+     "default": "local7"
+    },
+    "hostname_ip": {},
+    "mgmt_epg": {
+     "default": "inb"
+    },
+    "name": {},
+    "port": {
+     "default": 514
+    },
+    "protocol": {},
+    "severity": {
+     "default": "warnings"
+    }
+   },
+   "key": [
+    "name"
+   ],
+   "key_guessed": true
+  },
+  "fabric_policies.monitoring.tacacs": {
+   "kind": "list",
+   "attrs": {
+    "description": {},
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    }
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "fabric_policies.monitoring.tacacs.destinations": {
+   "kind": "list",
+   "attrs": {
+    "hostname_ip": {},
+    "key": {},
+    "mgmt_epg": {
+     "default": "oob"
+    },
+    "port": {
+     "default": 49
+    },
+    "protocol": {
+     "default": "pap"
+    }
+   },
+   "key": [
+    "key"
+   ]
+  },
+  "fabric_policies.nutanix_vmm_domains": {
+   "kind": "list",
+   "attrs": {
+    "access_mode": {
+     "default": "read-write"
+    },
+    "allocation": {
+     "default": "dynamic"
+    },
+    "custom_vswitch_name": {},
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "security_domains": {},
+    "vlan_pool": {}
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "fabric_policies.nutanix_vmm_domains.controller_profile": {
+   "kind": "map",
+   "attrs": {
+    "aos_version": {
+     "default": "unknown"
+    },
+    "credentials": {},
+    "datacenter": {},
+    "hostname_ip": {},
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "statistics": {
+     "default": false
+    }
+   }
+  },
+  "fabric_policies.nutanix_vmm_domains.controller_profile.cluster_controller": {
+   "kind": "map",
+   "attrs": {
+    "cluster_name": {},
+    "credentials": {},
+    "hostname_ip": {},
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "port": {
+     "default": 0
+    }
+   }
+  },
+  "fabric_policies.nutanix_vmm_domains.credential_policies": {
+   "kind": "list",
+   "attrs": {
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "password": {},
+    "username": {}
+   },
+   "key": [
+    "name"
+   ],
+   "key_guessed": true
+  },
+  "fabric_policies.pod_policies": {
+   "kind": "map",
+   "attrs": {}
+  },
+  "fabric_policies.pod_policies.date_time_policies": {
+   "kind": "list",
+   "attrs": {
+    "apic_ntp_server_master_mode": {
+     "default": false
+    },
+    "apic_ntp_server_master_stratum": {
+     "default": 8
+    },
+    "apic_ntp_server_state": {
+     "default": false
+    },
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "ntp_admin_state": {
+     "default": true
+    },
+    "ntp_auth_state": {
+     "default": false
+    }
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "fabric_policies.pod_policies.date_time_policies.ntp_keys": {
+   "kind": "list",
+   "attrs": {
+    "auth_type": {},
+    "id": {},
+    "key": {},
+    "trusted": {}
+   },
+   "key": [
+    "key"
+   ]
+  },
+  "fabric_policies.pod_policies.date_time_policies.ntp_servers": {
+   "kind": "list",
+   "attrs": {
+    "auth_key_id": {},
+    "hostname_ip": {},
+    "mgmt_epg": {
+     "default": "inb"
+    },
+    "preferred": {
+     "default": true
+    }
+   }
+  },
+  "fabric_policies.pod_policies.management_access_policies": {
+   "kind": "list",
+   "attrs": {
+    "description": {},
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    }
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "fabric_policies.pod_policies.management_access_policies.http": {
+   "kind": "map",
+   "attrs": {
+    "admin_state": {
+     "default": false
+    },
+    "allow_origins": {},
+    "port": {
+     "default": 80
+    }
+   }
+  },
+  "fabric_policies.pod_policies.management_access_policies.https": {
+   "kind": "map",
+   "attrs": {
+    "admin_state": {
+     "default": true
+    },
+    "allow_origins": {},
+    "client_cert_auth_state": {
+     "default": false
+    },
+    "dh": {
+     "default": "none"
+    },
+    "key_ring": {
+     "default": "default"
+    },
+    "port": {
+     "default": 443
+    },
+    "tlsv1": {
+     "default": false
+    },
+    "tlsv1_1": {
+     "default": false
+    },
+    "tlsv1_2": {
+     "default": true
+    },
+    "tlsv1_3": {
+     "default": false
+    }
+   }
+  },
+  "fabric_policies.pod_policies.management_access_policies.ssh": {
+   "kind": "map",
+   "attrs": {
+    "admin_state": {
+     "default": true
+    },
+    "aes128_ctr": {
+     "default": true
+    },
+    "aes128_gcm": {
+     "default": true
+    },
+    "aes192_ctr": {
+     "default": true
+    },
+    "aes256_ctr": {
+     "default": true
+    },
+    "aes256_gcm": {
+     "default": true
+    },
+    "chacha": {
+     "default": false
+    },
+    "curve25519_sha256": {
+     "default": true
+    },
+    "curve25519_sha256_libssh": {
+     "default": true
+    },
+    "dh14_sha1": {
+     "default": false
+    },
+    "dh14_sha256": {
+     "default": true
+    },
+    "dh16_sha512": {
+     "default": true
+    },
+    "dh1_sha1": {
+     "default": false
+    },
+    "ecdh_sha2_nistp256": {
+     "default": true
+    },
+    "ecdh_sha2_nistp384": {
+     "default": true
+    },
+    "ecdh_sha2_nistp521": {
+     "default": true
+    },
+    "hmac_sha1": {
+     "default": false
+    },
+    "hmac_sha2_256": {
+     "default": true
+    },
+    "hmac_sha2_512": {
+     "default": true
+    },
+    "password_auth": {
+     "default": true
+    },
+    "port": {
+     "default": 22
+    }
+   }
+  },
+  "fabric_policies.pod_policies.management_access_policies.telnet": {
+   "kind": "map",
+   "attrs": {
+    "admin_state": {
+     "default": false
+    },
+    "port": {
+     "default": 23
+    }
+   }
+  },
+  "fabric_policies.pod_policies.snmp_policies": {
+   "kind": "list",
+   "attrs": {
+    "admin_state": {
+     "default": true
+    },
+    "communities": {},
+    "contact": {
+     "default": ""
+    },
+    "location": {
+     "default": ""
+    },
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    }
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "fabric_policies.pod_policies.snmp_policies.clients": {
+   "kind": "list",
+   "attrs": {
+    "description": {},
+    "mgmt_epg": {},
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    }
+   },
+   "key": [
+    "name"
+   ],
+   "key_guessed": true
+  },
+  "fabric_policies.pod_policies.snmp_policies.clients.entries": {
+   "kind": "list",
+   "attrs": {
+    "ip": {},
+    "name": {}
+   },
+   "key": [
+    "name"
+   ],
+   "key_guessed": true
+  },
+  "fabric_policies.pod_policies.snmp_policies.trap_forwarders": {
+   "kind": "list",
+   "attrs": {
+    "ip": {},
+    "port": {
+     "default": 162
+    }
+   },
+   "key": [
+    "ip"
+   ],
+   "key_guessed": true
+  },
+  "fabric_policies.pod_policies.snmp_policies.users": {
+   "kind": "list",
+   "attrs": {
+    "authorization_key": {},
+    "authorization_type": {
+     "default": "hmac-sha1-96"
+    },
+    "description": {},
+    "name": {},
+    "privacy_key": {},
+    "privacy_type": {
+     "default": "aes-128"
+    }
+   },
+   "key": [
+    "name"
+   ],
+   "key_guessed": true
+  },
+  "fabric_policies.pod_policy_groups": {
+   "kind": "list",
+   "attrs": {
+    "bgp_route_reflector_policy": {
+     "default": "default"
+    },
+    "date_time_policy": {},
+    "description": {},
+    "macsec_policy": {},
+    "management_access_policy": {},
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "snmp_policy": {}
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "fabric_policies.pod_profiles": {
+   "kind": "list",
+   "attrs": {
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    }
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "fabric_policies.pod_profiles.selectors": {
+   "kind": "list",
+   "attrs": {
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "policy": {},
+    "type": {
+     "default": "range"
+    }
+   },
+   "key": [
+    "name"
+   ],
+   "key_guessed": true
+  },
+  "fabric_policies.pod_profiles.selectors.pod_blocks": {
+   "kind": "list",
+   "attrs": {
+    "from": {},
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "to": {}
+   },
+   "key": [
+    "name"
+   ],
+   "key_guessed": true
+  },
+  "fabric_policies.port_tracking": {
+   "kind": "map",
+   "attrs": {
+    "admin_state": {
+     "default": true
+    },
+    "delay": {
+     "default": 120
+    },
+    "include_apic": {
+     "default": false
+    },
+    "min_links": {
+     "default": 0
+    }
+   }
+  },
+  "fabric_policies.proxy_policy": {
+   "kind": "map",
+   "attrs": {
+    "ignore_hosts": {}
+   }
+  },
+  "fabric_policies.proxy_policy.http": {
+   "kind": "map",
+   "attrs": {
+    "password": {},
+    "url": {},
+    "username": {}
+   }
+  },
+  "fabric_policies.proxy_policy.https": {
+   "kind": "map",
+   "attrs": {
+    "password": {},
+    "url": {},
+    "username": {}
+   }
+  },
+  "fabric_policies.ptp": {
+   "kind": "map",
+   "attrs": {
+    "admin_state": {
+     "default": false
+    },
+    "announce_interval": {
+     "default": 1
+    },
+    "announce_timeout": {
+     "default": 3
+    },
+    "delay_interval": {
+     "default": -2
+    },
+    "global_domain": {
+     "default": 0
+    },
+    "profile": {
+     "default": "aes67"
+    },
+    "sync_interval": {
+     "default": -3
+    }
+   }
+  },
+  "fabric_policies.remote_leaf_pod_redundancy_policy": {
+   "kind": "map",
+   "attrs": {
+    "enable_policy": {
+     "default": false
+    },
+    "preemption": {
+     "default": false
+    }
+   }
+  },
+  "fabric_policies.remote_locations": {
+   "kind": "list",
+   "attrs": {
+    "auth_type": {
+     "default": "password"
+    },
+    "description": {},
+    "hostname_ip": {},
+    "mgmt_epg": {
+     "default": "inb"
+    },
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "password": {},
+    "path": {
+     "default": "/"
+    },
+    "port": {},
+    "protocol": {},
+    "ssh_passphrase": {},
+    "ssh_private_key": {},
+    "ssh_public_key": {},
+    "username": {}
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "fabric_policies.rogue_ep_control": {
+   "kind": "map",
+   "attrs": {
+    "admin_state": {
+     "default": true
+    },
+    "detection_interval": {
+     "default": 30
+    },
+    "detection_multiplier": {
+     "default": 10
+    },
+    "hold_interval": {
+     "default": 1800
+    }
+   }
+  },
+  "fabric_policies.schedulers": {
+   "kind": "list",
+   "attrs": {
+    "description": {},
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    }
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "fabric_policies.schedulers.recurring_windows": {
+   "kind": "list",
+   "attrs": {
+    "day": {
+     "default": "every-day"
+    },
+    "hour": {
+     "default": 0
+    },
+    "minute": {
+     "default": 0
+    },
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    }
+   },
+   "key": [
+    "name"
+   ],
+   "key_guessed": true
+  },
+  "fabric_policies.smart_licensing": {
+   "kind": "map",
+   "attrs": {
+    "mode": {
+     "default": "smart-licensing"
+    },
+    "registration_token": {},
+    "url": {}
+   }
+  },
+  "fabric_policies.smart_licensing.proxy": {
+   "kind": "map",
+   "attrs": {
+    "hostname_ip": {},
+    "port": {
+     "default": "443"
+    }
+   }
+  },
+  "fabric_policies.span": {
+   "kind": "map",
+   "attrs": {}
+  },
+  "fabric_policies.span.destination_groups": {
+   "kind": "list",
+   "attrs": {
+    "application_profile": {},
+    "description": {},
+    "dscp": {
+     "default": "unspecified"
+    },
+    "endpoint_group": {},
+    "enforce_version": {
+     "default": false
+    },
+    "flow_id": {
+     "default": 1
+    },
+    "ip": {},
+    "mtu": {
+     "default": 1518
+    },
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "source_prefix": {},
+    "tenant": {},
+    "ttl": {
+     "default": 64
+    },
+    "version": {
+     "default": 2
+    }
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "fabric_policies.span.source_groups": {
+   "kind": "list",
+   "attrs": {
+    "admin_state": {
+     "default": true
+    },
+    "description": {},
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    }
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "fabric_policies.span.source_groups.destination": {
+   "kind": "map",
+   "attrs": {
+    "description": {},
+    "name": {}
+   }
+  },
+  "fabric_policies.span.source_groups.sources": {
+   "kind": "list",
+   "attrs": {
+    "bridge_domain": {},
+    "description": {},
+    "direction": {
+     "default": "both"
+    },
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "span_drop": {
+     "default": false
+    },
+    "tenant": {},
+    "vrf": {}
+   },
+   "key": [
+    "name"
+   ],
+   "key_guessed": true
+  },
+  "fabric_policies.span.source_groups.sources.access_paths": {
+   "kind": "map",
+   "attrs": {
+    "module": {
+     "default": 1
+    }
+   }
+  },
+  "fabric_policies.span.source_groups.sources.fabric_paths": {
+   "kind": "list",
+   "attrs": {
+    "module": {},
+    "node_id": {},
+    "pod_id": {},
+    "port": {}
+   },
+   "key": [
+    "node_id"
+   ],
+   "key_guessed": true
+  },
+  "fabric_policies.spine_interface_policy_groups": {
+   "kind": "list",
+   "attrs": {
+    "description": {},
+    "link_level_policy": {},
+    "macsec_policy": {},
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    }
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "fabric_policies.spine_interface_profiles": {
+   "kind": "list",
+   "attrs": {
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    }
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "fabric_policies.spine_interface_profiles.selectors": {
+   "kind": "list",
+   "attrs": {
+    "description": {},
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "policy_group": {}
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "fabric_policies.spine_interface_profiles.selectors.port_blocks": {
+   "kind": "list",
+   "attrs": {
+    "description": {},
+    "from_module": {
+     "default": 1
+    },
+    "from_port": {},
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "to_module": {},
+    "to_port": {}
+   },
+   "key": [
+    "name"
+   ],
+   "key_guessed": true
+  },
+  "fabric_policies.spine_interface_profiles.selectors.sub_port_blocks": {
+   "kind": "list",
+   "attrs": {
+    "description": {},
+    "from_module": {
+     "default": 1
+    },
+    "from_port": {},
+    "from_sub_port": {},
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "to_module": {},
+    "to_port": {},
+    "to_sub_port": {}
+   },
+   "key": [
+    "name"
+   ],
+   "key_guessed": true
+  },
+  "fabric_policies.spine_switch_policy_groups": {
+   "kind": "list",
+   "attrs": {
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "node_control_policy": {},
+    "psu_policy": {}
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "fabric_policies.spine_switch_profiles": {
+   "kind": "list",
+   "attrs": {
+    "interface_profiles": {
+     "list": true
+    },
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    }
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "fabric_policies.spine_switch_profiles.selectors": {
+   "kind": "list",
+   "attrs": {
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "policy": {}
+   },
+   "key": [
+    "name"
+   ],
+   "key_guessed": true
+  },
+  "fabric_policies.spine_switch_profiles.selectors.node_blocks": {
+   "kind": "list",
+   "attrs": {
+    "from": {},
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "to": {}
+   },
+   "key": [
+    "name"
+   ],
+   "key_guessed": true
+  },
+  "fabric_policies.sr_mpls_global_configuration": {
+   "kind": "map",
+   "attrs": {
+    "sr_global_block_maximum": {
+     "default": 23999
+    },
+    "sr_global_block_minimum": {
+     "default": 16000
+    }
+   }
+  },
+  "fabric_policies.switch_policies": {
+   "kind": "map",
+   "attrs": {}
+  },
+  "fabric_policies.switch_policies.node_control_policies": {
+   "kind": "list",
+   "attrs": {
+    "dom": {
+     "default": true
+    },
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "telemetry": {
+     "default": "telemetry"
+    }
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "fabric_policies.switch_policies.psu_policies": {
+   "kind": "list",
+   "attrs": {
+    "admin_state": {},
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    }
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "fabric_policies.system_performance": {
+   "kind": "map",
+   "attrs": {
+    "admin_state": {
+     "default": false
+    },
+    "calculation_window": {
+     "default": 300
+    },
+    "response_threshold": {
+     "default": 85000
+    },
+    "top_slowest_requests": {
+     "default": 5
+    }
+   }
+  },
+  "fabric_policies.vmware_vmm_domains": {
+   "kind": "list",
+   "attrs": {
+    "access_mode": {
+     "default": "read-write"
+    },
+    "allocation": {
+     "default": "dynamic"
+    },
+    "delimiter": {
+     "default": ""
+    },
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "security_domains": {},
+    "tag_collection": {
+     "default": false
+    },
+    "uplinks": {},
+    "vlan_pool": {}
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "fabric_policies.vmware_vmm_domains.credential_policies": {
+   "kind": "list",
+   "attrs": {
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "password": {},
+    "username": {}
+   },
+   "key": [
+    "name"
+   ],
+   "key_guessed": true
+  },
+  "fabric_policies.vmware_vmm_domains.trunk_port_groups": {
+   "kind": "list",
+   "attrs": {
+    "enhanced_lag_policy": {},
+    "forged_transmit": {
+     "default": false
+    },
+    "immediacy": {
+     "default": "lazy"
+    },
+    "mac_change": {
+     "default": false
+    },
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "promiscuous_mode": {
+     "default": false
+    }
+   },
+   "key": [
+    "name"
+   ],
+   "key_guessed": true
+  },
+  "fabric_policies.vmware_vmm_domains.trunk_port_groups.vlan_ranges": {
+   "kind": "list",
+   "attrs": {
+    "from": {},
+    "to": {}
+   }
+  },
+  "fabric_policies.vmware_vmm_domains.vcenters": {
+   "kind": "list",
+   "attrs": {
+    "credential_policy": {},
+    "datacenter": {},
+    "dvs_version": {
+     "default": "unmanaged"
+    },
+    "hostname_ip": {},
+    "mgmt_epg": {
+     "default": "inb"
+    },
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "statistics": {
+     "default": false
+    }
+   },
+   "key": [
+    "name"
+   ],
+   "key_guessed": true
+  },
+  "fabric_policies.vmware_vmm_domains.vswitch": {
+   "kind": "map",
+   "attrs": {
+    "cdp_policy": {},
+    "lldp_policy": {},
+    "mtu_policy": {},
+    "netflow_exporter_policy": {},
+    "port_channel_policy": {}
+   }
+  },
+  "fabric_policies.vmware_vmm_domains.vswitch.enhanced_lags": {
+   "kind": "list",
+   "attrs": {
+    "lb_mode": {
+     "default": "src-dst-ip"
+    },
+    "mode": {
+     "default": "active"
+    },
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "num_links": {
+     "default": 2
+    }
+   },
+   "key": [
+    "name"
+   ],
+   "key_guessed": true
+  },
+  "interface_policies": {
+   "kind": "map",
+   "attrs": {}
+  },
+  "interface_policies.nodes": {
+   "kind": "list",
+   "attrs": {
+    "id": {},
+    "name": {},
+    "role": {}
+   },
+   "key": [
+    "name"
+   ],
+   "key_guessed": true
+  },
+  "interface_policies.nodes.fexes": {
+   "kind": "list",
+   "attrs": {
+    "id": {}
+   },
+   "key": [
+    "id"
+   ]
+  },
+  "interface_policies.nodes.fexes.interfaces": {
+   "kind": "list",
+   "attrs": {
+    "description": {},
+    "fabric": {},
+    "module": {
+     "default": 1
+    },
+    "policy_group": {},
+    "port": {},
+    "port_channel_member_policy": {},
+    "shutdown": {
+     "default": false
+    }
+   },
+   "key": [
+    "module",
+    "port"
+   ]
+  },
+  "interface_policies.nodes.interfaces": {
+   "kind": "list",
+   "attrs": {
+    "breakout": {},
+    "description": {},
+    "fabric": {
+     "default": false
+    },
+    "fex_id": {},
+    "module": {
+     "default": 1
+    },
+    "policy_group": {},
+    "port": {},
+    "port_channel_member_policy": {},
+    "shutdown": {
+     "default": false
+    }
+   },
+   "key": [
+    "module",
+    "port"
+   ]
+  },
+  "interface_policies.nodes.interfaces.sub_ports": {
+   "kind": "list",
+   "attrs": {
+    "description": {},
+    "fex_id": {},
+    "policy_group": {},
+    "port": {},
+    "port_channel_member_policy": {},
+    "shutdown": {
+     "default": false
+    }
+   },
+   "key": [
+    "port"
+   ]
+  },
+  "node_policies": {
+   "kind": "map",
+   "attrs": {
+    "inb_endpoint_group": {
+     "default": "default"
+    },
+    "oob_endpoint_group": {
+     "default": "default"
+    }
+   }
+  },
+  "node_policies.nodes": {
+   "kind": "list",
+   "attrs": {
+    "access_policy_group": {},
+    "fabric_policy_group": {},
+    "id": {},
+    "inb_address": {},
+    "inb_gateway": {},
+    "inb_v6_address": {},
+    "inb_v6_gateway": {},
+    "name": {},
+    "oob_address": {},
+    "oob_gateway": {},
+    "oob_v6_address": {},
+    "oob_v6_gateway": {},
+    "pod": {
+     "default": 1
+    },
+    "remote_pool_id": {},
+    "role": {},
+    "security_domains": {
+     "list": true
+    },
+    "serial_number": {},
+    "set_role": {
+     "default": false
+    },
+    "type": {},
+    "update_group": {}
+   },
+   "key": [
+    "id"
+   ]
+  },
+  "node_policies.update_groups": {
+   "kind": "list",
+   "attrs": {
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "scheduler": {
+     "default": "default"
+    },
+    "target_version": {}
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "node_policies.vpc_groups": {
+   "kind": "map",
+   "attrs": {
+    "mode": {
+     "default": "explicit"
+    }
+   }
+  },
+  "node_policies.vpc_groups.groups": {
+   "kind": "list",
+   "attrs": {
+    "id": {},
+    "name": {},
+    "policy": {},
+    "switch_1": {},
+    "switch_2": {}
+   },
+   "key": [
+    "name"
+   ],
+   "key_guessed": true
+  },
+  "pod_policies": {
+   "kind": "map",
+   "attrs": {}
+  },
+  "pod_policies.pods": {
+   "kind": "list",
+   "attrs": {
+    "data_plane_tep": {},
+    "id": {},
+    "policy": {},
+    "tep_pool": {},
+    "unicast_tep": {}
+   },
+   "key": [
+    "id"
+   ]
+  },
+  "pod_policies.pods.external_tep_pools": {
+   "kind": "list",
+   "attrs": {
+    "prefix": {},
+    "reserved_address_count": {}
+   },
+   "key": [
+    "prefix"
+   ],
+   "key_guessed": true
+  },
+  "pod_policies.pods.remote_pools": {
+   "kind": "list",
+   "attrs": {
+    "id": {},
+    "remote_pool": {}
+   },
+   "key": [
+    "id"
+   ],
+   "key_guessed": true
+  },
+  "pod_policies.pods.resiliency_groups": {
+   "kind": "list",
+   "attrs": {
+    "description": {},
+    "name": {},
+    "remote_pool_ids": {}
+   },
+   "key": [
+    "name"
+   ],
+   "key_guessed": true
+  },
+  "tenants": {
+   "kind": "list",
+   "attrs": {
+    "alias": {},
+    "description": {},
+    "managed": {
+     "default": true
+    },
+    "monitoring_policy": {},
+    "name": {},
+    "ndo_managed": {
+     "default": false
+    },
+    "security_domains": {}
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "tenants.application_profiles": {
+   "kind": "list",
+   "attrs": {
+    "alias": {},
+    "description": {},
+    "managed": {
+     "default": true
+    },
+    "monitoring_policy": {},
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "ndo_managed": {
+     "default": false
+    }
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "tenants.application_profiles.endpoint_groups": {
+   "kind": "list",
+   "attrs": {
+    "alias": {},
+    "bridge_domain": {},
+    "custom_qos_policy": {},
+    "data_plane_policing_policy": {},
+    "description": {},
+    "flood_in_encap": {
+     "default": false
+    },
+    "intra_epg_isolation": {
+     "default": false
+    },
+    "monitoring_policy": {},
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "ndo_managed": {
+     "default": false
+    },
+    "physical_domains": {
+     "list": true
+    },
+    "preferred_group": {
+     "default": false
+    },
+    "proxy_arp": {
+     "default": false
+    },
+    "qos_class": {
+     "default": "unspecified"
+    },
+    "shutdown": {
+     "default": false
+    },
+    "tags": {},
+    "trust_control_policy": {}
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "tenants.application_profiles.endpoint_groups.contracts": {
+   "kind": "map",
+   "attrs": {
+    "consumers": {
+     "list": true
+    },
+    "imported_consumers": {
+     "list": true
+    },
+    "intra_epgs": {
+     "list": true
+    },
+    "providers": {
+     "list": true
+    }
+   }
+  },
+  "tenants.application_profiles.endpoint_groups.contracts.masters": {
+   "kind": "list",
+   "attrs": {
+    "application_profile": {},
+    "endpoint_group": {}
+   }
+  },
+  "tenants.application_profiles.endpoint_groups.l4l7_address_pools": {
+   "kind": "list",
+   "attrs": {
+    "from": {},
+    "gateway_address": {},
+    "name": {},
+    "to": {}
+   },
+   "key": [
+    "name"
+   ],
+   "key_guessed": true
+  },
+  "tenants.application_profiles.endpoint_groups.l4l7_virtual_ips": {
+   "kind": "list",
+   "attrs": {
+    "description": {},
+    "ip": {}
+   },
+   "key": [
+    "ip"
+   ],
+   "key_guessed": true
+  },
+  "tenants.application_profiles.endpoint_groups.nutanix_vmm_domains": {
+   "kind": "list",
+   "attrs": {
+    "custom_epg_name": {},
+    "deployment_immediacy": {
+     "default": "lazy"
+    },
+    "name": {},
+    "vlan": {}
+   },
+   "key": [
+    "name"
+   ],
+   "key_guessed": true
+  },
+  "tenants.application_profiles.endpoint_groups.nutanix_vmm_domains.ipam": {
+   "kind": "map",
+   "attrs": {
+    "dhcp_address_pool": {},
+    "dhcp_server_address_override": {
+     "default": "0.0.0.0"
+    },
+    "gateway_address": {
+     "default": "0.0.0.0"
+    }
+   }
+  },
+  "tenants.application_profiles.endpoint_groups.static_aaeps": {
+   "kind": "list",
+   "attrs": {
+    "deployment_immediacy": {
+     "default": "lazy"
+    },
+    "encap": {},
+    "mode": {
+     "default": "regular"
+    },
+    "name": {},
+    "primary_encap": {}
+   },
+   "key": [
+    "name"
+   ],
+   "key_guessed": true
+  },
+  "tenants.application_profiles.endpoint_groups.static_endpoints": {
+   "kind": "list",
+   "attrs": {
+    "additional_ips": {},
+    "alias": {},
+    "channel": {},
+    "ip": {
+     "default": "0.0.0.0"
+    },
+    "mac": {},
+    "module": {
+     "default": 1
+    },
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "node2_id": {},
+    "node_id": {},
+    "pod_id": {},
+    "port": {},
+    "type": {},
+    "vlan": {}
+   },
+   "key": [
+    "name"
+   ],
+   "key_guessed": true
+  },
+  "tenants.application_profiles.endpoint_groups.static_leafs": {
+   "kind": "list",
+   "attrs": {
+    "deployment_immediacy": {
+     "default": "lazy"
+    },
+    "mode": {
+     "default": "regular"
+    },
+    "node_id": {},
+    "pod_id": {},
+    "vlan": {}
+   },
+   "key": [
+    "node_id"
+   ],
+   "key_guessed": true
+  },
+  "tenants.application_profiles.endpoint_groups.static_ports": {
+   "kind": "list",
+   "attrs": {
+    "channel": {},
+    "deployment_immediacy": {
+     "default": "lazy"
+    },
+    "description": {},
+    "fex2_id": {},
+    "fex_id": {},
+    "mode": {
+     "default": "regular"
+    },
+    "module": {
+     "default": 1
+    },
+    "node2_id": {},
+    "node_id": {},
+    "pod_id": {},
+    "port": {},
+    "primary_vlan": {},
+    "sub_port": {},
+    "vlan": {}
+   },
+   "key": [
+    "node_id"
+   ],
+   "key_guessed": true
+  },
+  "tenants.application_profiles.endpoint_groups.static_ports.ptp": {
+   "kind": "map",
+   "attrs": {
+    "mode": {
+     "default": "multicast"
+    },
+    "profile": {},
+    "source_ip": {
+     "default": "0.0.0.0"
+    }
+   }
+  },
+  "tenants.application_profiles.endpoint_groups.subnets": {
+   "kind": "list",
+   "attrs": {
+    "anycast_mac": {},
+    "description": {},
+    "igmp_querier": {
+     "default": false
+    },
+    "ip": {},
+    "ip_dataplane_learning": {},
+    "nd_ra_prefix": {
+     "default": true
+    },
+    "nd_ra_prefix_policy": {},
+    "next_hop_ip": {},
+    "nlb_group": {
+     "default": "0.0.0.0"
+    },
+    "nlb_mac": {
+     "default": "00:00:00:00:00:00"
+    },
+    "nlb_mode": {},
+    "no_default_gateway": {
+     "default": false
+    },
+    "primary_ip": {
+     "default": false
+    },
+    "public": {
+     "default": false
+    },
+    "shared": {
+     "default": false
+    },
+    "virtual": {
+     "default": false
+    }
+   },
+   "key": [
+    "ip"
+   ],
+   "key_guessed": true
+  },
+  "tenants.application_profiles.endpoint_groups.subnets.ip_pools": {
+   "kind": "list",
+   "attrs": {
+    "dns_search_suffix": {},
+    "dns_server": {},
+    "dns_suffix": {},
+    "end_ip": {
+     "default": "0.0.0.0"
+    },
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "start_ip": {
+     "default": "0.0.0.0"
+    },
+    "wins_server": {}
+   },
+   "key": [
+    "name"
+   ],
+   "key_guessed": true
+  },
+  "tenants.application_profiles.endpoint_groups.tag_annotations": {
+   "kind": "list",
+   "attrs": {
+    "key": {},
+    "value": {}
+   }
+  },
+  "tenants.application_profiles.endpoint_groups.vmware_vmm_domains": {
+   "kind": "list",
+   "attrs": {
+    "active_uplinks_order": {},
+    "allow_promiscuous": {
+     "default": "reject"
+    },
+    "custom_epg_name": {},
+    "delimiter": {
+     "default": ""
+    },
+    "deployment_immediacy": {
+     "default": "lazy"
+    },
+    "elag": {},
+    "forged_transmits": {
+     "default": "reject"
+    },
+    "mac_changes": {
+     "default": "reject"
+    },
+    "name": {},
+    "netflow": {
+     "default": false
+    },
+    "port_binding": {
+     "default": "default"
+    },
+    "primary_vlan": {},
+    "resolution_immediacy": {
+     "default": "pre-provision"
+    },
+    "secondary_vlan": {},
+    "standby_uplinks": {},
+    "u_segmentation": {
+     "default": false
+    },
+    "vlan": {}
+   },
+   "key": [
+    "name"
+   ],
+   "key_guessed": true
+  },
+  "tenants.application_profiles.endpoint_security_groups": {
+   "kind": "list",
+   "attrs": {
+    "deployment_immediacy": {},
+    "description": {},
+    "intra_esg_isolation": {
+     "default": false
+    },
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "normalized_pctag": {},
+    "preferred_group": {
+     "default": false
+    },
+    "shutdown": {
+     "default": false
+    },
+    "vrf": {}
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "tenants.application_profiles.endpoint_security_groups.contracts": {
+   "kind": "map",
+   "attrs": {
+    "consumers": {
+     "list": true
+    },
+    "imported_consumers": {
+     "list": true
+    },
+    "intra_esgs": {
+     "list": true
+    },
+    "providers": {
+     "list": true
+    }
+   }
+  },
+  "tenants.application_profiles.endpoint_security_groups.contracts.masters": {
+   "kind": "list",
+   "attrs": {
+    "application_profile": {},
+    "endpoint_security_group": {}
+   }
+  },
+  "tenants.application_profiles.endpoint_security_groups.epg_selectors": {
+   "kind": "list",
+   "attrs": {
+    "application_profile": {},
+    "description": {},
+    "endpoint_group": {}
+   }
+  },
+  "tenants.application_profiles.endpoint_security_groups.ip_external_subnet_selectors": {
+   "kind": "list",
+   "attrs": {
+    "description": {},
+    "ip": {},
+    "shared": {
+     "default": false
+    }
+   },
+   "key": [
+    "ip"
+   ],
+   "key_guessed": true
+  },
+  "tenants.application_profiles.endpoint_security_groups.ip_subnet_selectors": {
+   "kind": "list",
+   "attrs": {
+    "description": {},
+    "value": {}
+   }
+  },
+  "tenants.application_profiles.endpoint_security_groups.tag_selectors": {
+   "kind": "list",
+   "attrs": {
+    "description": {},
+    "key": {},
+    "operator": {
+     "default": "equals"
+    },
+    "value": {}
+   },
+   "key": [
+    "key"
+   ]
+  },
+  "tenants.application_profiles.useg_endpoint_groups": {
+   "kind": "list",
+   "attrs": {
+    "alias": {},
+    "bridge_domain": {},
+    "custom_qos_policy": {},
+    "description": {},
+    "flood_in_encap": {
+     "default": false
+    },
+    "intra_epg_isolation": {
+     "default": false
+    },
+    "monitoring_policy": {},
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "physical_domains": {
+     "list": true
+    },
+    "preferred_group": {
+     "default": false
+    },
+    "qos_class": {
+     "default": "level3"
+    },
+    "tags": {},
+    "trust_control_policy": {}
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "tenants.application_profiles.useg_endpoint_groups.contracts": {
+   "kind": "map",
+   "attrs": {
+    "consumers": {
+     "list": true
+    },
+    "imported_consumers": {
+     "list": true
+    },
+    "intra_epgs": {
+     "list": true
+    },
+    "providers": {
+     "list": true
+    }
+   }
+  },
+  "tenants.application_profiles.useg_endpoint_groups.contracts.masters": {
+   "kind": "list",
+   "attrs": {
+    "application_profile": {},
+    "endpoint_group": {}
+   }
+  },
+  "tenants.application_profiles.useg_endpoint_groups.l4l7_address_pools": {
+   "kind": "list",
+   "attrs": {
+    "from": {},
+    "gateway_address": {},
+    "name": {},
+    "to": {}
+   },
+   "key": [
+    "name"
+   ],
+   "key_guessed": true
+  },
+  "tenants.application_profiles.useg_endpoint_groups.static_leafs": {
+   "kind": "list",
+   "attrs": {
+    "node_id": {},
+    "pod_id": {}
+   },
+   "key": [
+    "node_id"
+   ],
+   "key_guessed": true
+  },
+  "tenants.application_profiles.useg_endpoint_groups.subnets": {
+   "kind": "list",
+   "attrs": {
+    "anycast_mac": {},
+    "description": {},
+    "igmp_querier": {
+     "default": false
+    },
+    "ip": {},
+    "nd_ra_prefix": {
+     "default": true
+    },
+    "nd_ra_prefix_policy": {},
+    "next_hop_ip": {},
+    "nlb_group": {
+     "default": "0.0.0.0"
+    },
+    "nlb_mac": {
+     "default": "00:00:00:00:00:00"
+    },
+    "nlb_mode": {},
+    "no_default_gateway": {
+     "default": false
+    },
+    "primary_ip": {
+     "default": false
+    },
+    "public": {
+     "default": false
+    },
+    "shared": {
+     "default": false
+    },
+    "virtual": {
+     "default": false
+    }
+   },
+   "key": [
+    "ip"
+   ],
+   "key_guessed": true
+  },
+  "tenants.application_profiles.useg_endpoint_groups.subnets.ip_pools": {
+   "kind": "list",
+   "attrs": {
+    "dns_search_suffix": {},
+    "dns_server": {},
+    "dns_suffix": {},
+    "end_ip": {
+     "default": "0.0.0.0"
+    },
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "start_ip": {
+     "default": "0.0.0.0"
+    },
+    "wins_server": {}
+   },
+   "key": [
+    "name"
+   ],
+   "key_guessed": true
+  },
+  "tenants.application_profiles.useg_endpoint_groups.tag_annotations": {
+   "kind": "list",
+   "attrs": {
+    "key": {},
+    "value": {}
+   }
+  },
+  "tenants.application_profiles.useg_endpoint_groups.useg_attributes": {
+   "kind": "map",
+   "attrs": {
+    "match_type": {
+     "default": "any"
+    }
+   }
+  },
+  "tenants.application_profiles.useg_endpoint_groups.useg_attributes.ip_statements": {
+   "kind": "list",
+   "attrs": {
+    "ip": {},
+    "name": {},
+    "use_epg_subnet": {
+     "default": true
+    }
+   },
+   "key": [
+    "name"
+   ],
+   "key_guessed": true
+  },
+  "tenants.application_profiles.useg_endpoint_groups.useg_attributes.mac_statements": {
+   "kind": "list",
+   "attrs": {
+    "mac": {},
+    "name": {}
+   },
+   "key": [
+    "name"
+   ],
+   "key_guessed": true
+  },
+  "tenants.application_profiles.useg_endpoint_groups.useg_attributes.vm_statements": {
+   "kind": "list",
+   "attrs": {
+    "category": {},
+    "label": {},
+    "name": {},
+    "operator": {
+     "default": "equals"
+    },
+    "type": {
+     "default": "vm-name"
+    },
+    "value": {}
+   },
+   "key": [
+    "name"
+   ],
+   "key_guessed": true
+  },
+  "tenants.application_profiles.useg_endpoint_groups.vmware_vmm_domains": {
+   "kind": "list",
+   "attrs": {
+    "active_uplinks_order": {},
+    "deployment_immediacy": {
+     "default": "immediate"
+    },
+    "elag": {},
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "netflow": {
+     "default": false
+    },
+    "port_binding": {
+     "default": "default"
+    },
+    "standby_uplinks": {}
+   },
+   "key": [
+    "name"
+   ],
+   "key_guessed": true
+  },
+  "tenants.bridge_domains": {
+   "kind": "list",
+   "attrs": {
+    "advertise_host_routes": {
+     "default": false
+    },
+    "alias": {},
+    "arp_flooding": {
+     "default": true
+    },
+    "clear_remote_mac_entries": {
+     "default": false
+    },
+    "description": {},
+    "endpoint_retention_policy": {},
+    "ep_move_detection": {
+     "default": false
+    },
+    "igmp_interface_policy": {},
+    "igmp_snooping_policy": {},
+    "ip_dataplane_learning": {
+     "default": true
+    },
+    "l3_multicast": {
+     "default": false
+    },
+    "l3_multicast_ipv6": {
+     "default": false
+    },
+    "l3outs": {
+     "list": true
+    },
+    "legacy_mode_vlan": {},
+    "limit_ip_learn_to_subnets": {
+     "default": true
+    },
+    "mac": {
+     "default": "00:22:BD:F8:19:FF"
+    },
+    "multi_destination_flooding": {
+     "default": "bd-flood"
+    },
+    "multicast_arp_drop": {},
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "nd_interface_policy": {},
+    "ndo_managed": {
+     "default": false
+    },
+    "pim_destination_filter": {},
+    "pim_source_filter": {},
+    "unicast_routing": {
+     "default": true
+    },
+    "unknown_ipv4_multicast": {
+     "default": "flood"
+    },
+    "unknown_ipv6_multicast": {
+     "default": "flood"
+    },
+    "unknown_unicast": {
+     "default": "flood"
+    },
+    "virtual_mac": {
+     "default": "not-applicable"
+    },
+    "vrf": {}
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "tenants.bridge_domains.dhcp_labels": {
+   "kind": "list",
+   "attrs": {
+    "dhcp_option_policy": {},
+    "dhcp_relay_policy": {},
+    "scope": {
+     "default": "tenant"
+    }
+   }
+  },
+  "tenants.bridge_domains.netflow_monitor_policies": {
+   "kind": "list",
+   "attrs": {
+    "ip_filter_type": {
+     "default": "ipv4"
+    },
+    "name": {}
+   },
+   "key": [
+    "name"
+   ],
+   "key_guessed": true
+  },
+  "tenants.bridge_domains.subnets": {
+   "kind": "list",
+   "attrs": {
+    "description": {},
+    "igmp_querier": {
+     "default": false
+    },
+    "ip": {},
+    "ip_dataplane_learning": {},
+    "nd_ra_prefix": {
+     "default": true
+    },
+    "nd_ra_prefix_policy": {},
+    "no_default_gateway": {
+     "default": false
+    },
+    "primary_ip": {
+     "default": false
+    },
+    "public": {
+     "default": false
+    },
+    "shared": {
+     "default": false
+    },
+    "virtual": {
+     "default": false
+    }
+   },
+   "key": [
+    "ip"
+   ],
+   "key_guessed": true
+  },
+  "tenants.bridge_domains.vxlan_stretch": {
+   "kind": "map",
+   "attrs": {
+    "border_gateway_set_policy": {},
+    "normalized_vni": {}
+   }
+  },
+  "tenants.contracts": {
+   "kind": "list",
+   "attrs": {
+    "alias": {},
+    "description": {},
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "qos_class": {
+     "default": "unspecified"
+    },
+    "scope": {
+     "default": "context"
+    },
+    "target_dscp": {
+     "default": "unspecified"
+    }
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "tenants.contracts.subjects": {
+   "kind": "list",
+   "attrs": {
+    "alias": {},
+    "description": {},
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "qos_class": {
+     "default": "unspecified"
+    },
+    "reverse_filter_ports": {
+     "default": true
+    },
+    "service_graph": {},
+    "target_dscp": {
+     "default": "unspecified"
+    }
+   },
+   "key": [
+    "name"
+   ],
+   "key_guessed": true
+  },
+  "tenants.contracts.subjects.consumer_to_provider": {
+   "kind": "map",
+   "attrs": {
+    "qos_class": {
+     "default": "unspecified"
+    },
+    "service_graph": {},
+    "target_dscp": {
+     "default": "unspecified"
+    }
+   }
+  },
+  "tenants.contracts.subjects.consumer_to_provider.filters": {
+   "kind": "list",
+   "attrs": {
+    "action": {
+     "default": "permit"
+    },
+    "filter": {},
+    "log": {
+     "default": false
+    },
+    "no_stats": {
+     "default": false
+    },
+    "priority": {
+     "default": "default"
+    }
+   },
+   "key": [
+    "filter"
+   ],
+   "key_guessed": true
+  },
+  "tenants.contracts.subjects.filters": {
+   "kind": "list",
+   "attrs": {
+    "action": {
+     "default": "permit"
+    },
+    "filter": {},
+    "log": {
+     "default": false
+    },
+    "no_stats": {
+     "default": false
+    },
+    "priority": {
+     "default": "default"
+    }
+   },
+   "key": [
+    "filter"
+   ],
+   "key_guessed": true
+  },
+  "tenants.contracts.subjects.provider_to_consumer": {
+   "kind": "map",
+   "attrs": {
+    "qos_class": {
+     "default": "unspecified"
+    },
+    "service_graph": {},
+    "target_dscp": {
+     "default": "unspecified"
+    }
+   }
+  },
+  "tenants.contracts.subjects.provider_to_consumer.filters": {
+   "kind": "list",
+   "attrs": {
+    "action": {
+     "default": "permit"
+    },
+    "filter": {},
+    "log": {
+     "default": false
+    },
+    "no_stats": {
+     "default": false
+    },
+    "priority": {
+     "default": "default"
+    }
+   },
+   "key": [
+    "filter"
+   ],
+   "key_guessed": true
+  },
+  "tenants.ext_mgmt_instances": {
+   "kind": "list",
+   "attrs": {
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "subnets": {}
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "tenants.ext_mgmt_instances.oob_contracts": {
+   "kind": "map",
+   "attrs": {
+    "consumers": {
+     "list": true
+    }
+   }
+  },
+  "tenants.filters": {
+   "kind": "list",
+   "attrs": {
+    "alias": {},
+    "description": {},
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    }
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "tenants.filters.entries": {
+   "kind": "list",
+   "attrs": {
+    "alias": {},
+    "description": {},
+    "destination_from_port": {
+     "default": "unspecified"
+    },
+    "destination_to_port": {},
+    "ethertype": {
+     "default": "ip"
+    },
+    "match_only_fragments": {
+     "default": false
+    },
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "protocol": {
+     "default": "tcp"
+    },
+    "source_from_port": {
+     "default": "unspecified"
+    },
+    "source_to_port": {},
+    "stateful": {
+     "default": false
+    }
+   },
+   "key": [
+    "name"
+   ],
+   "key_guessed": true
+  },
+  "tenants.imported_contracts": {
+   "kind": "list",
+   "attrs": {
+    "contract": {},
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "tenant": {}
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "tenants.inb_endpoint_groups": {
+   "kind": "list",
+   "attrs": {
+    "bridge_domain": {},
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "static_routes": {},
+    "vlan": {}
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "tenants.inb_endpoint_groups.contracts": {
+   "kind": "map",
+   "attrs": {
+    "consumers": {
+     "list": true
+    },
+    "imported_consumers": {
+     "list": true
+    },
+    "providers": {
+     "list": true
+    }
+   }
+  },
+  "tenants.inb_endpoint_groups.subnets": {
+   "kind": "list",
+   "attrs": {
+    "description": {},
+    "ip": {},
+    "public": {
+     "default": false
+    },
+    "shared": {
+     "default": false
+    }
+   },
+   "key": [
+    "ip"
+   ],
+   "key_guessed": true
+  },
+  "tenants.l3outs": {
+   "kind": "list",
+   "attrs": {
+    "alias": {},
+    "bfd_multihop_node_policy": {},
+    "bfd_policy": {},
+    "custom_qos_policy": {},
+    "dampening_ipv4_route_map": {},
+    "dampening_ipv6_route_map": {},
+    "description": {},
+    "domain": {},
+    "egress_data_plane_policing_policy": {},
+    "export_route_control_enforcement": {
+     "default": true
+    },
+    "igmp_interface_policy": {},
+    "import_route_control_enforcement": {
+     "default": false
+    },
+    "ingress_data_plane_policing_policy": {},
+    "interleak_route_map": {},
+    "l3_multicast_ipv4": {
+     "default": false
+    },
+    "l3_multicast_ipv6": {
+     "default": false
+    },
+    "multipod": {
+     "default": true
+    },
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "nd_interface_policy": {},
+    "ndo_managed": {
+     "default": false
+    },
+    "pim_policy": {},
+    "pimv6_policy": {},
+    "qos_class": {
+     "default": "unspecified"
+    },
+    "remote_leaf": {
+     "default": false
+    },
+    "target_dscp": {
+     "default": "unspecified"
+    },
+    "vrf": {}
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "tenants.l3outs.bfd_multihop_auth": {
+   "kind": "map",
+   "attrs": {
+    "key": {},
+    "key_id": {
+     "default": 1
+    },
+    "type": {
+     "default": "none"
+    }
+   }
+  },
+  "tenants.l3outs.bgp": {
+   "kind": "map",
+   "attrs": {
+    "as_path_policy": {},
+    "name": {},
+    "timer_policy": {}
+   }
+  },
+  "tenants.l3outs.bgp_infra_peers": {
+   "kind": "list",
+   "attrs": {
+    "admin_state": {
+     "default": true
+    },
+    "allow_self_as": {
+     "default": false
+    },
+    "as_override": {
+     "default": false
+    },
+    "as_propagate": {
+     "default": "none"
+    },
+    "bfd": {
+     "default": false
+    },
+    "data_plane_address": {},
+    "description": {},
+    "disable_peer_as_check": {
+     "default": false
+    },
+    "ip": {},
+    "local_as": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "next_hop_self": {
+     "default": false
+    },
+    "password": {},
+    "peer_prefix_policy": {},
+    "peer_type": {
+     "default": "wan"
+    },
+    "remote_as": {},
+    "send_community": {
+     "default": false
+    },
+    "send_ext_community": {
+     "default": false
+    },
+    "source_interface_type": {
+     "default": "l3out-loopback"
+    },
+    "ttl": {
+     "default": 2
+    }
+   },
+   "key": [
+    "ip"
+   ],
+   "key_guessed": true
+  },
+  "tenants.l3outs.bgp_peers": {
+   "kind": "list",
+   "attrs": {
+    "admin_state": {
+     "default": true
+    },
+    "allow_self_as": {
+     "default": false
+    },
+    "allowed_self_as_count": {
+     "default": 3
+    },
+    "as_override": {
+     "default": false
+    },
+    "as_propagate": {
+     "default": "none"
+    },
+    "bfd": {
+     "default": false
+    },
+    "description": {},
+    "disable_connected_check": {
+     "default": false
+    },
+    "disable_peer_as_check": {
+     "default": false
+    },
+    "export_route_control": {},
+    "import_route_control": {},
+    "ip": {},
+    "local_as": {},
+    "multicast_address_family": {
+     "default": true
+    },
+    "next_hop_self": {
+     "default": false
+    },
+    "password": {},
+    "peer_prefix_policy": {},
+    "remote_as": {},
+    "remove_all_private_as": {
+     "default": false
+    },
+    "remove_private_as": {
+     "default": false
+    },
+    "replace_private_as_with_local_as": {
+     "default": false
+    },
+    "send_community": {
+     "default": false
+    },
+    "send_ext_community": {
+     "default": false
+    },
+    "ttl": {
+     "default": 1
+    },
+    "unicast_address_family": {
+     "default": true
+    },
+    "weight": {
+     "default": 0
+    }
+   },
+   "key": [
+    "ip"
+   ],
+   "key_guessed": true
+  },
+  "tenants.l3outs.default_route_leak_policy": {
+   "kind": "map",
+   "attrs": {
+    "always": {
+     "default": false
+    },
+    "context_scope": {
+     "default": false
+    },
+    "criteria": {
+     "default": "only"
+    },
+    "outside_scope": {
+     "default": true
+    }
+   }
+  },
+  "tenants.l3outs.dhcp_labels": {
+   "kind": "list",
+   "attrs": {
+    "dhcp_option_policy": {},
+    "dhcp_relay_policy": {},
+    "scope": {
+     "default": "infra"
+    }
+   }
+  },
+  "tenants.l3outs.eigrp": {
+   "kind": "map",
+   "attrs": {
+    "asn": {},
+    "interface_policy": {},
+    "interface_profile_name": {}
+   }
+  },
+  "tenants.l3outs.export_route_map": {
+   "kind": "map",
+   "attrs": {
+    "description": {},
+    "name": {},
+    "type": {
+     "default": "global"
+    }
+   }
+  },
+  "tenants.l3outs.export_route_map.contexts": {
+   "kind": "list",
+   "attrs": {
+    "action": {
+     "default": "permit"
+    },
+    "description": {},
+    "match_rules": {
+     "list": true
+    },
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "order": {
+     "default": 0
+    },
+    "set_rule": {}
+   },
+   "key": [
+    "name"
+   ],
+   "key_guessed": true
+  },
+  "tenants.l3outs.external_endpoint_groups": {
+   "kind": "list",
+   "attrs": {
+    "alias": {},
+    "description": {},
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "ndo_managed": {
+     "default": false
+    },
+    "preferred_group": {
+     "default": false
+    },
+    "qos_class": {
+     "default": "unspecified"
+    },
+    "target_dscp": {
+     "default": "unspecified"
+    }
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "tenants.l3outs.external_endpoint_groups.contracts": {
+   "kind": "map",
+   "attrs": {
+    "consumers": {
+     "list": true
+    },
+    "imported_consumers": {
+     "list": true
+    },
+    "providers": {
+     "list": true
+    }
+   }
+  },
+  "tenants.l3outs.external_endpoint_groups.contracts.masters": {
+   "kind": "list",
+   "attrs": {
+    "external_endpoint_group": {},
+    "l3out": {}
+   }
+  },
+  "tenants.l3outs.external_endpoint_groups.route_control_profiles": {
+   "kind": "list",
+   "attrs": {
+    "direction": {
+     "default": "import"
+    },
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    }
+   },
+   "key": [
+    "name"
+   ],
+   "key_guessed": true
+  },
+  "tenants.l3outs.external_endpoint_groups.subnets": {
+   "kind": "list",
+   "attrs": {
+    "aggregate_export_route_control": {
+     "default": false
+    },
+    "aggregate_import_route_control": {
+     "default": false
+    },
+    "aggregate_shared_route_control": {
+     "default": false
+    },
+    "bgp_route_summarization": {
+     "default": false
+    },
+    "bgp_route_summarization_policy": {},
+    "description": {},
+    "eigrp_route_summarization": {
+     "default": false
+    },
+    "export_route_control": {
+     "default": false
+    },
+    "import_route_control": {
+     "default": false
+    },
+    "import_security": {
+     "default": true
+    },
+    "name": {},
+    "ndo_managed": {
+     "default": false
+    },
+    "ospf_route_summarization": {
+     "default": false
+    },
+    "ospf_route_summarization_policy": {},
+    "prefix": {},
+    "shared_route_control": {
+     "default": false
+    },
+    "shared_security": {
+     "default": false
+    }
+   },
+   "key": [
+    "name"
+   ],
+   "key_guessed": true
+  },
+  "tenants.l3outs.external_endpoint_groups.subnets.route_control_profiles": {
+   "kind": "list",
+   "attrs": {
+    "direction": {
+     "default": "import"
+    },
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    }
+   },
+   "key": [
+    "name"
+   ],
+   "key_guessed": true
+  },
+  "tenants.l3outs.external_endpoint_groups.tag_annotations": {
+   "kind": "list",
+   "attrs": {
+    "key": {},
+    "value": {}
+   }
+  },
+  "tenants.l3outs.import_route_map": {
+   "kind": "map",
+   "attrs": {
+    "description": {},
+    "name": {},
+    "type": {
+     "default": "global"
+    }
+   }
+  },
+  "tenants.l3outs.import_route_map.contexts": {
+   "kind": "list",
+   "attrs": {
+    "action": {
+     "default": "permit"
+    },
+    "description": {},
+    "match_rules": {
+     "list": true
+    },
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "order": {
+     "default": 0
+    },
+    "set_rule": {}
+   },
+   "key": [
+    "name"
+   ],
+   "key_guessed": true
+  },
+  "tenants.l3outs.netflow_monitor_policies": {
+   "kind": "list",
+   "attrs": {
+    "ip_filter_type": {
+     "default": "ipv4"
+    },
+    "name": {}
+   },
+   "key": [
+    "name"
+   ],
+   "key_guessed": true
+  },
+  "tenants.l3outs.node_profiles": {
+   "kind": "list",
+   "attrs": {
+    "bfd_multihop_node_policy": {},
+    "description": {},
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    }
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "tenants.l3outs.node_profiles.bfd_multihop_auth": {
+   "kind": "map",
+   "attrs": {
+    "key": {},
+    "key_id": {
+     "default": 1
+    },
+    "type": {
+     "default": "none"
+    }
+   }
+  },
+  "tenants.l3outs.node_profiles.bgp": {
+   "kind": "map",
+   "attrs": {
+    "as_path_policy": {},
+    "name": {},
+    "timer_policy": {}
+   }
+  },
+  "tenants.l3outs.node_profiles.bgp_infra_peers": {
+   "kind": "list",
+   "attrs": {
+    "admin_state": {
+     "default": true
+    },
+    "allow_self_as": {
+     "default": false
+    },
+    "as_override": {
+     "default": false
+    },
+    "as_propagate": {
+     "default": "none"
+    },
+    "bfd": {
+     "default": false
+    },
+    "data_plane_address": {},
+    "description": {},
+    "disable_peer_as_check": {
+     "default": false
+    },
+    "ip": {},
+    "local_as": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "next_hop_self": {
+     "default": false
+    },
+    "password": {},
+    "peer_prefix_policy": {},
+    "peer_type": {
+     "default": "wan"
+    },
+    "remote_as": {},
+    "send_community": {
+     "default": false
+    },
+    "send_ext_community": {
+     "default": false
+    },
+    "source_interface_type": {
+     "default": "l3out-loopback"
+    },
+    "ttl": {
+     "default": 2
+    }
+   },
+   "key": [
+    "ip"
+   ],
+   "key_guessed": true
+  },
+  "tenants.l3outs.node_profiles.bgp_peers": {
+   "kind": "list",
+   "attrs": {
+    "admin_state": {
+     "default": true
+    },
+    "allow_self_as": {
+     "default": false
+    },
+    "allowed_self_as_count": {
+     "default": 3
+    },
+    "as_override": {
+     "default": false
+    },
+    "as_propagate": {
+     "default": "none"
+    },
+    "bfd": {
+     "default": false
+    },
+    "description": {},
+    "disable_connected_check": {
+     "default": false
+    },
+    "disable_peer_as_check": {
+     "default": false
+    },
+    "export_route_control": {},
+    "import_route_control": {},
+    "ip": {},
+    "local_as": {},
+    "multicast_address_family": {
+     "default": true
+    },
+    "next_hop_self": {
+     "default": false
+    },
+    "password": {},
+    "peer_prefix_policy": {},
+    "remote_as": {},
+    "remove_all_private_as": {
+     "default": false
+    },
+    "remove_private_as": {
+     "default": false
+    },
+    "replace_private_as_with_local_as": {
+     "default": false
+    },
+    "send_community": {
+     "default": false
+    },
+    "send_ext_community": {
+     "default": false
+    },
+    "ttl": {
+     "default": 1
+    },
+    "unicast_address_family": {
+     "default": true
+    },
+    "weight": {
+     "default": 0
+    }
+   },
+   "key": [
+    "ip"
+   ],
+   "key_guessed": true
+  },
+  "tenants.l3outs.node_profiles.interface_profiles": {
+   "kind": "list",
+   "attrs": {
+    "bfd_policy": {},
+    "custom_qos_policy": {},
+    "description": {},
+    "egress_data_plane_policing_policy": {},
+    "igmp_interface_policy": {},
+    "ingress_data_plane_policing_policy": {},
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "nd_interface_policy": {},
+    "pim_policy": {},
+    "qos_class": {
+     "default": "unspecified"
+    },
+    "target_dscp": {
+     "default": "unspecified"
+    }
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "tenants.l3outs.node_profiles.interface_profiles.dhcp_labels": {
+   "kind": "list",
+   "attrs": {
+    "dhcp_option_policy": {},
+    "dhcp_relay_policy": {},
+    "scope": {
+     "default": "infra"
+    }
+   }
+  },
+  "tenants.l3outs.node_profiles.interface_profiles.eigrp": {
+   "kind": "map",
+   "attrs": {
+    "interface_policy": {},
+    "interface_profile_name": {},
+    "keychain_policy": {}
+   }
+  },
+  "tenants.l3outs.node_profiles.interface_profiles.interfaces": {
+   "kind": "list",
+   "attrs": {
+    "autostate": {
+     "default": false
+    },
+    "channel": {},
+    "description": {},
+    "floating_svi": {
+     "default": false
+    },
+    "forged_transmit": {
+     "default": false
+    },
+    "ip": {
+     "default": "0.0.0.0"
+    },
+    "ip_a": {},
+    "ip_b": {},
+    "ip_shared": {},
+    "ip_shared_dhcp_relay": {
+     "default": false
+    },
+    "ipv6_dad": {
+     "default": true
+    },
+    "link_local_address": {},
+    "mac": {
+     "default": "00:22:BD:F8:19:FF"
+    },
+    "mac_change": {
+     "default": false
+    },
+    "mode": {
+     "default": "regular"
+    },
+    "module": {
+     "default": 1
+    },
+    "mtu": {
+     "default": "inherit"
+    },
+    "multipod_direct": {
+     "default": false
+    },
+    "node2_id": {},
+    "node_id": {},
+    "pod": {
+     "default": 1
+    },
+    "pod_id": {},
+    "port": {},
+    "promiscous_mode": {
+     "default": false
+    },
+    "scope": {
+     "default": "local"
+    },
+    "sub_port": {},
+    "svi": {
+     "default": false
+    },
+    "vlan": {}
+   },
+   "key": [
+    "node_id"
+   ],
+   "key_guessed": true
+  },
+  "tenants.l3outs.node_profiles.interface_profiles.interfaces.bgp_peers": {
+   "kind": "list",
+   "attrs": {
+    "admin_state": {
+     "default": true
+    },
+    "allow_self_as": {
+     "default": false
+    },
+    "allowed_self_as_count": {
+     "default": 3
+    },
+    "as_override": {
+     "default": false
+    },
+    "as_propagate": {
+     "default": "none"
+    },
+    "bfd": {
+     "default": false
+    },
+    "description": {},
+    "disable_connected_check": {
+     "default": false
+    },
+    "disable_peer_as_check": {
+     "default": false
+    },
+    "export_route_control": {},
+    "import_route_control": {},
+    "ip": {},
+    "local_as": {},
+    "multicast_address_family": {
+     "default": true
+    },
+    "next_hop_self": {
+     "default": false
+    },
+    "password": {},
+    "peer_prefix_policy": {},
+    "remote_as": {},
+    "remove_all_private_as": {
+     "default": false
+    },
+    "remove_private_as": {
+     "default": false
+    },
+    "replace_private_as_with_local_as": {
+     "default": false
+    },
+    "send_community": {
+     "default": false
+    },
+    "send_ext_community": {
+     "default": false
+    },
+    "ttl": {
+     "default": 1
+    },
+    "unicast_address_family": {
+     "default": true
+    },
+    "weight": {
+     "default": 0
+    }
+   },
+   "key": [
+    "ip"
+   ],
+   "key_guessed": true
+  },
+  "tenants.l3outs.node_profiles.interface_profiles.interfaces.micro_bfd": {
+   "kind": "map",
+   "attrs": {
+    "destination_ip": {},
+    "start_timer": {
+     "default": 0
+    }
+   }
+  },
+  "tenants.l3outs.node_profiles.interface_profiles.interfaces.paths": {
+   "kind": "list",
+   "attrs": {}
+  },
+  "tenants.l3outs.node_profiles.interface_profiles.netflow_monitor_policies": {
+   "kind": "list",
+   "attrs": {
+    "ip_filter_type": {
+     "default": "ipv4"
+    },
+    "name": {}
+   },
+   "key": [
+    "name"
+   ],
+   "key_guessed": true
+  },
+  "tenants.l3outs.node_profiles.interface_profiles.ospf": {
+   "kind": "map",
+   "attrs": {
+    "auth_key": {},
+    "auth_key_id": {
+     "default": 1
+    },
+    "auth_type": {
+     "default": "none"
+    },
+    "ospf_interface_profile_name": {},
+    "policy": {}
+   }
+  },
+  "tenants.l3outs.node_profiles.nodes": {
+   "kind": "list",
+   "attrs": {
+    "loopbacks": {},
+    "node_id": {},
+    "pod": {
+     "default": 1
+    },
+    "pod_id": {},
+    "router_id": {},
+    "router_id_as_loopback": {
+     "default": true
+    }
+   },
+   "key": [
+    "node_id"
+   ],
+   "key_guessed": true
+  },
+  "tenants.l3outs.node_profiles.nodes.static_routes": {
+   "kind": "list",
+   "attrs": {
+    "bfd": {
+     "default": false
+    },
+    "description": {},
+    "preference": {
+     "default": 1
+    },
+    "prefix": {},
+    "track_list": {}
+   },
+   "key": [
+    "prefix"
+   ],
+   "key_guessed": true
+  },
+  "tenants.l3outs.node_profiles.nodes.static_routes.next_hops": {
+   "kind": "list",
+   "attrs": {
+    "ip": {},
+    "ip_sla_policy": {},
+    "preference": {
+     "default": 1
+    },
+    "type": {
+     "default": "prefix"
+    }
+   },
+   "key": [
+    "ip"
+   ]
+  },
+  "tenants.l3outs.nodes": {
+   "kind": "list",
+   "attrs": {
+    "loopbacks": {},
+    "node_id": {},
+    "pod": {
+     "default": 1
+    },
+    "pod_id": {},
+    "router_id": {},
+    "router_id_as_loopback": {
+     "default": true
+    }
+   },
+   "key": [
+    "node_id"
+   ],
+   "key_guessed": true
+  },
+  "tenants.l3outs.nodes.interfaces": {
+   "kind": "list",
+   "attrs": {
+    "autostate": {
+     "default": false
+    },
+    "channel": {},
+    "description": {},
+    "floating_svi": {
+     "default": false
+    },
+    "forged_transmit": {
+     "default": false
+    },
+    "ip": {
+     "default": "0.0.0.0"
+    },
+    "ip_a": {},
+    "ip_b": {},
+    "ip_shared": {},
+    "ip_shared_dhcp_relay": {
+     "default": false
+    },
+    "ipv6_dad": {
+     "default": true
+    },
+    "link_local_address": {},
+    "mac": {
+     "default": "00:22:BD:F8:19:FF"
+    },
+    "mac_change": {
+     "default": false
+    },
+    "mode": {
+     "default": "regular"
+    },
+    "module": {
+     "default": 1
+    },
+    "mtu": {
+     "default": "inherit"
+    },
+    "multipod_direct": {
+     "default": false
+    },
+    "node2_id": {},
+    "pod": {
+     "default": 1
+    },
+    "port": {},
+    "promiscous_mode": {
+     "default": false
+    },
+    "scope": {
+     "default": "local"
+    },
+    "sub_port": {},
+    "svi": {
+     "default": false
+    },
+    "vlan": {}
+   },
+   "key": [
+    "ip"
+   ],
+   "key_guessed": true
+  },
+  "tenants.l3outs.nodes.interfaces.bgp_peers": {
+   "kind": "list",
+   "attrs": {
+    "admin_state": {
+     "default": true
+    },
+    "allow_self_as": {
+     "default": false
+    },
+    "allowed_self_as_count": {
+     "default": 3
+    },
+    "as_override": {
+     "default": false
+    },
+    "as_propagate": {
+     "default": "none"
+    },
+    "bfd": {
+     "default": false
+    },
+    "description": {},
+    "disable_connected_check": {
+     "default": false
+    },
+    "disable_peer_as_check": {
+     "default": false
+    },
+    "export_route_control": {},
+    "import_route_control": {},
+    "ip": {},
+    "local_as": {},
+    "multicast_address_family": {
+     "default": true
+    },
+    "next_hop_self": {
+     "default": false
+    },
+    "password": {},
+    "peer_prefix_policy": {},
+    "remote_as": {},
+    "remove_all_private_as": {
+     "default": false
+    },
+    "remove_private_as": {
+     "default": false
+    },
+    "replace_private_as_with_local_as": {
+     "default": false
+    },
+    "send_community": {
+     "default": false
+    },
+    "send_ext_community": {
+     "default": false
+    },
+    "ttl": {
+     "default": 1
+    },
+    "unicast_address_family": {
+     "default": true
+    },
+    "weight": {
+     "default": 0
+    }
+   },
+   "key": [
+    "ip"
+   ],
+   "key_guessed": true
+  },
+  "tenants.l3outs.nodes.interfaces.micro_bfd": {
+   "kind": "map",
+   "attrs": {
+    "destination_ip": {},
+    "start_timer": {
+     "default": 0
+    }
+   }
+  },
+  "tenants.l3outs.nodes.interfaces.paths": {
+   "kind": "list",
+   "attrs": {}
+  },
+  "tenants.l3outs.nodes.static_routes": {
+   "kind": "list",
+   "attrs": {
+    "bfd": {
+     "default": false
+    },
+    "description": {},
+    "preference": {
+     "default": 1
+    },
+    "prefix": {},
+    "track_list": {}
+   },
+   "key": [
+    "prefix"
+   ],
+   "key_guessed": true
+  },
+  "tenants.l3outs.nodes.static_routes.next_hops": {
+   "kind": "list",
+   "attrs": {
+    "ip": {},
+    "ip_sla_policy": {},
+    "preference": {
+     "default": 1
+    },
+    "type": {
+     "default": "prefix"
+    }
+   },
+   "key": [
+    "ip"
+   ]
+  },
+  "tenants.l3outs.ospf": {
+   "kind": "map",
+   "attrs": {
+    "area": {},
+    "area_control_redistribute": {
+     "default": true
+    },
+    "area_control_summary": {
+     "default": true
+    },
+    "area_control_suppress_fa": {
+     "default": false
+    },
+    "area_cost": {
+     "default": 1
+    },
+    "area_type": {
+     "default": "regular"
+    },
+    "auth_key": {},
+    "auth_key_id": {
+     "default": 1
+    },
+    "auth_type": {
+     "default": "none"
+    },
+    "ospf_interface_profile_name": {},
+    "policy": {}
+   }
+  },
+  "tenants.l3outs.redistribution_route_maps": {
+   "kind": "list",
+   "attrs": {
+    "route_map": {},
+    "source": {
+     "default": "static"
+    }
+   }
+  },
+  "tenants.l3outs.route_maps": {
+   "kind": "list",
+   "attrs": {
+    "description": {},
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "type": {
+     "default": "combinable"
+    }
+   },
+   "key": [
+    "name"
+   ],
+   "key_guessed": true
+  },
+  "tenants.l3outs.route_maps.contexts": {
+   "kind": "list",
+   "attrs": {
+    "action": {
+     "default": "permit"
+    },
+    "description": {},
+    "match_rules": {
+     "list": true
+    },
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "order": {
+     "default": 0
+    },
+    "set_rule": {}
+   },
+   "key": [
+    "name"
+   ],
+   "key_guessed": true
+  },
+  "tenants.oob_contracts": {
+   "kind": "list",
+   "attrs": {
+    "alias": {},
+    "description": {},
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "scope": {
+     "default": "context"
+    }
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "tenants.oob_contracts.subjects": {
+   "kind": "list",
+   "attrs": {
+    "alias": {},
+    "description": {},
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    }
+   },
+   "key": [
+    "name"
+   ],
+   "key_guessed": true
+  },
+  "tenants.oob_contracts.subjects.filters": {
+   "kind": "list",
+   "attrs": {
+    "action": {
+     "default": "permit"
+    },
+    "filter": {},
+    "log": {
+     "default": false
+    },
+    "no_stats": {
+     "default": false
+    },
+    "priority": {
+     "default": "default"
+    }
+   },
+   "key": [
+    "filter"
+   ],
+   "key_guessed": true
+  },
+  "tenants.oob_endpoint_groups": {
+   "kind": "list",
+   "attrs": {
+    "name": {
+     "default": "default"
+    },
+    "name_suffix": {
+     "default": ""
+    },
+    "static_routes": {}
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "tenants.oob_endpoint_groups.oob_contracts": {
+   "kind": "map",
+   "attrs": {
+    "providers": {
+     "list": true
+    }
+   }
+  },
+  "tenants.policies": {
+   "kind": "map",
+   "attrs": {}
+  },
+  "tenants.policies.bfd_interface_policies": {
+   "kind": "list",
+   "attrs": {
+    "description": {},
+    "detection_multiplier": {
+     "default": 3
+    },
+    "echo_admin_state": {
+     "default": true
+    },
+    "echo_rx_interval": {
+     "default": 50
+    },
+    "min_rx_interval": {
+     "default": 50
+    },
+    "min_tx_interval": {
+     "default": 50
+    },
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "subinterface_optimization": {
+     "default": false
+    }
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "tenants.policies.bfd_multihop_node_policies": {
+   "kind": "list",
+   "attrs": {
+    "description": {},
+    "detection_multiplier": {
+     "default": 3
+    },
+    "min_rx_interval": {
+     "default": 250
+    },
+    "min_tx_interval": {
+     "default": 250
+    },
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    }
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "tenants.policies.bgp_address_family_context_policies": {
+   "kind": "list",
+   "attrs": {
+    "description": {},
+    "ebgp_distance": {
+     "default": 20
+    },
+    "ebgp_max_ecmp": {
+     "default": 16
+    },
+    "enable_host_route_leak": {
+     "default": false
+    },
+    "ibgp_distance": {
+     "default": 200
+    },
+    "ibgp_max_ecmp": {
+     "default": 16
+    },
+    "local_distance": {
+     "default": 220
+    },
+    "local_max_ecmp": {},
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    }
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "tenants.policies.bgp_best_path_policies": {
+   "kind": "list",
+   "attrs": {
+    "as_path_multipath_relax": {
+     "default": false
+    },
+    "description": {},
+    "ignore_igp_metric": {
+     "default": false
+    },
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    }
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "tenants.policies.bgp_peer_prefix_policies": {
+   "kind": "list",
+   "attrs": {
+    "action": {
+     "default": "reject"
+    },
+    "description": {},
+    "max_prefixes": {
+     "default": 20000
+    },
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "restart_time": {
+     "default": 65534
+    },
+    "threshold": {
+     "default": 75
+    }
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "tenants.policies.bgp_route_summarization_policies": {
+   "kind": "list",
+   "attrs": {
+    "af_mcast": {
+     "default": false
+    },
+    "af_ucast": {
+     "default": true
+    },
+    "as_set": {
+     "default": false
+    },
+    "description": {},
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "summary_only": {
+     "default": false
+    }
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "tenants.policies.bgp_timer_policies": {
+   "kind": "list",
+   "attrs": {
+    "description": {},
+    "graceful_restart_helper": {
+     "default": true
+    },
+    "hold_interval": {
+     "default": 180
+    },
+    "keepalive_interval": {
+     "default": 60
+    },
+    "maximum_as_limit": {
+     "default": 0
+    },
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "stale_interval": {
+     "default": "default"
+    }
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "tenants.policies.border_gateway_set_policy": {
+   "kind": "map",
+   "attrs": {
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "vxlan_site_id": {}
+   }
+  },
+  "tenants.policies.border_gateway_set_policy.external_data_plane_ips": {
+   "kind": "list",
+   "attrs": {
+    "ip": {},
+    "pod_id": {}
+   },
+   "key": [
+    "ip"
+   ],
+   "key_guessed": true
+  },
+  "tenants.policies.custom_qos": {
+   "kind": "map",
+   "attrs": {
+    "name_suffix": {
+     "default": ""
+    }
+   }
+  },
+  "tenants.policies.data_plane_policing_policies": {
+   "kind": "list",
+   "attrs": {
+    "admin_state": {
+     "default": false
+    },
+    "burst": {
+     "default": "unspecified"
+    },
+    "burst_excessive": {
+     "default": "unspecified"
+    },
+    "burst_excessive_unit": {
+     "default": "unspecified"
+    },
+    "burst_unit": {
+     "default": "unspecified"
+    },
+    "conform_action": {
+     "default": "transmit"
+    },
+    "conform_mark_cos": {
+     "default": "unspecified"
+    },
+    "conform_mark_dscp": {
+     "default": "unspecified"
+    },
+    "exceed_action": {
+     "default": "drop"
+    },
+    "exceed_mark_cos": {
+     "default": "unspecified"
+    },
+    "exceed_mark_dscp": {
+     "default": "unspecified"
+    },
+    "mode": {
+     "default": "bit"
+    },
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "peak_rate": {
+     "default": 0
+    },
+    "peak_rate_unit": {
+     "default": "unspecified"
+    },
+    "rate": {
+     "default": 0
+    },
+    "rate_unit": {
+     "default": "unspecified"
+    },
+    "sharing_mode": {
+     "default": "dedicated"
+    },
+    "type": {
+     "default": "1R2C"
+    },
+    "violate_action": {
+     "default": "drop"
+    },
+    "violate_mark_cos": {
+     "default": "unspecified"
+    },
+    "violate_mark_dscp": {
+     "default": "unspecified"
+    }
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "tenants.policies.dhcp_option_policies": {
+   "kind": "list",
+   "attrs": {
+    "description": {},
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "options": {}
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "tenants.policies.dhcp_option_policies.options": {
+   "kind": "map",
+   "attrs": {
+    "name_suffix": {
+     "default": ""
+    }
+   }
+  },
+  "tenants.policies.dhcp_relay_policies": {
+   "kind": "list",
+   "attrs": {
+    "description": {},
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    }
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "tenants.policies.dhcp_relay_policies.providers": {
+   "kind": "list",
+   "attrs": {
+    "application_profile": {},
+    "endpoint_group": {},
+    "external_endpoint_group": {},
+    "ip": {},
+    "l3out": {},
+    "tenant": {},
+    "type": {}
+   },
+   "key": [
+    "ip"
+   ],
+   "key_guessed": true
+  },
+  "tenants.policies.eigrp_interface_policies": {
+   "kind": "list",
+   "attrs": {
+    "bandwidth": {
+     "default": 0
+    },
+    "bfd": {
+     "default": false
+    },
+    "delay": {
+     "default": 0
+    },
+    "delay_unit": {
+     "default": "tens-of-micro"
+    },
+    "description": {},
+    "hello_interval": {
+     "default": 5
+    },
+    "hold_interval": {
+     "default": 15
+    },
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "passive_interface": {
+     "default": false
+    },
+    "self_nexthop": {
+     "default": true
+    },
+    "split_horizon": {
+     "default": true
+    }
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "tenants.policies.endpoint_ip_tags": {
+   "kind": "list",
+   "attrs": {
+    "ip": {},
+    "tags": {},
+    "vrf": {}
+   },
+   "key": [
+    "vrf",
+    "ip"
+   ]
+  },
+  "tenants.policies.endpoint_mac_tags": {
+   "kind": "list",
+   "attrs": {
+    "bridge_domain": {
+     "default": "all"
+    },
+    "mac": {},
+    "tags": {},
+    "vrf": {}
+   },
+   "key": [
+    "mac",
+    "bridge_domain"
+   ]
+  },
+  "tenants.policies.endpoint_retention_policies": {
+   "kind": "list",
+   "attrs": {
+    "bounce_entry_aging_interval": {
+     "default": 630
+    },
+    "description": {},
+    "hold_interval": {
+     "default": 300
+    },
+    "local_endpoint_aging_interval": {
+     "default": 900
+    },
+    "move_frequency": {
+     "default": 256
+    },
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "remote_endpoint_aging_interval": {
+     "default": 300
+    }
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "tenants.policies.hsrp_group_policies": {
+   "kind": "list",
+   "attrs": {
+    "auth_type": {
+     "default": "simple"
+    },
+    "description": {},
+    "hello_interval": {
+     "default": 3000
+    },
+    "hold_interval": {
+     "default": 10000
+    },
+    "key": {},
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "preempt": {
+     "default": false
+    },
+    "preempt_delay_max": {
+     "default": 0
+    },
+    "preempt_delay_min": {
+     "default": 0
+    },
+    "preempt_delay_reload": {
+     "default": 0
+    },
+    "priority": {
+     "default": 100
+    },
+    "timeout": {
+     "default": 0
+    }
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "tenants.policies.hsrp_interface_policies": {
+   "kind": "list",
+   "attrs": {
+    "bfd_enable": {
+     "default": false
+    },
+    "delay": {
+     "default": 0
+    },
+    "description": {},
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "reload_delay": {
+     "default": 0
+    },
+    "use_bia": {
+     "default": false
+    }
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "tenants.policies.igmp_interface_policies": {
+   "kind": "list",
+   "attrs": {
+    "allow_v3_asm": {
+     "default": false
+    },
+    "description": {},
+    "fast_leave": {
+     "default": false
+    },
+    "grp_timeout": {
+     "default": 260
+    },
+    "last_member_count": {
+     "default": 2
+    },
+    "last_member_response_time": {
+     "default": 1
+    },
+    "max_mcast_entries": {
+     "default": "unlimited"
+    },
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "querier_timeout": {
+     "default": 255
+    },
+    "query_interval": {
+     "default": 125
+    },
+    "query_response_interval": {
+     "default": 25
+    },
+    "report_link_local_groups": {
+     "default": false
+    },
+    "report_policy_multicast_route_map": {},
+    "reserved_mcast_entries": {
+     "default": "undefined"
+    },
+    "robustness_variable": {
+     "default": 2
+    },
+    "startup_query_count": {
+     "default": 2
+    },
+    "startup_query_interval": {
+     "default": 31
+    },
+    "state_limit_multicast_route_map": {},
+    "static_report_multicast_route_map": {},
+    "version": {
+     "default": "v2"
+    }
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "tenants.policies.igmp_snooping_policies": {
+   "kind": "list",
+   "attrs": {
+    "admin_state": {
+     "default": true
+    },
+    "description": {},
+    "fast_leave": {
+     "default": false
+    },
+    "last_member_query_interval": {
+     "default": 1
+    },
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "querier": {
+     "default": false
+    },
+    "query_interval": {
+     "default": 125
+    },
+    "query_response_interval": {
+     "default": 10
+    },
+    "start_query_count": {
+     "default": 2
+    },
+    "start_query_interval": {
+     "default": 31
+    }
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "tenants.policies.ip_sla_policies": {
+   "kind": "list",
+   "attrs": {
+    "description": {},
+    "frequency": {
+     "default": 60
+    },
+    "http_method": {
+     "default": "get"
+    },
+    "http_uri": {
+     "default": "/"
+    },
+    "http_version": {
+     "default": "HTTP11"
+    },
+    "multiplier": {
+     "default": 3
+    },
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "port": {
+     "default": 0
+    },
+    "sla_type": {
+     "default": "icmp"
+    }
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "tenants.policies.match_rules": {
+   "kind": "list",
+   "attrs": {
+    "description": {},
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    }
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "tenants.policies.match_rules.community_terms": {
+   "kind": "list",
+   "attrs": {
+    "description": {},
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    }
+   },
+   "key": [
+    "name"
+   ],
+   "key_guessed": true
+  },
+  "tenants.policies.match_rules.community_terms.factors": {
+   "kind": "list",
+   "attrs": {
+    "community": {},
+    "description": {},
+    "scope": {
+     "default": "transitive"
+    }
+   }
+  },
+  "tenants.policies.match_rules.prefixes": {
+   "kind": "list",
+   "attrs": {
+    "aggregate": {
+     "default": false
+    },
+    "description": {},
+    "from_length": {
+     "default": 0
+    },
+    "ip": {},
+    "to_length": {
+     "default": 0
+    }
+   },
+   "key": [
+    "ip"
+   ],
+   "key_guessed": true
+  },
+  "tenants.policies.match_rules.regex_community_terms": {
+   "kind": "list",
+   "attrs": {
+    "description": {},
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "regex": {},
+    "type": {
+     "default": "regular"
+    }
+   },
+   "key": [
+    "name"
+   ],
+   "key_guessed": true
+  },
+  "tenants.policies.monitoring": {
+   "kind": "map",
+   "attrs": {}
+  },
+  "tenants.policies.monitoring.policies": {
+   "kind": "list",
+   "attrs": {
+    "description": {},
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    }
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "tenants.policies.monitoring.policies.fault_severity_policies": {
+   "kind": "list",
+   "attrs": {
+    "class": {},
+    "fault_severity_policies": {},
+    "initial_severity": {
+     "default": "inherit"
+    },
+    "target_severity": {
+     "default": "inherit"
+    }
+   }
+  },
+  "tenants.policies.monitoring.policies.fault_severity_policies.faults": {
+   "kind": "list",
+   "attrs": {
+    "description": {},
+    "fault_id": {},
+    "initial_severity": {},
+    "target_severity": {}
+   }
+  },
+  "tenants.policies.monitoring.policies.snmp_traps": {
+   "kind": "list",
+   "attrs": {
+    "destination_group": {},
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    }
+   },
+   "key": [
+    "name"
+   ],
+   "key_guessed": true
+  },
+  "tenants.policies.monitoring.policies.syslogs": {
+   "kind": "list",
+   "attrs": {
+    "audit": {
+     "default": true
+    },
+    "destination_group": {},
+    "events": {
+     "default": true
+    },
+    "faults": {
+     "default": true
+    },
+    "minimum_severity": {
+     "default": "warnings"
+    },
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "session": {
+     "default": false
+    }
+   },
+   "key": [
+    "name"
+   ],
+   "key_guessed": true
+  },
+  "tenants.policies.mpls_custom_qos_policies": {
+   "kind": "list",
+   "attrs": {
+    "alias": {},
+    "description": {},
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    }
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "tenants.policies.mpls_custom_qos_policies.egress_rules": {
+   "kind": "list",
+   "attrs": {
+    "cos_target": {
+     "default": "unspecified"
+    },
+    "dscp_from": {},
+    "dscp_to": {},
+    "exp_target": {
+     "default": "unspecified"
+    }
+   }
+  },
+  "tenants.policies.mpls_custom_qos_policies.ingress_rules": {
+   "kind": "list",
+   "attrs": {
+    "cos_target": {
+     "default": "unspecified"
+    },
+    "dscp_target": {
+     "default": "unspecified"
+    },
+    "exp_from": {},
+    "exp_to": {},
+    "priority": {
+     "default": "unspecified"
+    }
+   }
+  },
+  "tenants.policies.multicast_route_maps": {
+   "kind": "list",
+   "attrs": {
+    "description": {},
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    }
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "tenants.policies.multicast_route_maps.entries": {
+   "kind": "list",
+   "attrs": {
+    "action": {
+     "default": "permit"
+    },
+    "group_ip": {
+     "default": "0.0.0.0"
+    },
+    "order": {},
+    "rp_ip": {
+     "default": "0.0.0.0"
+    },
+    "source_ip": {
+     "default": "0.0.0.0"
+    }
+   }
+  },
+  "tenants.policies.nd_interface_policies": {
+   "kind": "list",
+   "attrs": {
+    "controller_state": {
+     "list": true
+    },
+    "description": {},
+    "hop_limit": {
+     "default": 64
+    },
+    "mtu": {
+     "default": 9000
+    },
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "ns_tx_interval": {
+     "default": 1000
+    },
+    "nud_retransmit_base": {
+     "default": 1
+    },
+    "nud_retransmit_count": {
+     "default": 3
+    },
+    "nud_retransmit_interval": {
+     "default": 1000
+    },
+    "reachable_time": {
+     "default": 0
+    },
+    "retransmit_retry_count": {
+     "default": 3
+    },
+    "retransmit_timer": {
+     "default": 0
+    },
+    "route_advertise_interval": {
+     "default": 600
+    },
+    "router_lifetime": {
+     "default": 1800
+    }
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "tenants.policies.nd_ra_prefix_policies": {
+   "kind": "list",
+   "attrs": {
+    "auto_configuration": {
+     "default": true
+    },
+    "description": {},
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "on_link": {
+     "default": true
+    },
+    "preferred_lifetime": {
+     "default": 604800
+    },
+    "router_address": {
+     "default": false
+    },
+    "valid_lifetime": {
+     "default": 2592000
+    }
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "tenants.policies.netflow_exporters": {
+   "kind": "list",
+   "attrs": {
+    "application_profile": {},
+    "description": {},
+    "destination_ip": {},
+    "destination_port": {},
+    "dscp": {
+     "default": "CS2"
+    },
+    "endpoint_group": {},
+    "epg_type": {},
+    "external_endpoint_group": {},
+    "l3out": {},
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "source_ip": {
+     "default": "0.0.0.0"
+    },
+    "source_type": {
+     "default": "custom-src-ip"
+    },
+    "vrf": {}
+   },
+   "key": [
+    "name",
+    "vrf"
+   ]
+  },
+  "tenants.policies.netflow_monitors": {
+   "kind": "list",
+   "attrs": {
+    "description": {},
+    "flow_exporters": {},
+    "flow_record": {},
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    }
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "tenants.policies.netflow_records": {
+   "kind": "list",
+   "attrs": {
+    "description": {},
+    "match_parameters": {},
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    }
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "tenants.policies.ospf_interface_policies": {
+   "kind": "list",
+   "attrs": {
+    "advertise_subnet": {
+     "default": false
+    },
+    "bfd": {
+     "default": false
+    },
+    "cost": {
+     "default": "unspecified"
+    },
+    "dead_interval": {
+     "default": 40
+    },
+    "description": {},
+    "hello_interval": {
+     "default": 10
+    },
+    "lsa_retransmit_interval": {
+     "default": 5
+    },
+    "lsa_transmit_delay": {
+     "default": 1
+    },
+    "mtu_ignore": {
+     "default": false
+    },
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "network_type": {
+     "default": "p2p"
+    },
+    "passive_interface": {
+     "default": false
+    },
+    "priority": {
+     "default": 1
+    }
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "tenants.policies.ospf_route_summarization_policies": {
+   "kind": "list",
+   "attrs": {
+    "cost": {
+     "default": "unspecified"
+    },
+    "description": {},
+    "inter_area": {
+     "default": false
+    },
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    }
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "tenants.policies.ospf_timer_policies": {
+   "kind": "list",
+   "attrs": {
+    "description": {},
+    "distance": {
+     "default": 110
+    },
+    "graceful_restart": {
+     "default": false
+    },
+    "lsa_arrival_interval": {
+     "default": 1000
+    },
+    "lsa_group_pacing_interval": {
+     "default": 10
+    },
+    "lsa_hold_interval": {
+     "default": 5000
+    },
+    "lsa_max_interval": {
+     "default": 5000
+    },
+    "lsa_start_interval": {
+     "default": 0
+    },
+    "max_ecmp": {
+     "default": 8
+    },
+    "max_lsa_action": {
+     "default": "reject"
+    },
+    "max_lsa_num": {
+     "default": 20000
+    },
+    "max_lsa_reset_interval": {
+     "default": 10
+    },
+    "max_lsa_sleep_count": {
+     "default": 5
+    },
+    "max_lsa_sleep_interval": {
+     "default": 5
+    },
+    "max_lsa_threshold": {
+     "default": 75
+    },
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "prefix_suppression": {
+     "default": false
+    },
+    "reference_bandwidth": {
+     "default": 40000
+    },
+    "router_id_lookup": {
+     "default": false
+    },
+    "spf_hold_interval": {
+     "default": 1000
+    },
+    "spf_init_interval": {
+     "default": 200
+    },
+    "spf_max_interval": {
+     "default": 5000
+    }
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "tenants.policies.pim_policies": {
+   "kind": "list",
+   "attrs": {
+    "auth_key": {},
+    "auth_type": {
+     "default": "none"
+    },
+    "designated_router_delay": {
+     "default": 3
+    },
+    "designated_router_priority": {
+     "default": 1
+    },
+    "hello_interval": {
+     "default": 30000
+    },
+    "join_prune_filter_policy_in": {},
+    "join_prune_filter_policy_out": {},
+    "join_prune_interval": {
+     "default": 60
+    },
+    "mcast_dom_boundary": {
+     "default": false
+    },
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "neighbor_filter_policy": {},
+    "passive": {
+     "default": false
+    },
+    "strict_rfc": {
+     "default": false
+    }
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "tenants.policies.qos": {
+   "kind": "list",
+   "attrs": {
+    "alias": {},
+    "description": {},
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    }
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "tenants.policies.qos.dot1p_classifiers": {
+   "kind": "list",
+   "attrs": {
+    "cos_target": {
+     "default": "unspecified"
+    },
+    "dot1p_from": {},
+    "dot1p_to": {},
+    "dscp_target": {
+     "default": "unspecified"
+    },
+    "priority": {
+     "default": "level3"
+    }
+   }
+  },
+  "tenants.policies.qos.dscp_priority_maps": {
+   "kind": "list",
+   "attrs": {
+    "cos_target": {
+     "default": "unspecified"
+    },
+    "dscp_from": {},
+    "dscp_target": {
+     "default": "unspecified"
+    },
+    "dscp_to": {},
+    "priority": {
+     "default": "level3"
+    }
+   }
+  },
+  "tenants.policies.remote_vxlan_fabrics": {
+   "kind": "list",
+   "attrs": {
+    "border_gateway_set_policy": {},
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    }
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "tenants.policies.remote_vxlan_fabrics.remote_evpn_peers": {
+   "kind": "list",
+   "attrs": {
+    "admin_state": {
+     "default": true
+    },
+    "allow_self_as": {
+     "default": false
+    },
+    "as_propagate": {
+     "default": "none"
+    },
+    "description": {},
+    "disable_peer_as_check": {
+     "default": false
+    },
+    "ip": {},
+    "local_as": {},
+    "password": {},
+    "peer_prefix_policy": {},
+    "remote_as": {},
+    "ttl": {
+     "default": 2
+    }
+   },
+   "key": [
+    "ip"
+   ],
+   "key_guessed": true
+  },
+  "tenants.policies.route_control_route_maps": {
+   "kind": "list",
+   "attrs": {
+    "description": {},
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "type": {
+     "default": "combinable"
+    }
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "tenants.policies.route_control_route_maps.contexts": {
+   "kind": "list",
+   "attrs": {
+    "action": {
+     "default": "permit"
+    },
+    "description": {},
+    "match_rules": {
+     "list": true
+    },
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "order": {
+     "default": 0
+    },
+    "set_rule": {}
+   },
+   "key": [
+    "name"
+   ],
+   "key_guessed": true
+  },
+  "tenants.policies.route_tag_policies": {
+   "kind": "list",
+   "attrs": {
+    "description": {},
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "tag": {
+     "default": 4294967295
+    }
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "tenants.policies.set_rules": {
+   "kind": "list",
+   "attrs": {
+    "community": {},
+    "community_mode": {
+     "default": "append"
+    },
+    "description": {},
+    "metric": {},
+    "metric_type": {},
+    "multipath": {
+     "default": false
+    },
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "next_hop": {},
+    "next_hop_propagation": {
+     "default": false
+    },
+    "preference": {},
+    "tag": {},
+    "weight": {}
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "tenants.policies.set_rules.additional_communities": {
+   "kind": "list",
+   "attrs": {
+    "community": {},
+    "description": {}
+   }
+  },
+  "tenants.policies.set_rules.dampening": {
+   "kind": "map",
+   "attrs": {
+    "half_life": {
+     "default": 15
+    },
+    "max_suppress_time": {
+     "default": 60
+    },
+    "reuse_limit": {
+     "default": 750
+    },
+    "suppress_limit": {
+     "default": 2000
+    }
+   }
+  },
+  "tenants.policies.set_rules.endpoint_security_group": {
+   "kind": "map",
+   "attrs": {
+    "application_profile": {},
+    "name": {},
+    "tenant": {}
+   }
+  },
+  "tenants.policies.set_rules.external_endpoint_group": {
+   "kind": "map",
+   "attrs": {
+    "l3out": {},
+    "name": {},
+    "tenant": {}
+   }
+  },
+  "tenants.policies.set_rules.set_as_paths": {
+   "kind": "list",
+   "attrs": {
+    "count": {
+     "default": 0
+    },
+    "criteria": {
+     "default": "prepend"
+    }
+   }
+  },
+  "tenants.policies.set_rules.set_as_paths.asns": {
+   "kind": "list",
+   "attrs": {
+    "number": {},
+    "order": {
+     "default": 0
+    }
+   }
+  },
+  "tenants.policies.span": {
+   "kind": "map",
+   "attrs": {}
+  },
+  "tenants.policies.span.destination_groups": {
+   "kind": "list",
+   "attrs": {
+    "application_profile": {},
+    "description": {},
+    "dscp": {
+     "default": "unspecified"
+    },
+    "endpoint_group": {},
+    "enforce_version": {
+     "default": false
+    },
+    "flow_id": {
+     "default": 1
+    },
+    "ip": {},
+    "mtu": {
+     "default": 1518
+    },
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "source_prefix": {},
+    "tenant": {},
+    "ttl": {
+     "default": 64
+    },
+    "version": {
+     "default": 2
+    }
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "tenants.policies.span.source_groups": {
+   "kind": "list",
+   "attrs": {
+    "admin_state": {
+     "default": false
+    },
+    "description": {},
+    "destination": {},
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    }
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "tenants.policies.span.source_groups.sources": {
+   "kind": "list",
+   "attrs": {
+    "application_profile": {},
+    "description": {},
+    "direction": {
+     "default": "both"
+    },
+    "endpoint_group": {},
+    "name": {}
+   },
+   "key": [
+    "name"
+   ],
+   "key_guessed": true
+  },
+  "tenants.policies.track_lists": {
+   "kind": "list",
+   "attrs": {
+    "description": {},
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "percentage_down": {
+     "default": 0
+    },
+    "percentage_up": {
+     "default": 1
+    },
+    "track_members": {
+     "list": true
+    },
+    "type": {
+     "default": "percentage"
+    },
+    "weight_down": {
+     "default": 0
+    },
+    "weight_up": {
+     "default": 1
+    }
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "tenants.policies.track_members": {
+   "kind": "list",
+   "attrs": {
+    "description": {},
+    "destination_ip": {},
+    "ip_sla_policy": {},
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "scope": {},
+    "scope_type": {}
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "tenants.policies.trust_control_policies": {
+   "kind": "list",
+   "attrs": {
+    "arp": {
+     "default": false
+    },
+    "description": {},
+    "dhcp_v4_server": {
+     "default": false
+    },
+    "dhcp_v6_server": {
+     "default": false
+    },
+    "ipv6_router": {
+     "default": false
+    },
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "nd": {
+     "default": false
+    },
+    "ra": {
+     "default": false
+    }
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "tenants.policies.vxlan_custom_qos_policies": {
+   "kind": "list",
+   "attrs": {
+    "description": {},
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    }
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "tenants.policies.vxlan_custom_qos_policies.egress_rules": {
+   "kind": "list",
+   "attrs": {
+    "cos_target": {
+     "default": "unspecified"
+    },
+    "dscp_from": {},
+    "dscp_target": {
+     "default": "unspecified"
+    },
+    "dscp_to": {}
+   }
+  },
+  "tenants.policies.vxlan_custom_qos_policies.ingress_rules": {
+   "kind": "list",
+   "attrs": {
+    "cos_target": {
+     "default": "unspecified"
+    },
+    "dscp_from": {},
+    "dscp_target": {
+     "default": "unspecified"
+    },
+    "dscp_to": {},
+    "priority": {
+     "default": "unspecified"
+    }
+   }
+  },
+  "tenants.services": {
+   "kind": "map",
+   "attrs": {}
+  },
+  "tenants.services.device_selection_policies": {
+   "kind": "list",
+   "attrs": {
+    "contract": {},
+    "device_name": {},
+    "node_name": {},
+    "service_graph_template": {}
+   },
+   "key": [
+    "contract",
+    "service_graph_template"
+   ]
+  },
+  "tenants.services.device_selection_policies.consumer": {
+   "kind": "map",
+   "attrs": {
+    "custom_qos_policy": {},
+    "l3_destination": {
+     "default": true
+    },
+    "logical_interface": {},
+    "permit_logging": {
+     "default": false
+    },
+    "service_epg_policy": {}
+   }
+  },
+  "tenants.services.device_selection_policies.consumer.bridge_domain": {
+   "kind": "map",
+   "attrs": {
+    "name": {},
+    "tenant": {}
+   }
+  },
+  "tenants.services.device_selection_policies.consumer.external_endpoint_group": {
+   "kind": "map",
+   "attrs": {
+    "l3out": {},
+    "name": {},
+    "tenant": {}
+   }
+  },
+  "tenants.services.device_selection_policies.consumer.external_endpoint_group.redistribute": {
+   "kind": "map",
+   "attrs": {
+    "bgp": {
+     "default": false
+    },
+    "connected": {
+     "default": false
+    },
+    "ospf": {
+     "default": false
+    },
+    "static": {
+     "default": false
+    }
+   }
+  },
+  "tenants.services.device_selection_policies.consumer.redirect_policy": {
+   "kind": "map",
+   "attrs": {
+    "name": {},
+    "tenant": {}
+   }
+  },
+  "tenants.services.device_selection_policies.copy_service": {
+   "kind": "map",
+   "attrs": {
+    "custom_qos_policy": {},
+    "l3_destination": {
+     "default": true
+    },
+    "logical_interface": {},
+    "permit_logging": {
+     "default": false
+    },
+    "service_epg_policy": {}
+   }
+  },
+  "tenants.services.device_selection_policies.devices": {
+   "kind": "list",
+   "attrs": {
+    "name": {},
+    "node_name": {}
+   },
+   "key": [
+    "name"
+   ],
+   "key_guessed": true
+  },
+  "tenants.services.device_selection_policies.devices.consumer": {
+   "kind": "map",
+   "attrs": {
+    "custom_qos_policy": {},
+    "l3_destination": {
+     "default": true
+    },
+    "logical_interface": {},
+    "permit_logging": {
+     "default": false
+    },
+    "service_epg_policy": {}
+   }
+  },
+  "tenants.services.device_selection_policies.devices.consumer.bridge_domain": {
+   "kind": "map",
+   "attrs": {
+    "name": {},
+    "tenant": {}
+   }
+  },
+  "tenants.services.device_selection_policies.devices.consumer.external_endpoint_group": {
+   "kind": "map",
+   "attrs": {
+    "l3out": {},
+    "name": {},
+    "tenant": {}
+   }
+  },
+  "tenants.services.device_selection_policies.devices.consumer.external_endpoint_group.redistribute": {
+   "kind": "map",
+   "attrs": {
+    "bgp": {
+     "default": false
+    },
+    "connected": {
+     "default": false
+    },
+    "ospf": {
+     "default": false
+    },
+    "static": {
+     "default": false
+    }
+   }
+  },
+  "tenants.services.device_selection_policies.devices.consumer.redirect_policy": {
+   "kind": "map",
+   "attrs": {
+    "name": {},
+    "tenant": {}
+   }
+  },
+  "tenants.services.device_selection_policies.devices.copy_service": {
+   "kind": "map",
+   "attrs": {
+    "custom_qos_policy": {},
+    "l3_destination": {
+     "default": true
+    },
+    "logical_interface": {},
+    "permit_logging": {
+     "default": false
+    },
+    "service_epg_policy": {}
+   }
+  },
+  "tenants.services.device_selection_policies.devices.provider": {
+   "kind": "map",
+   "attrs": {
+    "custom_qos_policy": {},
+    "l3_destination": {
+     "default": true
+    },
+    "logical_interface": {},
+    "permit_logging": {
+     "default": false
+    },
+    "service_epg_policy": {}
+   }
+  },
+  "tenants.services.device_selection_policies.devices.provider.bridge_domain": {
+   "kind": "map",
+   "attrs": {
+    "name": {},
+    "tenant": {}
+   }
+  },
+  "tenants.services.device_selection_policies.devices.provider.external_endpoint_group": {
+   "kind": "map",
+   "attrs": {
+    "l3out": {},
+    "name": {},
+    "tenant": {}
+   }
+  },
+  "tenants.services.device_selection_policies.devices.provider.external_endpoint_group.redistribute": {
+   "kind": "map",
+   "attrs": {
+    "bgp": {
+     "default": false
+    },
+    "connected": {
+     "default": false
+    },
+    "ospf": {
+     "default": false
+    },
+    "static": {
+     "default": false
+    }
+   }
+  },
+  "tenants.services.device_selection_policies.devices.provider.redirect_policy": {
+   "kind": "map",
+   "attrs": {
+    "name": {},
+    "tenant": {}
+   }
+  },
+  "tenants.services.device_selection_policies.provider": {
+   "kind": "map",
+   "attrs": {
+    "custom_qos_policy": {},
+    "l3_destination": {
+     "default": true
+    },
+    "logical_interface": {},
+    "permit_logging": {
+     "default": false
+    },
+    "service_epg_policy": {}
+   }
+  },
+  "tenants.services.device_selection_policies.provider.bridge_domain": {
+   "kind": "map",
+   "attrs": {
+    "name": {},
+    "tenant": {}
+   }
+  },
+  "tenants.services.device_selection_policies.provider.external_endpoint_group": {
+   "kind": "map",
+   "attrs": {
+    "l3out": {},
+    "name": {},
+    "tenant": {}
+   }
+  },
+  "tenants.services.device_selection_policies.provider.external_endpoint_group.redistribute": {
+   "kind": "map",
+   "attrs": {
+    "bgp": {
+     "default": false
+    },
+    "connected": {
+     "default": false
+    },
+    "ospf": {
+     "default": false
+    },
+    "static": {
+     "default": false
+    }
+   }
+  },
+  "tenants.services.device_selection_policies.provider.redirect_policy": {
+   "kind": "map",
+   "attrs": {
+    "name": {},
+    "tenant": {}
+   }
+  },
+  "tenants.services.imported_l4l7_devices": {
+   "kind": "list",
+   "attrs": {
+    "description": {},
+    "name": {},
+    "tenant": {}
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "tenants.services.l4l7_devices": {
+   "kind": "list",
+   "attrs": {
+    "active_active": {
+     "default": false
+    },
+    "alias": {},
+    "context_aware": {
+     "default": "single-Context"
+    },
+    "copy_device": {
+     "default": false
+    },
+    "function": {
+     "default": "GoTo"
+    },
+    "managed": {
+     "default": false
+    },
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "physical_domain": {},
+    "promiscuous_mode": {
+     "default": false
+    },
+    "service_type": {
+     "default": "FW"
+    },
+    "trunking": {
+     "default": false
+    },
+    "type": {
+     "default": "PHYSICAL"
+    },
+    "vmware_vmm_domain": {}
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "tenants.services.l4l7_devices.concrete_devices": {
+   "kind": "list",
+   "attrs": {
+    "alias": {},
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "vcenter_name": {},
+    "vm_name": {}
+   },
+   "key": [
+    "name"
+   ],
+   "key_guessed": true
+  },
+  "tenants.services.l4l7_devices.concrete_devices.interfaces": {
+   "kind": "list",
+   "attrs": {
+    "alias": {},
+    "channel": {},
+    "fex_id": {},
+    "module": {
+     "default": 1
+    },
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "node2_id": {},
+    "node_id": {},
+    "pod_id": {},
+    "port": {},
+    "vlan": {},
+    "vnic_name": {}
+   },
+   "key": [
+    "name"
+   ],
+   "key_guessed": true
+  },
+  "tenants.services.l4l7_devices.logical_interfaces": {
+   "kind": "list",
+   "attrs": {
+    "alias": {},
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "vlan": {}
+   },
+   "key": [
+    "name"
+   ],
+   "key_guessed": true
+  },
+  "tenants.services.l4l7_devices.logical_interfaces.concrete_interfaces": {
+   "kind": "list",
+   "attrs": {
+    "device": {},
+    "interface_name": {},
+    "name_suffix": {
+     "default": ""
+    }
+   }
+  },
+  "tenants.services.redirect_backup_policies": {
+   "kind": "list",
+   "attrs": {
+    "description": {},
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    }
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "tenants.services.redirect_backup_policies.l3_destinations": {
+   "kind": "list",
+   "attrs": {
+    "description": {},
+    "destination_name": {},
+    "ip": {},
+    "ip_2": {
+     "default": "0.0.0.0"
+    },
+    "mac": {},
+    "redirect_health_group": {}
+   },
+   "key": [
+    "ip"
+   ],
+   "key_guessed": true
+  },
+  "tenants.services.redirect_health_groups": {
+   "kind": "list",
+   "attrs": {
+    "description": {},
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    }
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "tenants.services.redirect_policies": {
+   "kind": "list",
+   "attrs": {
+    "alias": {},
+    "anycast": {
+     "default": false
+    },
+    "description": {},
+    "hashing": {
+     "default": "sip-dip-prototype"
+    },
+    "ip_sla_policy": {},
+    "max_threshold": {
+     "default": 0
+    },
+    "min_threshold": {
+     "default": 0
+    },
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "pod_aware": {
+     "default": false
+    },
+    "redirect_backup_policy": {},
+    "resilient_hashing": {
+     "default": false
+    },
+    "rewrite_source_mac": {},
+    "threshold": {
+     "default": false
+    },
+    "threshold_down_action": {
+     "default": "permit"
+    },
+    "type": {
+     "default": "L3"
+    }
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "tenants.services.redirect_policies.l1l2_destinations": {
+   "kind": "list",
+   "attrs": {
+    "description": {},
+    "mac": {},
+    "name": {},
+    "pod": {},
+    "redirect_health_group": {},
+    "weight": {}
+   },
+   "key": [
+    "name"
+   ],
+   "key_guessed": true
+  },
+  "tenants.services.redirect_policies.l1l2_destinations.concrete_interface": {
+   "kind": "map",
+   "attrs": {
+    "concrete_device": {},
+    "interface": {},
+    "l4l7_device": {}
+   }
+  },
+  "tenants.services.redirect_policies.l3_destinations": {
+   "kind": "list",
+   "attrs": {
+    "description": {},
+    "ip": {},
+    "ip_2": {},
+    "mac": {},
+    "name": {},
+    "pod": {
+     "default": 1
+    },
+    "redirect_health_group": {}
+   },
+   "key": [
+    "name"
+   ],
+   "key_guessed": true
+  },
+  "tenants.services.service_epg_policies": {
+   "kind": "list",
+   "attrs": {
+    "description": {},
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "preferred_group": {
+     "default": false
+    }
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "tenants.services.service_graph_templates": {
+   "kind": "list",
+   "attrs": {
+    "alias": {},
+    "description": {},
+    "filter_between_nodes": {
+     "default": "allow-all"
+    },
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "ndo_managed": {
+     "default": false
+    },
+    "redirect": {
+     "default": false
+    },
+    "share_encapsulation": {
+     "default": false
+    },
+    "template_type": {
+     "default": "FW_ROUTED"
+    }
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "tenants.services.service_graph_templates.connections": {
+   "kind": "list",
+   "attrs": {
+    "adjacency_type": {
+     "default": "L2"
+    },
+    "consumer_node": {},
+    "copy_node": {},
+    "direct_connect": {
+     "default": false
+    },
+    "provider_node": {},
+    "unicast_route": {
+     "default": true
+    }
+   }
+  },
+  "tenants.services.service_graph_templates.consumer": {
+   "kind": "map",
+   "attrs": {
+    "direct_connect": {
+     "default": false
+    }
+   }
+  },
+  "tenants.services.service_graph_templates.device": {
+   "kind": "map",
+   "attrs": {
+    "adjacency_type": {
+     "default": "L3"
+    },
+    "name": {},
+    "node_name": {},
+    "tenant": {}
+   }
+  },
+  "tenants.services.service_graph_templates.devices": {
+   "kind": "list",
+   "attrs": {
+    "name": {},
+    "node_name": {},
+    "template_type": {
+     "default": "OTHER"
+    },
+    "tenant": {}
+   },
+   "key": [
+    "name"
+   ],
+   "key_guessed": true
+  },
+  "tenants.services.service_graph_templates.provider": {
+   "kind": "map",
+   "attrs": {
+    "direct_connect": {
+     "default": false
+    }
+   }
+  },
+  "tenants.sr_mpls_l3outs": {
+   "kind": "list",
+   "attrs": {
+    "alias": {},
+    "description": {},
+    "domain": {},
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "transport_data_plane": {
+     "default": "sr_mpls"
+    },
+    "vrf": {}
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "tenants.sr_mpls_l3outs.external_endpoint_groups": {
+   "kind": "list",
+   "attrs": {
+    "alias": {},
+    "description": {},
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "preferred_group": {
+     "default": false
+    }
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "tenants.sr_mpls_l3outs.external_endpoint_groups.contracts": {
+   "kind": "map",
+   "attrs": {
+    "consumers": {
+     "list": true
+    },
+    "imported_consumers": {
+     "list": true
+    },
+    "providers": {
+     "list": true
+    }
+   }
+  },
+  "tenants.sr_mpls_l3outs.external_endpoint_groups.subnets": {
+   "kind": "list",
+   "attrs": {
+    "aggregate_shared_route_control": {
+     "default": false
+    },
+    "name": {},
+    "prefix": {},
+    "route_leaking": {
+     "default": false
+    },
+    "security": {
+     "default": false
+    }
+   },
+   "key": [
+    "name"
+   ],
+   "key_guessed": true
+  },
+  "tenants.sr_mpls_l3outs.node_profiles": {
+   "kind": "list",
+   "attrs": {
+    "bfd_multihop_node_policy": {},
+    "mpls_custom_qos_policy": {},
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    }
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "tenants.sr_mpls_l3outs.node_profiles.evpn_connectivity": {
+   "kind": "list",
+   "attrs": {
+    "admin_state": {
+     "default": true
+    },
+    "allow_self_as": {
+     "default": false
+    },
+    "as_propagate": {
+     "default": "none"
+    },
+    "bfd": {
+     "default": false
+    },
+    "description": {},
+    "disable_peer_as_check": {
+     "default": false
+    },
+    "ip": {},
+    "local_as": {},
+    "password": {},
+    "peer_prefix_policy": {},
+    "remote_as": {},
+    "ttl": {
+     "default": 2
+    }
+   },
+   "key": [
+    "ip"
+   ],
+   "key_guessed": true
+  },
+  "tenants.sr_mpls_l3outs.node_profiles.interface_profiles": {
+   "kind": "list",
+   "attrs": {
+    "bfd_policy": {},
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    }
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "tenants.sr_mpls_l3outs.node_profiles.interface_profiles.interfaces": {
+   "kind": "list",
+   "attrs": {
+    "channel": {},
+    "description": {},
+    "ip": {},
+    "mac": {
+     "default": "00:22:BD:F8:19:FF"
+    },
+    "module": {
+     "default": 1
+    },
+    "mtu": {
+     "default": "inherit"
+    },
+    "node_id": {},
+    "pod_id": {
+     "default": 1
+    },
+    "port": {},
+    "vlan": {}
+   },
+   "key": [
+    "node_id"
+   ],
+   "key_guessed": true
+  },
+  "tenants.sr_mpls_l3outs.node_profiles.interface_profiles.interfaces.bgp_peers": {
+   "kind": "list",
+   "attrs": {
+    "admin_state": {
+     "default": true
+    },
+    "allow_self_as": {
+     "default": false
+    },
+    "as_propagate": {
+     "default": "none"
+    },
+    "bfd": {
+     "default": false
+    },
+    "description": {},
+    "ip": {},
+    "local_as": {},
+    "password": {},
+    "peer_prefix_policy": {},
+    "remote_as": {},
+    "send_community": {
+     "default": false
+    },
+    "send_ext_community": {
+     "default": false
+    },
+    "unicast_address_family": {
+     "default": true
+    }
+   },
+   "key": [
+    "ip"
+   ],
+   "key_guessed": true
+  },
+  "tenants.sr_mpls_l3outs.node_profiles.nodes": {
+   "kind": "list",
+   "attrs": {
+    "bgp_evpn_loopback": {},
+    "mpls_transport_loopback": {},
+    "node_id": {},
+    "pod_id": {
+     "default": 1
+    },
+    "router_id": {},
+    "segment_id": {}
+   },
+   "key": [
+    "node_id"
+   ],
+   "key_guessed": true
+  },
+  "tenants.sr_mpls_l3outs.sr_mpls_infra_l3outs": {
+   "kind": "list",
+   "attrs": {
+    "external_endpoint_groups": {
+     "list": true
+    },
+    "inbound_route_map": {},
+    "name": {},
+    "outbound_route_map": {}
+   },
+   "key": [
+    "name"
+   ],
+   "key_guessed": true
+  },
+  "tenants.vrfs": {
+   "kind": "list",
+   "attrs": {
+    "alias": {},
+    "data_plane_learning": {
+     "default": true
+    },
+    "description": {},
+    "dns_labels": {},
+    "endpoint_retention_policy": {},
+    "enforcement_direction": {
+     "default": "ingress"
+    },
+    "enforcement_preference": {
+     "default": "enforced"
+    },
+    "monitoring_policy": {},
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "ndo_managed": {
+     "default": false
+    },
+    "preferred_group": {
+     "default": false
+    },
+    "transit_route_tag_policy": {}
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "tenants.vrfs.bgp": {
+   "kind": "map",
+   "attrs": {
+    "ipv4_address_family_context_policy": {},
+    "ipv4_export_route_target": {},
+    "ipv4_import_route_target": {},
+    "ipv6_address_family_context_policy": {},
+    "ipv6_export_route_target": {},
+    "ipv6_import_route_target": {},
+    "timer_policy": {}
+   }
+  },
+  "tenants.vrfs.contracts": {
+   "kind": "map",
+   "attrs": {
+    "consumers": {
+     "list": true
+    },
+    "imported_consumers": {
+     "list": true
+    },
+    "providers": {
+     "list": true
+    }
+   }
+  },
+  "tenants.vrfs.leaked_external_prefixes": {
+   "kind": "list",
+   "attrs": {
+    "from_prefix_length": {
+     "default": "unspecified"
+    },
+    "prefix": {},
+    "to_prefix_length": {
+     "default": "unspecified"
+    }
+   },
+   "key": [
+    "prefix"
+   ],
+   "key_guessed": true
+  },
+  "tenants.vrfs.leaked_external_prefixes.destinations": {
+   "kind": "list",
+   "attrs": {
+    "description": {},
+    "tenant": {},
+    "vrf": {}
+   }
+  },
+  "tenants.vrfs.leaked_internal_prefixes": {
+   "kind": "list",
+   "attrs": {
+    "from_prefix_length": {
+     "default": "unspecified"
+    },
+    "prefix": {},
+    "public": {
+     "default": false
+    },
+    "to_prefix_length": {
+     "default": "unspecified"
+    }
+   },
+   "key": [
+    "prefix"
+   ],
+   "key_guessed": true
+  },
+  "tenants.vrfs.leaked_internal_prefixes.destinations": {
+   "kind": "list",
+   "attrs": {
+    "description": {},
+    "public": {
+     "default": false
+    },
+    "tenant": {},
+    "vrf": {}
+   }
+  },
+  "tenants.vrfs.leaked_internal_subnets": {
+   "kind": "list",
+   "attrs": {
+    "prefix": {},
+    "public": {
+     "default": false
+    }
+   },
+   "key": [
+    "prefix"
+   ],
+   "key_guessed": true
+  },
+  "tenants.vrfs.leaked_internal_subnets.destinations": {
+   "kind": "list",
+   "attrs": {
+    "description": {},
+    "public": {
+     "default": false
+    },
+    "tenant": {},
+    "vrf": {}
+   }
+  },
+  "tenants.vrfs.ospf": {
+   "kind": "map",
+   "attrs": {
+    "ipv4_address_family_context_policy": {},
+    "ipv6_address_family_context_policy": {},
+    "timer_policy": {}
+   }
+  },
+  "tenants.vrfs.pim": {
+   "kind": "map",
+   "attrs": {
+    "asm_sg_expiry": {
+     "default": "default-timeout"
+    },
+    "asm_sg_expiry_multicast_route_map": {},
+    "asm_shared_range_multicast_route_map": {},
+    "asm_traffic_registry_max_rate": {
+     "default": 65535
+    },
+    "asm_traffic_registry_source_ip": {
+     "default": "0.0.0.0"
+    },
+    "auto_rp_filter_multicast_route_map": {},
+    "auto_rp_forward_updates": {
+     "default": false
+    },
+    "auto_rp_listen_updates": {
+     "default": false
+    },
+    "bsr_filter_multicast_route_map": {},
+    "bsr_forward_updates": {
+     "default": false
+    },
+    "bsr_listen_updates": {
+     "default": false
+    },
+    "fast_convergence": {
+     "default": false
+    },
+    "max_multicast_entries": {
+     "default": "unlimited"
+    },
+    "mtu": {
+     "default": 1500
+    },
+    "reserved_multicast_entries": {
+     "default": "undefined"
+    },
+    "resource_policy_multicast_route_map": {},
+    "ssm_group_range_multicast_route_map": {},
+    "strict_rfc": {
+     "default": false
+    }
+   }
+  },
+  "tenants.vrfs.pim.config_stripe_winner_policies": {
+   "kind": "list",
+   "attrs": {
+    "exclude_remote_leafs": {
+     "default": false
+    },
+    "group_prefix": {},
+    "pod": {
+     "default": 1
+    },
+    "source_address": {
+     "default": "0.0.0.0/0"
+    }
+   }
+  },
+  "tenants.vrfs.pim.fabric_rps": {
+   "kind": "list",
+   "attrs": {
+    "ip": {},
+    "multicast_route_map": {}
+   },
+   "key": [
+    "ip"
+   ],
+   "key_guessed": true
+  },
+  "tenants.vrfs.pim.igmp_context_ssm_translate_policies": {
+   "kind": "list",
+   "attrs": {
+    "group_prefix": {},
+    "source_address": {}
+   }
+  },
+  "tenants.vrfs.pim.inter_vrf_policies": {
+   "kind": "list",
+   "attrs": {
+    "multicast_route_map": {},
+    "tenant": {},
+    "vrf": {}
+   }
+  },
+  "tenants.vrfs.pim.static_rps": {
+   "kind": "list",
+   "attrs": {
+    "ip": {},
+    "multicast_route_map": {}
+   },
+   "key": [
+    "ip"
+   ],
+   "key_guessed": true
+  },
+  "tenants.vrfs.pimv6": {
+   "kind": "map",
+   "attrs": {
+    "asm_sg_expiry": {
+     "default": "default-timeout"
+    },
+    "asm_sg_expiry_multicast_route_map": {},
+    "asm_shared_range_multicast_route_map": {},
+    "asm_traffic_registry_max_rate": {
+     "default": 65535
+    },
+    "asm_traffic_registry_source_ip": {
+     "default": "::"
+    },
+    "fast_convergence": {
+     "default": false
+    },
+    "max_multicast_entries": {
+     "default": "unlimited"
+    },
+    "mtu": {
+     "default": 1500
+    },
+    "reserved_multicast_entries": {
+     "default": "undefined"
+    },
+    "resource_policy_multicast_route_map": {},
+    "strict_rfc": {
+     "default": false
+    }
+   }
+  },
+  "tenants.vrfs.pimv6.static_rps": {
+   "kind": "list",
+   "attrs": {
+    "ip": {},
+    "multicast_route_map": {}
+   },
+   "key": [
+    "ip"
+   ],
+   "key_guessed": true
+  },
+  "tenants.vrfs.route_summarization_policies": {
+   "kind": "list",
+   "attrs": {
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    }
+   },
+   "key": [
+    "name"
+   ],
+   "key_guessed": true
+  },
+  "tenants.vrfs.route_summarization_policies.nodes": {
+   "kind": "list",
+   "attrs": {
+    "id": {},
+    "pod": {
+     "default": 1
+    }
+   },
+   "key": [
+    "id"
+   ],
+   "key_guessed": true
+  },
+  "tenants.vrfs.route_summarization_policies.subnets": {
+   "kind": "list",
+   "attrs": {
+    "bgp_route_summarization_policy": {},
+    "prefix": {}
+   },
+   "key": [
+    "prefix"
+   ],
+   "key_guessed": true
+  },
+  "tenants.vrfs.snmp_context": {
+   "kind": "map",
+   "attrs": {
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    }
+   }
+  },
+  "tenants.vrfs.snmp_context.community_profiles": {
+   "kind": "list",
+   "attrs": {
+    "description": {},
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    }
+   },
+   "key": [
+    "name"
+   ],
+   "key_guessed": true
+  },
+  "tenants.vrfs.vxlan_stretch": {
+   "kind": "map",
+   "attrs": {
+    "border_gateway_set_policy": {},
+    "export_route_map": {},
+    "import_route_map": {},
+    "normalized_vni": {}
+   }
+  },
+  "tenants.vxlan_l3outs": {
+   "kind": "list",
+   "attrs": {
+    "alias": {},
+    "border_gateway_set_policy": {},
+    "description": {},
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    }
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "tenants.vxlan_l3outs.node_profiles": {
+   "kind": "list",
+   "attrs": {
+    "description": {},
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    },
+    "vxlan_custom_qos_policy": {}
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "tenants.vxlan_l3outs.node_profiles.interface_profiles": {
+   "kind": "list",
+   "attrs": {
+    "bfd_policy": {},
+    "description": {},
+    "name": {},
+    "name_suffix": {
+     "default": ""
+    }
+   },
+   "key": [
+    "name"
+   ]
+  },
+  "tenants.vxlan_l3outs.node_profiles.interface_profiles.interfaces": {
+   "kind": "list",
+   "attrs": {
+    "channel": {},
+    "description": {},
+    "ip": {},
+    "mac": {
+     "default": "00:22:BD:F8:19:FF"
+    },
+    "module": {
+     "default": 1
+    },
+    "mtu": {
+     "default": "inherit"
+    },
+    "node_id": {},
+    "pod_id": {
+     "default": 1
+    },
+    "port": {},
+    "vlan": {}
+   },
+   "key": [
+    "node_id"
+   ],
+   "key_guessed": true
+  },
+  "tenants.vxlan_l3outs.node_profiles.interface_profiles.interfaces.bgp_peers": {
+   "kind": "list",
+   "attrs": {
+    "admin_state": {
+     "default": true
+    },
+    "as_propagate": {
+     "default": "none"
+    },
+    "bfd": {
+     "default": false
+    },
+    "description": {},
+    "ip": {},
+    "local_as": {},
+    "password": {},
+    "peer_prefix_policy": {},
+    "remote_as": {},
+    "unicast_address_family": {
+     "default": true
+    }
+   },
+   "key": [
+    "ip"
+   ],
+   "key_guessed": true
+  },
+  "tenants.vxlan_l3outs.node_profiles.nodes": {
+   "kind": "list",
+   "attrs": {
+    "loopback": {},
+    "node_id": {},
+    "pod_id": {},
+    "router_id": {},
+    "router_id_as_loopback": {
+     "default": false
+    }
+   },
+   "key": [
+    "node_id"
+   ],
+   "key_guessed": true
+  }
+ }
+}
