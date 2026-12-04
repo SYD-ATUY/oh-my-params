@@ -222,12 +222,21 @@ table.grid td a.child { color: var(--value); text-decoration: underline dotted; 
 .gd-chapters button.on { border-color: var(--accent); color: var(--accent); background: var(--accent-bg); }
 .gd-src { margin-top: 10px; font-size: 12px; color: var(--muted); }
 .gd-src b { color: var(--warn); font-weight: 400; }
-.gd-intro { font-size: 13px; color: var(--ink); line-height: 1.7; margin: 12px 0 6px; }
-.gd-steps { margin: 0; padding-left: 20px; font-size: 12.5px; line-height: 1.7; color: var(--muted); }
-.gd-steps li { padding: 4px 6px; border-radius: 3px; cursor: pointer; }
-.gd-steps li.done { color: var(--ink); }
-.gd-steps li.on { color: var(--strong); background: var(--sel-bg); }
-[data-theme="nac"] .gd-steps li.on { color: var(--sel-ink); }
+.gd-intro { font-size: 12.5px; color: var(--muted); margin: 14px 0 8px; }
+.gd-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.gd-steps li { display: grid; grid-template-columns: 22px 1fr; column-gap: 10px; align-items: center; padding: 6px 8px; border-radius: 4px; cursor: pointer; border: 1px solid transparent; }
+.gd-steps li:hover { background: var(--hover); }
+.gd-steps .n { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-family: var(--mono); font-size: 11px; color: var(--dim); border: 1px solid var(--line); }
+.gd-steps .h { font-size: 13.5px; font-weight: 600; color: var(--muted); }
+.gd-steps li.done .h { color: var(--ink); }
+.gd-steps li.done .n { color: var(--accent); border-color: var(--accent-line); }
+.gd-steps li.on { background: var(--sel-bg); border-color: var(--accent-line); }
+.gd-steps li.on .n { background: var(--accent); border-color: var(--accent); color: var(--panel); }
+.gd-steps li.on .h { color: var(--strong); }
+.gd-steps li p { grid-column: 2; margin: 6px 0 4px; font-size: 12.5px; line-height: 1.7; color: var(--ink); }
+.gd-steps li code { grid-column: 2; justify-self: start; font-family: var(--mono); font-size: 11.5px; color: var(--value); background: var(--panel-2); border: 1px solid var(--line); border-radius: 3px; padding: 1px 6px; }
+[data-theme="nac"] .gd-steps li.on .h, [data-theme="nac"] .gd-steps li p { color: var(--sel-ink); }
+.gd-foot { margin-top: 14px; font-size: 11.5px; }
 .gd-nav { display: flex; gap: 8px; align-items: center; margin-top: 12px; font-family: var(--mono); font-size: 12px; color: var(--muted); }
 .gd-area { overflow: auto; padding: 12px; flex: 1; background: #fff; }
 .gd-area svg { display: block; max-width: 100%; height: auto; }

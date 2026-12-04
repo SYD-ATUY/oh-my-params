@@ -377,14 +377,17 @@
     const def = G.CHAPTERS[ch];
     const { data, sample } = guideApic();
     $("gdChapters").innerHTML = Object.entries(G.CHAPTERS).map(([id, c]) => `<button class="b${id === ch ? " on" : ""}" data-ch="${id}">${esc(c.label)}</button>`).join("");
-    $("gdSrc").innerHTML = sample ? "<b>見本のデータ</b>で表示しています。YAML を読み込むと、その内容でたどります。" : "読み込んだ YAML でたどっています。";
+    $("gdSrc").innerHTML = sample ? "<b>見本データ</b>で表示中" : "読み込んだ YAML で表示中";
     const st = G.starts(data, ch);
     if (!st.some((x) => x.key === gd.start)) gd.start = st.length ? st[0].key : "";
-    $("gdStart").previousElementSibling.textContent = `たどる起点（${def.start}）`;
+    $("gdStart").previousElementSibling.textContent = `起点：${def.start}`;
     $("gdStart").innerHTML = st.map((x) => `<option value="${esc(x.key)}"${x.key === gd.start ? " selected" : ""}>${esc(x.label)}</option>`).join("") || "<option>（データなし）</option>";
     gd.step = Math.max(0, Math.min(gd.step, def.steps.length - 1));
     $("gdIntro").textContent = def.intro;
-    $("gdSteps").innerHTML = def.steps.map((s, i) => `<li data-step="${i}" class="${i === gd.step ? "on" : i < gd.step ? "done" : ""}">${esc(s.text)}</li>`).join("");
+    // 見出しは全段、説明と YAML は選んでいる段だけ（一覧を短く保つため）
+    $("gdSteps").innerHTML = def.steps.map((s, i) => `<li data-step="${i}" class="${i === gd.step ? "on" : i < gd.step ? "done" : ""}">
+      <span class="n">${i + 1}</span><span class="h">${esc(s.head)}</span>
+      ${i === gd.step ? `<p>${esc(s.text)}</p><code>${esc(s.yaml)}</code>` : ""}</li>`).join("");
     $("gdPos").textContent = `${gd.step + 1} / ${def.steps.length}`;
     const ctx = { newInterface: data.new_interface_configuration !== undefined ? data.new_interface_configuration === true : !!(model && model.defaultOf("", "new_interface_configuration", null) || {}).v,
       autoPodProfiles: data.auto_generate_pod_profiles === true };
