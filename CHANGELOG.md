@@ -33,6 +33,8 @@ Rewrite. The viewer is generated from a catalog of the nac-aci data model instea
 - Impact view: what a row refers to and what refers to it, followed several levels
 - APIC class per sheet, extracted from the module (`apic` in the catalog, `apic_classes` in overrides)
 - Search across all sheets
+- Excel: sheets protected by default (no password), "generated document, the YAML is the source of truth" notice
+  on the cover and in every page footer, with generation time and an identifier of the input data
 - Command line `bin/omp.js` (build / check / diff with Markdown or HTML report) and a pull request example
 - Excel: numbers as numbers, table of contents grouped by tab, data-model path on each sheet, tool and catalog version on the cover
 - Logical diagram per tenant (VRF → BD → EPG, contracts, L3Out / External EPG): fixed columns, SVG in the browser,

@@ -21,6 +21,18 @@ what a change will do before `terraform apply`.
 
 > The UI is in Japanese for now. English is planned.
 
+### The YAML is the source of truth. The sheets are not.
+
+This tool exists to move teams from hand-maintained parameter sheets to configuration as code — not to keep
+parameter sheets alive. Everything it produces is **generated, read-only output**:
+
+- Never edit the Excel file, the diagrams or the reports. Change the YAML and generate them again.
+- Every sheet is protected by default (no password; it prevents accidental edits, it is not security),
+  and every page carries a footer saying it is generated and that the YAML is the source of truth,
+  with the generation time and an identifier of the input data.
+- There is deliberately no way to import an edited sheet back. Parameter sheets that drift from the real
+  configuration are the problem this tool is meant to end.
+
 ---
 
 ## What you can do with it
@@ -87,6 +99,7 @@ Without data, an invented sample is used.
 3. Browse the sheets under **Tenant** / **Fabric**, look at **確認事項** (checks), **論理構成図** (diagram) and **ガイド** (guide).
 4. To review a change: tick **変更想定と比べる** and drop the planned data in the second box.
 5. To export: fill in the cover page under **表紙・Excel 出力** and download the Excel file.
+   Sheets are protected by default; untick **シートを保護する** to turn it off.
 
 The sheets show the *intent* written in the YAML. They match the fabric only when `terraform plan` reports no changes.
 
@@ -112,6 +125,7 @@ node bin/omp.js diff new/ --before old/ -o review.html     # one HTML report wit
 | `--fail-on error\|warn` | `check`: exit 1 on findings at this level or above |
 | `--fail-on-new error\|warn` | `diff`: exit 1 when the change introduces such findings |
 | `--no-mask`, `--no-defaults`, `--catalog <version>` | show secrets, hide default-only columns, pick the nac-aci version |
+| `--no-protect` | `build`: do not protect the sheets |
 
 Exit codes: `0` ok, `1` findings, `2` usage or YAML error.
 

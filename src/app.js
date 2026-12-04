@@ -674,6 +674,7 @@
     $("revTable").tBodies[0].innerHTML = book.revisions.map((r, i) => `<tr>${r.map((v, j) => `<td><input type="${j === 1 ? "date" : "text"}" data-r="${i}" data-c="${j}" value="${esc(v || "")}"></td>`).join("")}<td><button class="b icon" data-revdel="${i}">✕</button></td></tr>`).join("");
     $("incChecks").checked = !!book.includeChecks;
     $("incDiagrams").checked = book.includeDiagrams !== false;
+    $("optProtect").checked = book.protect !== false;
   }
   function renderOutTable() {
     let last = "";
@@ -697,6 +698,20 @@
   $("selNone").addEventListener("click", () => { book.exclude = sheets.map((s) => s.id); saveBook(); renderOutTable(); });
   $("incChecks").addEventListener("change", (e) => { book.includeChecks = e.target.checked; saveBook(); });
   $("incDiagrams").addEventListener("change", (e) => { book.includeDiagrams = e.target.checked; saveBook(); });
+  $("optProtect").addEventListener("change", (e) => { book.protect = e.target.checked; saveBook(); });
+  // 元データの識別子：結合順のファイル名と内容から SHA-256 を取り、先頭 12 桁を表紙とページ下部に残す
+  async function sourceDigest(list) {
+    const ok = list.filter((x) => !x.error);
+    let tag = `${ok.length} ファイル`;
+    try {
+      const enc = new TextEncoder();
+      const buf = enc.encode(ok.map((x) => `${x.name}\u0000${x.text}\u0000`).join(""));
+      const h = await crypto.subtle.digest("SHA-256", buf);
+      tag += `／SHA-256 ${[...new Uint8Array(h)].map((b) => b.toString(16).padStart(2, "0")).join("").slice(0, 12)}`;
+    } catch (e) { /* file:// などで crypto.subtle が使えないときはファイル数だけ */ }
+    return tag;
+  }
+  const stamp = () => { const d = new Date(), p = (n) => String(n).padStart(2, "0"); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`; };
 
   $("exportXlsx").addEventListener("click", async () => {
     const st = $("outStatus");
@@ -713,7 +728,8 @@
         diagrams.push({ tenant: t, ...png });
       }
       const wb = X.buildWorkbook(ExcelJS, { doc: book.doc, revisions: book.revisions, sheets: out, checks, includeChecks: book.includeChecks, legend: LEGEND, diagrams, changes: diffRes ? diffRes.changes : null,
-        meta: { tool: `Oh My Params for NaC-ACI ${VERSION}`, catalog: model.version } });
+        protect: book.protect !== false,
+        meta: { tool: `Oh My Params for NaC-ACI ${VERSION}`, catalog: model.version, generated: stamp(), source: await sourceDigest(comparing() ? planSources : sources) } });
       const buf = await wb.xlsx.writeBuffer();
       const d = book.doc;
       const base = [d.docNo || d.title || "ACI_パラメータシート", d.version ? "v" + d.version : ""].filter(Boolean).join("_").replace(/[\\/:*?"<>|]/g, "_");

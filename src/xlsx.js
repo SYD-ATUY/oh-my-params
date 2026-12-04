@@ -34,6 +34,18 @@
     return c;
   }
 
+  const NOTICE_LONG = "この文書は NaC（Network as Code）の YAML から自動で生成した参照用の資料です。この文書を編集しないでください。設定の正は YAML です。変更は YAML に対して行い、この文書は出力し直してください。";
+  const NOTICE_SHORT = "生成物：編集しないでください。設定の正は NaC の YAML です。";
+  // ページの下部（印刷・PDF 化しても残るように）。& は Excel の書式記号なので、値の中の & は && にする
+  function footerOf(font, meta) {
+    const f = `&"${String(font).replace(/"/g, "")},Regular"&8`;
+    const info = [meta.generated ? `生成 ${meta.generated}` : "", meta.source ? `元データ ${meta.source}` : ""].filter(Boolean).join("　").replace(/&/g, "&&");
+    return `&L${f}${NOTICE_SHORT}${info ? "\n" + info : ""}&R${f}&P / &N`;
+  }
+  // シートの保護：誤って書き換えないためのもの（パスワードなし。校閲 > シート保護の解除で外せる）
+  // 読むための操作（選択・コピー・列幅・フィルター）は残す
+  const PROTECT = { selectLockedCells: true, selectUnlockedCells: true, formatColumns: true, formatRows: true, autoFilter: true };
+
   function addCover(wb, doc, font, meta) {
     const ws = wb.addWorksheet("表紙", { views: [{ showGridLines: false }] });
     ws.columns = [{ width: 4 }, { width: 18 }, { width: 18 }, { width: 18 }, { width: 18 }, { width: 18 }];
@@ -54,8 +66,18 @@
       styleRange(ws, r, 2, r, 6, { border: BORDER, font: { name: font, size: 11 }, alignment: { vertical: "middle" } });
       ws.getRow(r).height = 22;
     });
+    // この文書の位置づけ：生成物であり、正は YAML（パラメータシートを運用させないため）
+    ws.mergeCells("B20:F22");
+    Object.assign(ws.getCell("B20"), {
+      value: NOTICE_LONG,
+      font: { name: font, size: 10, bold: true, color: { argb: "FFC92A2A" } },
+      alignment: { wrapText: true, vertical: "middle" },
+      border: { top: { style: "medium", color: { argb: "FFC92A2A" } }, left: { style: "medium", color: { argb: "FFC92A2A" } }, bottom: { style: "medium", color: { argb: "FFC92A2A" } }, right: { style: "medium", color: { argb: "FFC92A2A" } } },
+    });
+    ws.getRow(20).height = 20; ws.getRow(21).height = 20; ws.getRow(22).height = 20;
     // 何から作ったかを残す（設計書と YAML・モジュールの版を突き合わせられるように）
-    Object.assign(ws.getCell("B21"), { value: `${meta.tool}／データモデル：nac-aci ${meta.catalog}`, font: { name: font, size: 9, color: { argb: DEFAULT_COLOR } } });
+    Object.assign(ws.getCell("B24"), { value: `${meta.tool}／データモデル：nac-aci ${meta.catalog}`, font: { name: font, size: 9, color: { argb: DEFAULT_COLOR } } });
+    if (meta.generated || meta.source) Object.assign(ws.getCell("B25"), { value: [meta.generated ? `生成日時：${meta.generated}` : "", meta.source ? `元データ：${meta.source}` : ""].filter(Boolean).join("　"), font: { name: font, size: 9, color: { argb: DEFAULT_COLOR } } });
     ws.pageSetup = { paperSize: 9, orientation: "portrait", fitToPage: true, fitToWidth: 1, fitToHeight: 1 };
   }
 
@@ -192,7 +214,7 @@
     }
   }
 
-  // book: { doc, revisions, sheets, checks, includeChecks, legend, meta: { tool, catalog } }
+  // book: { doc, revisions, sheets, checks, includeChecks, legend, protect, meta: { tool, catalog, generated, source } }
   function buildWorkbook(ExcelJS, book) {
     const sheets = book.sheets.filter((s) => s.rows.length);
     if (!sheets.length) throw new Error("出力するデータがありません。");
@@ -214,6 +236,11 @@
     diagrams.forEach((x) => addDiagram(wb, x.d, x.n, font, book.meta || {}));
     named.forEach((x) => addDataSheet(wb, x.s, x.n, font, truncated));
     if (book.includeChecks && book.checks && book.checks.length) addChecks(wb, book.checks, font);
+    const footer = footerOf(font, book.meta || {});
+    for (const ws of wb.worksheets || []) {
+      ws.headerFooter = Object.assign({}, ws.headerFooter, { oddFooter: footer });
+      if (book.protect !== false) ws.protect("", PROTECT);
+    }
     wb.ompTruncated = truncated;
     return wb;
   }

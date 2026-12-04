@@ -339,6 +339,21 @@ for (const catalog of catalogs) {
     assert.ok(wb.ws.some((w) => w.name === "変更一覧"));
   });
 
+  test("xlsx: sheets are protected (no password) with the generated-document footer; --no-protect turns it off", async () => {
+    const ExcelJS = require(path.join(ROOT, "vendor/exceljs.min.js"));
+    const mk = (protect) => X.buildWorkbook(ExcelJS, { doc: {}, revisions: [], sheets: sample.sheets, checks: [], protect, meta: { generated: "2026-01-01 00:00", source: "1 ファイル" } });
+    const wb = mk(undefined);
+    assert.ok(wb.worksheets.length > 3);
+    for (const ws of wb.worksheets) {
+      assert.strictEqual(ws.sheetProtection.sheet, true, ws.name);
+      assert.ok(!ws.sheetProtection.hashValue, "no password");
+      assert.strictEqual(ws.sheetProtection.autoFilter, true);
+      assert.ok(ws.headerFooter.oddFooter.includes("編集しないでください"));
+    }
+    assert.ok(String(wb.getWorksheet("表紙").getCell("B20").value).includes("設定の正は YAML"));
+    assert.ok(mk(false).worksheets.every((ws) => !ws.sheetProtection));
+  });
+
   // ---------- コマンドライン ----------
   test("cli: diff reports changes and new findings; --fail-on-new sets the exit code", () => {
     const cp = require("child_process");

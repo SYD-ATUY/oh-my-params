@@ -2,7 +2,7 @@
 /*
  * Oh My Params for NaC-ACI — command line
  *
- *   omp build  <path...> [-o params.xlsx] [--no-mask] [--no-defaults] [--checks]
+ *   omp build  <path...> [-o params.xlsx] [--no-mask] [--no-defaults] [--checks] [--no-protect]
  *   omp check  <path...> [--fail-on error|warn]
  *   omp diff   <path...> (--before <path...> | --before-ref <git-ref>)
  *              [-o report.md|report.html] [--svg-dir <dir>] [--xlsx <file>] [--fail-on-new error|warn]
@@ -23,7 +23,7 @@ const VERSION = fs.readFileSync(path.join(ROOT, "VERSION"), "utf8").trim();
 const USAGE = `Oh My Params for NaC-ACI ${VERSION}
 
 usage:
-  omp build  <path...> [-o params.xlsx] [--no-mask] [--no-defaults] [--checks]
+  omp build  <path...> [-o params.xlsx] [--no-mask] [--no-defaults] [--checks] [--no-protect]
   omp check  <path...> [--fail-on error|warn]
   omp diff   <path...> (--before <path...> | --before-ref <git-ref>)
              [-o report.md|report.html] [--svg-dir <dir>] [--xlsx <file>] [--fail-on-new error|warn]
@@ -93,7 +93,7 @@ function build(loaded, model, o) {
   const built = S.buildSheets(comb.apic, model, comb.defaults, { mask: !o["--no-mask"], defaultColumns: !o["--no-defaults"] });
   const sheets = built.sheets.concat(S.auxSheets(comb.defaults, comb.other, { mask: !o["--no-mask"] }, model));
   const checks = K.checkAll(comb.apic, model, comb.events, built.unknown, comb.defaults);
-  return { sheets, checks, apic: comb.apic };
+  return { sheets, checks, apic: comb.apic, files: loaded.files, opts: o };
 }
 
 function makeModel(o) {
@@ -107,6 +107,13 @@ function makeModel(o) {
 }
 
 // ---------- Excel ----------
+const stamp = () => { const d = new Date(), p = (n) => String(n).padStart(2, "0"); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`; };
+// 元データの識別子（結合順のファイル名と内容の SHA-256 先頭 12 桁。ファイル名は読み込んだパスからの相対なので、画面版と一致するとは限らない）
+function digest(files) {
+  const h = require("crypto").createHash("sha256");
+  for (const f of files) h.update(`${f.name}\u0000${f.text}\u0000`);
+  return `${files.length} ファイル／SHA-256 ${h.digest("hex").slice(0, 12)}`;
+}
 async function writeXlsx(file, r, model, extra) {
   const ExcelJS = require(path.join(ROOT, "vendor/exceljs.min.js"));
   const X = require(path.join(ROOT, "src/xlsx.js"));
@@ -115,7 +122,8 @@ async function writeXlsx(file, r, model, extra) {
     doc: { font: "Meiryo UI", version: "1.0" }, revisions: [["1.0", today, "初版作成", ""]],
     sheets: r.sheets.filter((s) => s.rows.length), checks: r.checks, includeChecks: true,
     legend: "灰色斜体 ＝ 既定値（YAML に書かれていない値）", diagrams: [],
-    meta: { tool: `Oh My Params for NaC-ACI ${VERSION}`, catalog: model.version },
+    protect: !r.opts["--no-protect"],
+    meta: { tool: `Oh My Params for NaC-ACI ${VERSION}`, catalog: model.version, generated: stamp(), source: digest(r.files) },
   }, extra || {}));
   fs.writeFileSync(file, Buffer.from(await wb.xlsx.writeBuffer()));
 }
