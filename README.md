@@ -8,6 +8,7 @@ and a two-line diff can change ports in another tenant. Oh My Params turns the Y
 engineer expects to read — parameter sheets, a logical diagram, a guide to where things live — and shows
 what a change will do before `terraform apply`.
 
+**[Try the demo](https://OWNER.github.io/oh-my-params-nac-aci/?demo=compare&lang=en)** — runs in your browser with invented sample data. ·
 [日本語の説明はこちら（README.ja.md）](README.ja.md)
 
 ![Parameter sheets with the provenance of a value](docs/images/sheets.png)
@@ -18,8 +19,7 @@ what a change will do before `terraform apply`.
 - **What the fabric will get.** Values you left out are filled with the NaC default (or your `defaults.nac.yaml`) and
   shown in grey. Files are merged with the same rules as NaC.
 - **Excel output** with cover page, revision history, table of contents, diagrams and findings.
-
-> The UI is in Japanese for now. English is planned.
+- **English and Japanese.** Switch in the header; the Excel file and reports follow the language.
 
 ### The YAML is the source of truth. The sheets are not.
 
@@ -93,7 +93,8 @@ Without data, an invented sample is used.
 
 ## Quick start
 
-1. Download `oh-my-params-nac-aci.html` from [Releases](../../releases) and open it in Chrome or Edge.
+1. Download `oh-my-params-nac-aci.html` from [Releases](../../releases) and open it in Chrome or Edge
+   (or use the [demo page](https://OWNER.github.io/oh-my-params-nac-aci/)). Click **Load sample data** to try it without your own data.
 2. Drop your `*.nac.yaml` files, or the whole data folder, on the left pane.
    Files are merged top to bottom (later files win), folders in path order — as NaC does.
 3. Browse the sheets under **Tenant** / **Fabric**, look at **確認事項** (checks), **論理構成図** (diagram) and **ガイド** (guide).
@@ -102,6 +103,12 @@ Without data, an invented sample is used.
    Sheets are protected by default; untick **シートを保護する** to turn it off.
 
 The sheets show the *intent* written in the YAML. They match the fabric only when `terraform plan` reports no changes.
+
+To try it on real NaC data, use the official examples: clone
+[nac-aci-simple-example](https://github.com/netascode/nac-aci-simple-example) or
+[nac-aci-comprehensive-example](https://github.com/netascode/nac-aci-comprehensive-example) and drop their `data` folder.
+
+Demo links: `?demo` loads the sample data, `?demo=compare` also the planned sample data; add `&lang=en` or `&lang=ja`.
 
 ## Command line
 
@@ -125,6 +132,7 @@ node bin/omp.js diff new/ --before old/ -o review.html     # one HTML report wit
 | `--fail-on error\|warn` | `check`: exit 1 on findings at this level or above |
 | `--fail-on-new error\|warn` | `diff`: exit 1 when the change introduces such findings |
 | `--no-mask`, `--no-defaults`, `--catalog <version>` | show secrets, hide default-only columns, pick the nac-aci version |
+| `--lang ja\|en` | language of reports, findings and Excel (default: from `LANG`) |
 | `--no-protect` | `build`: do not protect the sheets |
 
 Exit codes: `0` ok, `1` findings, `2` usage or YAML error.
@@ -196,6 +204,7 @@ python3 build.py                 # -> dist/oh-my-params-nac-aci.html
 
 | Path | What |
 |---|---|
+| `src/i18n.js`, `src/i18n-en.js` | language switch; English texts keyed by the Japanese source text |
 | `src/nac.js` | YAML loading (`!env`, `!vault`, line numbers), NaC merge, provenance |
 | `src/model.js` | catalog and overrides lookup |
 | `src/sheets.js` | sheet generation |
@@ -236,10 +245,10 @@ never real configuration.
 
 ## License
 
-<!-- TODO: choose a license (Apache-2.0 suggested, same as nac-aci) and add LICENSE before publishing. -->
-Not decided yet.
+[Apache License 2.0](LICENSE).
 
-Bundled third-party code: js-yaml and ExcelJS (MIT); see [NOTICE](NOTICE).
+Bundled third-party code: js-yaml and ExcelJS (MIT), and the packages inside the ExcelJS bundle;
+see [NOTICE](NOTICE) and [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt).
 The catalog contains data derived from the nac-aci module (Apache-2.0).
 
 This is an independent project. It is not affiliated with, endorsed by or supported by Cisco.

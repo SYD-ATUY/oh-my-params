@@ -5,14 +5,15 @@
 NaC は ACI を YAML で管理でき、自動化には向いています。一方で人が読むには難しさがあります。大事な値は多くのファイルに分かれ、半分は書いていないモジュールの既定値で、2 行の差分が別テナントのポートに影響することもあります。
 Oh My Params は YAML を、ネットワークエンジニアが読み慣れた形（パラメータシート・論理構成図・設定の場所のガイド）にし、`terraform apply` の前に変更の影響を示します。
 
-[English](README.md)
+**[デモを試す](https://OWNER.github.io/oh-my-params-nac-aci/?demo=compare&lang=ja)**（架空の見本データで、ブラウザ内だけで動きます） · [English](README.md)
 
-![パラメータシートと値の出どころ](docs/images/sheets.png)
+![パラメータシートと値の出どころ](docs/images/ja/sheets.png)
 
 - **HTML 1 ファイル、インストール不要。** Chrome か Edge で開きます。YAML はブラウザの外に出ません。
 - **データモデル全体に対応。** データ内のすべてのリストをシートにし、APIC GUI と同じく Tenant / Fabric のタブに分けます。[nac-aci](https://github.com/netascode/terraform-aci-nac-aci) モジュールから生成するため、新しいリリースにも追随できます。
 - **実機に入る値を表示。** YAML で省略した値は NaC の既定値（または `defaults.nac.yaml`）で埋め、灰色で示します。複数ファイルは NaC と同じ規則で結合します。
 - **Excel 出力。** 表紙・改版履歴・目次・論理構成図・確認事項を含みます。
+- **日本語と英語。** 画面上部で切り替えます。Excel とレポートも同じ言語で出力します。
 
 ### 正は YAML、パラメータシートは生成物
 
@@ -31,13 +32,13 @@ Oh My Params は YAML を、ネットワークエンジニアが読み慣れた�
 現在のデータを読み込み、その横に変更後（変更想定）のデータを読み込みます。行の追加・変更・削除（変更したセルには変更前の値）、この変更で増えた・解消した確認事項、論理構成図の変わる箇所を示します。
 手元で変更を計画・検証するときに使います。プルリクエストのレビューでは、コマンドラインが同じことを行います（[CI での利用](#ci-での利用)）。
 
-![現在と変更想定の比較](docs/images/compare.png)
+![現在と変更想定の比較](docs/images/ja/compare.png)
 
 ### 変更の影響範囲を知る
 
 行番号を押すと、そのオブジェクトが参照しているものと、それを参照しているものを数段たどって示します。たとえば VLAN Pool からは、ドメイン、AAEP、ポリシーグループ、ポート、それを使う EPG まで分かります。
 
-![VLAN Pool の影響範囲](docs/images/impact.png)
+![VLAN Pool の影響範囲](docs/images/ja/impact.png)
 
 ### 値の出どころを知る
 
@@ -48,20 +49,20 @@ Oh My Params は YAML を、ネットワークエンジニアが読み慣れた�
 キーの重複、参照切れ、同じパス・VLAN の Static Port、ポートで使えるドメインの VLAN Pool の範囲外の VLAN、EPG のドメインが無い AAEP、同じリーフで複数 EPG に使われている VLAN、インターフェース設定の方式から見て NaC が無視する設定、データモデルに無い属性を検出します。
 公式の nac-aci comprehensive example では、実際の不整合を 2 件見つけます。
 
-![確認事項](docs/images/checks.png)
+![確認事項](docs/images/ja/checks.png)
 
 ### 論理構成を見る
 
 テナントごとに VRF → Bridge Domain → EPG、Contract（Provider / Consumer）、L3Out と External EPG を、列を固定した配置で描きます。同じ YAML からは常に同じ図になります。図は生成するもので、手で直すものではありません。
 
-![論理構成図](docs/images/diagram.png)
+![論理構成図](docs/images/ja/diagram.png)
 
 ### ACI のどこに何があるかを学ぶ
 
 Access Policy・Tenant・L3Out・Fabric 共通設定の 4 章で、オブジェクトの連鎖を 1 段ずつ組み上げ、各オブジェクトの APIC GUI の場所・YAML のパス・APIC クラス・シートを示します。
 Static Port・EPG・L3Out インターフェース・Pod を選ぶと、読み込んだデータで連鎖をたどり、切れている箇所を示します。データを読み込む前は架空の見本データで表示します。
 
-![ガイド：Static Port をたどる](docs/images/guide.png)
+![ガイド：Static Port をたどる](docs/images/ja/guide.png)
 
 ### その他
 
@@ -73,13 +74,17 @@ Static Port・EPG・L3Out インターフェース・Pod を選ぶと、読み�
 
 ## 使い方
 
-1. [Releases](../../releases) から `oh-my-params-nac-aci.html` をダウンロードし、Chrome か Edge で開きます。
+1. [Releases](../../releases) から `oh-my-params-nac-aci.html` をダウンロードし、Chrome か Edge で開きます（[デモページ](https://OWNER.github.io/oh-my-params-nac-aci/?lang=ja)でも使えます）。**見本データを読み込む** を押すと、手元のデータが無くても試せます。
 2. `*.nac.yaml` ファイル、またはデータのフォルダごと左の欄にドロップします。ファイルは上から順に結合します（後のファイルが優先。フォルダはパスの昇順）。NaC と同じ順です。
 3. **Tenant** / **Fabric** のシート、**確認事項**、**論理構成図**、**ガイド** を見ます。
 4. 変更をレビューするときは、**変更想定と比べる** にチェックを入れ、2 つ目の欄に変更後のデータをドロップします。
 5. Excel に出力するときは、**表紙・Excel 出力** で表紙を記入し、ダウンロードします。シートは既定で保護します（**シートを保護する** のチェックを外すと保護しません）。
 
 シートが示すのは YAML に書いた意図です。実機と一致するのは `terraform plan` で差分が無いときです。
+
+実際の NaC データで試すときは、公式の例 [nac-aci-simple-example](https://github.com/netascode/nac-aci-simple-example) か [nac-aci-comprehensive-example](https://github.com/netascode/nac-aci-comprehensive-example) を取得し、`data` フォルダをドロップしてください。
+
+デモのリンク：`?demo` で見本データ、`?demo=compare` で見本の変更後データも読み込みます。`&lang=ja` か `&lang=en` で言語を指定できます。
 
 ## コマンドライン
 
@@ -103,6 +108,7 @@ node bin/omp.js diff new/ --before old/ -o review.html     # 変わった論理�
 | `--fail-on error\|warn` | `check`：この水準以上の指摘があれば終了コード 1 |
 | `--fail-on-new error\|warn` | `diff`：この変更でこの水準以上の指摘が増えたら終了コード 1 |
 | `--no-mask`、`--no-defaults`、`--catalog <version>` | 秘密の値を表示、既定値だけの列を出さない、nac-aci のバージョンを指定 |
+| `--lang ja\|en` | レポート・確認事項・Excel の言語（省略時は環境変数 `LANG` から決定） |
 | `--no-protect` | `build`：シートを保護しない |
 
 終了コードは `0` が正常、`1` が指摘あり、`2` が使い方または YAML の誤りです。
@@ -179,9 +185,8 @@ Issue とプルリクエストを歓迎します。問題を示す小さな架�
 
 ## ライセンス
 
-<!-- TODO: 公開前にライセンスを決め（nac-aci と同じ Apache-2.0 を推奨）、LICENSE を追加する -->
-未定です。
+[Apache License 2.0](LICENSE) です。
 
-同梱しているサードパーティのコード：js-yaml と ExcelJS（MIT）。[NOTICE](NOTICE) を参照してください。カタログには nac-aci モジュール（Apache-2.0）から導いたデータを含みます。
+同梱しているサードパーティのコード：js-yaml と ExcelJS（MIT）、および ExcelJS の同梱パッケージ。[NOTICE](NOTICE) と [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt) を参照してください。カタログには nac-aci モジュール（Apache-2.0）から導いたデータを含みます。
 
 本ツールは独立したプロジェクトであり、Cisco とは関係がなく、Cisco による承認・サポートもありません。Cisco、Cisco ACI、APIC は Cisco Systems, Inc. の商標です。

@@ -705,7 +705,7 @@
     const newSet = (c) => new Set(c.newDetail || []);
     const body = list.map((c) => {
       const ns = newSet(c);
-      const items = c.detail.slice(0, 1000).map((d) => `<li${ns.has(d) ? ' class="new"' : ""}>${esc(d)}</li>`).join("");
+      const items = c.detail.slice(0, 1000).map((d) => `<li${ns.has(d) ? ` class="new" data-new="${T("新規")}"` : ""}>${esc(d)}</li>`).join("");
       const open = c.level === "error" || ns.size ? "open" : "";
       return `<details class="check ${c.level}" ${open}>
         <summary><span class="lv">${lv[c.level]}</span>${esc(c.title)}${ns.size ? T("（うち新規 {n} 件）", { n: ns.size }) : ""}</summary>
