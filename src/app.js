@@ -332,16 +332,37 @@
   function renderRefPanel() {
     const p = $("refPanel");
     const s = display.find((x) => x.id === (refSel && refSel.sheet));
-    if (!refSel || !s || s.kind !== "list" || !s.rows[refSel.row]) { p.hidden = true; return; }
+    if (!refSel || !s || !s.rows[refSel.row] || (s.kind !== "list" && refSel.col === undefined)) { p.hidden = true; return; }
     const r = s.rows[refSel.row], o = rowObject(s, r);
+    const prov = refSel.col !== undefined ? provenanceHtml(s, r, refSel.col) : "";
+    if (s.kind !== "list") {
+      p.hidden = false;
+      p.innerHTML = `<h3>${esc(s.title)}：${esc(r.rid || "")}<button class="b icon x" data-close title="閉じる">✕</button></h3>${prov}`;
+      return;
+    }
     const link = (path, name, tenant, text) => `<a data-goto="${esc(path)}" data-name="${esc(name)}" data-tenant="${esc(tenant || "")}">${esc(text || name)}</a>`;
     const tree = (nodes) => nodes.length ? "<ul>" + nodes.map((n) => `<li>${link(n.path, n.name, n.tenant, `${S.titleOf(n.path)}：${n.tenant && n.path !== "tenants" ? n.tenant + " / " : ""}${n.name}`)}<span class="attr">${esc(n.attr)}</span>${tree(n.children)}</li>`).join("") + "</ul>" : "";
     const outs = Rf.referents(apic, model, o.path, o.name, o.tenant);
     const imp = Rf.impact(apic, model, o.path, o.name, o.tenant, 4);
     p.hidden = false;
-    p.innerHTML = `<h3>${esc(s.title)}：${esc(o.tenant && o.path !== "tenants" ? o.tenant + " / " : "")}${esc(o.name)}<button class="b icon x" data-close title="閉じる">✕</button></h3>
+    p.innerHTML = `<h3>${esc(s.title)}：${esc(o.tenant && o.path !== "tenants" ? o.tenant + " / " : "")}${esc(o.name)}<button class="b icon x" data-close title="閉じる">✕</button></h3>${prov}
       <h4>参照先（この行が指しているもの）</h4>${outs.length ? "<ul>" + outs.map((x) => `<li>${esc(x.attr)}：${link(x.to[0], x.name, o.tenant, x.name)}</li>`).join("") + "</ul>" : '<div class="none">なし（参照の表にある関係の範囲）</div>'}
       <h4>影響範囲（この行を参照しているもの・${Rf.count(imp)} 件）</h4>${imp.length ? tree(imp) : '<div class="none">なし（参照の表にある関係の範囲）</div>'}`;
+  }
+  // 出どころ：その値を書いたファイルと行（複数あるときは上書きの順。最後が採用された値）
+  function provenanceHtml(s, r, col) {
+    const c = s.columns[col]; if (!c) return "";
+    const cell = r[col] || {};
+    const head = `<h4>出どころ：${esc(c.h)} = ${esc(cell.v === "" ? "（空）" : cell.v)}</h4>`;
+    if (c.ctx) return head + '<div class="none">親の見出しの列です。親のシートの行で確認できます。</div>';
+    if (r.ds === "del") return head + '<div class="none">変更前のデータにだけある行です。</div>';
+    if (cell.d) return head + '<div class="none">YAML に書かれていないため、既定値を表示しています（defaults.nac.yaml またはデータモデルの既定値）。</div>';
+    // 比較中は表示用の行が作り直されているので、変更後のシートの同じ行から引く
+    const after = (sheets.find((x) => x.id === s.id) || { rows: [] }).rows.find((x) => x.rid === r.rid) || r;
+    const list = S.originOfCell(after, c.h);
+    if (!list.length) return head + '<div class="none">出どころを特定できませんでした（件数の列・マージキー（&lt;&lt;）で入った値など）。</div>';
+    const lineText = (src, line) => { const f = sources.find((x) => x.name === src); const t = f && line ? String(f.text).split(/\r?\n/)[line - 1] : ""; return t ? `<code>${esc(t.trim().slice(0, 120))}</code>` : ""; };
+    return head + "<ul>" + list.map((x, i) => `<li>${esc(x.source)}${x.line ? `：${x.line} 行目` : ""} ${lineText(x.source, x.line)}${list.length > 1 ? (i === list.length - 1 ? ' <b>（採用）</b>' : ' <span class="attr">上書きされた</span>') : ""}</li>`).join("") + "</ul>";
   }
   $("refPanel").addEventListener("click", (e) => {
     if (e.target.closest("[data-close]")) { refSel = null; renderRefPanel(); renderSheetSel(); return; }
@@ -362,6 +383,13 @@
   $("out").addEventListener("click", (e) => {
     const num = e.target.closest("td.num");
     if (num) { refSel = { sheet: view.sheet, row: +num.closest("tr").dataset.row }; renderRefPanel(); renderSheetSel(); return; }
+    // データのセル：出どころ（と、その行の参照）を出す。件数のリンクは下の処理へ
+    const cellTd = e.target.closest("td");
+    if (cellTd && !e.target.closest("a.child") && cellTd.closest("tbody")) {
+      const tr = cellTd.closest("tr");
+      refSel = { sheet: view.sheet, row: +tr.dataset.row, col: cellTd.cellIndex - 1 };
+      renderRefPanel(); renderSheetSel(); return;
+    }
     const a = e.target.closest("[data-child]"); if (!a) return;
     const s = display.find((x) => x.id === view.sheet), child = display.find((x) => x.id === a.dataset.child);
     if (!s || !child) return;

@@ -33,11 +33,30 @@
     return yaml.CORE_SCHEMA.extend({ implicit: yaml.types && yaml.types.merge ? [yaml.types.merge] : [], explicit: types });
   }
 
+  // ---- 出どころ（どのファイルの何行目で書かれた値か） ----
+  // LINES：map → { キー: 行番号(1 始まり) }、OWNER：map → ファイル名、PROV：結合後の map → { キー: [{source, line}] }（上書きの履歴）
+  // WeakMap なので、データを捨てれば一緒に消える。値そのものには何も足さない（YAML の内容を汚さないため）。
+  const LINES = new WeakMap(), OWNER = new WeakMap(), PROV = new WeakMap();
+  // js-yaml の listener：open で枠を積み、close で外す。mapping の子は「キー, 値, キー, 値…」の順に閉じるので、キーの行が分かる
+  function lineListener() {
+    const stack = [];
+    return (ev, st) => {
+      if (ev === "open") { stack.push({ line: st.line, kids: [] }); return; }
+      const f = stack.pop(); if (!f) return;
+      if (stack.length) stack[stack.length - 1].kids.push({ line: f.line, v: st.result });
+      if (st.kind === "mapping" && isMap(st.result) && f.kids.length % 2 === 0) {
+        const m = {};
+        for (let i = 0; i < f.kids.length; i += 2) { const k = f.kids[i].v; if (isPrim(k) && k !== null) m[String(k)] = f.kids[i].line + 1; }
+        LINES.set(st.result, m);
+      }
+    };
+  }
+
   // YAML 1.2 CORE スキーマで読む（yes/no・日付らしい値を文字列のまま残すため）。"---" 区切りの複数文書に対応。
   function parseYaml(text, yaml) {
     const docs = [];
     try {
-      yaml.loadAll(String(text).replace(/^﻿/, ""), (d) => docs.push(d), { schema: schemaFor(yaml) });
+      yaml.loadAll(String(text).replace(/^﻿/, ""), (d) => docs.push(d), { schema: schemaFor(yaml), listener: lineListener() });
     } catch (e) {
       const where = e.mark ? { line: e.mark.line + 1, column: e.mark.column + 1 } : null;
       const err = new Error(e.reason || e.message);
@@ -47,7 +66,31 @@
     return docs.filter((d) => d !== undefined && d !== null);
   }
 
-  const clone = (v) => (Array.isArray(v) ? v.map(clone) : isMap(v) ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, clone(x)])) : v);
+  // 複製するとき、行番号と出どころのファイル名も引き継ぐ
+  const clone = (v, source) => {
+    if (Array.isArray(v)) return v.map((x) => clone(x, source));
+    if (!isMap(v)) return v;
+    const o = Object.fromEntries(Object.entries(v).map(([k, x]) => [k, clone(x, source)]));
+    if (LINES.has(v)) LINES.set(o, LINES.get(v));
+    const src = source !== undefined ? source : OWNER.get(v);
+    if (src !== undefined) OWNER.set(o, src);
+    return o;
+  };
+  const at = (m, k) => ({ source: OWNER.get(m), line: (LINES.get(m) || {})[k] });
+  // dst のキー k に src の値が書かれたことを記録する（最初の 1 回は dst 自身の出どころから始める）
+  function note(dst, k, src) {
+    let h = PROV.get(dst); if (!h) { h = {}; PROV.set(dst, h); }
+    if (!h[k]) h[k] = dst[k] === undefined || dst[k] === null ? [] : [at(dst, k)];
+    h[k].push(at(src, k));
+  }
+  /** 結合後の map のキー k が、どのファイルの何行目から来たか（後ろほど新しい＝採用された値） */
+  function originOf(m, k) {
+    if (!isMap(m)) return [];
+    const h = PROV.get(m);
+    if (h && h[k]) return h[k].filter((x) => x.source !== undefined);
+    const o = at(m, k);
+    return o.source !== undefined ? [o] : [];
+  }
   const prims = (m) => {
     const o = new Map();
     for (const [k, v] of Object.entries(m)) if (isPrim(v) && v !== null && v !== undefined) o.set(k, pkey(v));
@@ -74,6 +117,7 @@
       if (sv === null || sv === undefined) continue;
       const p = path ? `${path}.${k}` : k, mp = mpath ? `${mpath}.${k}` : k;
       const dv = dst[k];
+      if (OWNER.has(src) && OWNER.has(dst) && !isMap(sv)) note(dst, k, src);
       if (dv === undefined || dv === null) { dst[k] = sv; continue; }
       if (isMap(sv) && isMap(dv)) { mergeInto(sv, dv, ev, p, mp, source); continue; }
       if (Array.isArray(sv) && Array.isArray(dv)) {
@@ -120,7 +164,7 @@
     for (const { doc, source } of docs) {
       if (!isMap(doc)) continue;
       for (const k of Object.keys(doc)) {
-        const v = clone(doc[k]);
+        const v = clone(doc[k], source);
         if (k === "apic") mergeInto({ apic: v }, data, ev, "", "", source);
         else if (k === "defaults") mergeInto({ defaults: v }, defaults, { ...ev, conflicts: [] }, "", "", source);
         else { mergeInto({ [k]: v }, other, ev, "", "", source); topLevel.add(k); }
@@ -136,7 +180,7 @@
     };
   }
 
-  const api = { Tag, isTag, isMap, isPrim, parseYaml, combine, mergeInto, hasDuplicates, clone };
+  const api = { Tag, isTag, isMap, isPrim, parseYaml, combine, mergeInto, hasDuplicates, clone, originOf };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else (root.OMP = root.OMP || {}).nac = api;
 })(typeof window !== "undefined" ? window : globalThis);

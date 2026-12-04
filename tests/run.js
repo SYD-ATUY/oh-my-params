@@ -339,6 +339,24 @@ for (const catalog of catalogs) {
     assert.ok(wb.ws.some((w) => w.name === "変更一覧"));
   });
 
+  // ---------- 出どころ（ファイルと行） ----------
+  test("provenance: file and line of each value, with the override history", () => {
+    const yaml = require(path.join(ROOT, "vendor/js-yaml.min.js"));
+    const a = N.parseYaml("apic:\n  fabric_policies:\n    ntp:\n      x: 1\n  tenants:\n    - name: T1\n      bridge_domains:\n        - name: B1\n          unicast_routing: false\n", yaml)[0];
+    const b = N.parseYaml("# over\napic:\n  fabric_policies:\n    ntp:\n      x: 2\n  tenants:\n    - name: T1\n      bridge_domains:\n        - name: B1\n          arp_flooding: true\n", yaml)[0];
+    const c = N.combine([{ doc: a, source: "a.yaml" }, { doc: b, source: "b.yaml" }]);
+    assert.deepStrictEqual(N.originOf(c.apic.fabric_policies.ntp, "x"), [{ source: "a.yaml", line: 4 }, { source: "b.yaml", line: 5 }]);
+    const bd = c.apic.tenants[0].bridge_domains[0];
+    assert.deepStrictEqual(N.originOf(bd, "unicast_routing"), [{ source: "a.yaml", line: 9 }]);
+    assert.deepStrictEqual(N.originOf(bd, "arp_flooding"), [{ source: "b.yaml", line: 10 }]);
+    const sh = S.buildSheets(c.apic, model, {}, { defaultColumns: true }).sheets;
+    const bds = sh.find((x) => x.path === "tenants.bridge_domains"), col = bds.columns.findIndex((x) => x.h === "arp_flooding");
+    assert.deepStrictEqual(S.originOfCell(bds.rows[0], "arp_flooding"), [{ source: "b.yaml", line: 10 }]);
+    assert.ok(col > 0);
+    const set = sh.find((x) => x.kind === "settings" && x.rows.some((r) => r.rid === "fabric_policies.ntp.x"));
+    assert.strictEqual(S.originOfCell(set.rows.find((r) => r.rid === "fabric_policies.ntp.x"), "value").pop().source, "b.yaml");
+  });
+
   // ---------- 参照の逆引き（影響範囲） ----------
   test("refs: who uses a contract (EPG providers/consumers and external EPGs)", () => {
     const r = Rf.referrers(sample.comb.apic, model, "tenants.contracts", "CON-WEB", "TENANT-A").map((x) => `${x.path.split(".").pop()}:${x.name}:${x.attr}`).sort();

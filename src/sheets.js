@@ -137,7 +137,7 @@
         for (const k of (model.keyOf(path) || []).concat(["name"])) if (item[k] !== undefined && item[k] !== null) put(s, row, k, cellOf(path, k, item[k], false));
         if (suffix && item.name !== undefined) put(s, row, "name (APIC)", { v: String(item.name) + suffix, d: false });
         flattenItem(item, path, row, s, childCtx, here);
-        s.rows.push({ ctx: ctx.map((c) => c.v), row, rid: ctx.map((c) => c.v).concat([label]).join("\u001f") });
+        s.rows.push({ ctx: ctx.map((c) => c.v), row, rid: ctx.map((c) => c.v).concat([label]).join("\u001f"), src: item });
       });
     }
     const flattenItem = (item, path, row, s, ctx, where) => flatten(item, path, "", row, s, ctx, where, item);
@@ -151,7 +151,7 @@
         if (Array.isArray(v) && v.some(isMap)) walkList(child, v, [], `${where ? where + "." : ""}${k}`);
         // 既定値は 2 階層目以降の map だけ補う（fabric_policies 直下などは、書いていない領域の既定値まで並んでしまうため）
         else if (isMap(v)) walkMap(v, child, `${where ? where + "." : ""}${k}`, path !== "");
-        else settingRow(path, k, cellOf(path, k, v, false));
+        else settingRow(path, k, cellOf(path, k, v, false), obj);
       }
       if (!showDefaults) return;
       for (const [a, meta] of Object.entries(model.attrs(path))) {
@@ -160,13 +160,13 @@
         if (d && opts.defaultColumns) settingRow(path, a, cellOf(path, a, d.v, true));
       }
     }
-    function settingRow(path, attr, cell) {
+    function settingRow(path, attr, cell, obj) {
       const full = path ? `${path}.${attr}` : attr;
       const s = sheetFor(full, "settings", path);
       s.ctx = ["path"];
       const row = new Map([["value", cell]]);
       if (!s.explicit.includes("value")) s.explicit.push("value");
-      s.rows.push({ ctx: [full], row, rid: full });
+      s.rows.push({ ctx: [full], row, rid: full, src: obj, srcKey: attr });
     }
 
     walkMap(isMap(apic) ? apic : {}, "", "", false);
@@ -179,6 +179,8 @@
       s.rows = s.rows.map((r) => {
         const a = r.ctx.map((v) => ({ v: String(v), d: false, k: true })).concat(cols.map((c) => r.row.get(c) || { v: "", d: false }));
         a.rid = r.rid;
+        // 出どころを引くための元の map（列挙されないプロパティにして、表の中身や比較には影響させない）
+        if (r.src) Object.defineProperty(a, "src", { value: { obj: r.src, key: r.srcKey }, enumerable: false });
         return a;
       });
       delete s.explicit; delete s.dflt;
@@ -206,6 +208,16 @@
   }
 
   // 補助シート：利用者の defaults.nac.yaml と、apic 以外の最上位キー
+  /** 表の行と列から、その値の出どころ（[{source, line}]）を返す。既定値・件数の列は [] */
+  function originOfCell(row, col) {
+    if (!row || !row.src) return [];
+    if (row.src.key) return N.originOf(row.src.obj, row.src.key);
+    const segs = String(col).replace(/ \(#\)$/, "").split(".");
+    let m = row.src.obj;
+    for (const k of segs.slice(0, -1)) { m = isMap(m) ? m[k] : undefined; }
+    return N.originOf(m, segs[segs.length - 1]);
+  }
+
   function auxSheets(userDefaults, other, opts, model) {
     const out = [];
     const leafRows = (v, path, push) => {
@@ -235,7 +247,7 @@
     return [sheet.columns.map((c) => q(c.h)).join("\t")].concat(sheet.rows.map((r) => r.map((c) => q(c.v)).join("\t"))).join("\r\n");
   }
 
-  const api = { buildSheets, auxSheets, toTsv, titleOf, human, show, MASK };
+  const api = { buildSheets, auxSheets, toTsv, titleOf, human, show, MASK, originOfCell };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else (root.OMP = root.OMP || {}).sheets = api;
 })(typeof window !== "undefined" ? window : globalThis);
