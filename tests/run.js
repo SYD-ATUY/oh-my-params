@@ -233,7 +233,13 @@ for (const catalog of catalogs) {
     const L = D.layoutTenant(apic, "T", {});
     assert.strictEqual(L.edges.filter((e) => e.kind !== "tree").length, 0);
     assert.ok(L.nodes.find((n) => n.id === "epg:AP/E0").lines.includes("P·C: ANY"));
-    assert.ok(L.nodes.find((n) => n.kind === "contract").lines[0].includes("EPG 24"));
+    assert.strictEqual(L.nodes.find((n) => n.kind === "contract").lines[0], "線 24 本を省略（EPG 12・P 12・C 12）");
+  });
+  test("diagram: lines are omitted when relations (not EPGs) exceed 8", () => {
+    const mk = (n, both) => ({ tenants: [{ name: "T", vrfs: [{ name: "V" }], bridge_domains: [{ name: "B", vrf: "V" }], contracts: [{ name: "X" }],
+      application_profiles: [{ name: "AP", endpoint_groups: Array.from({ length: n }, (_, i) => ({ name: `E${i}`, bridge_domain: "B", contracts: both ? { providers: ["X"], consumers: ["X"] } : { providers: ["X"] } })) }] }] });
+    assert.strictEqual(D.layoutTenant(mk(8, false), "T", {}).edges.filter((e) => e.kind !== "tree").length, 8);   // 8 本：引く
+    assert.strictEqual(D.layoutTenant(mk(5, true), "T", {}).edges.filter((e) => e.kind !== "tree").length, 0);    // 10 本：省略
   });
   test("diagram: missing BD and common VRF are drawn as placeholders", () => {
     const L = D.layoutTenant(issues.comb.apic, "T1", {});

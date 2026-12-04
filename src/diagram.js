@@ -172,7 +172,8 @@
       const lines = [];
       if (hub.has(name)) {
         const mine = rels.filter((r) => r.contract === name);
-        lines.push(`EPG ${mine.length} 件（P ${mine.filter((r) => r.kind === "provider").length} / C ${mine.filter((r) => r.kind !== "provider").length}）線は省略`);
+        // 判定は関係の数（＝引くはずだった線の本数）。EPG の数とは別に示す（P と C の両方を使う EPG があるため）
+        lines.push(`線 ${mine.length} 本を省略（EPG ${new Set(mine.map((r) => r.owner)).size}・P ${mine.filter((r) => r.kind === "provider").length}・C ${mine.filter((r) => r.kind !== "provider").length}）`);
       }
       if (def && def.scope) lines.push(`scope: ${def.scope}`);
       const fl = def ? [...new Set(arr(def.subjects).filter(isMap).flatMap((s) => arr(s.filters).map((f) => (isMap(f) ? str(f.filter) : str(f)))))] : [];
