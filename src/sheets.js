@@ -184,6 +184,7 @@
         return a;
       });
       delete s.explicit; delete s.dflt;
+      if (s.kind === "list") s.apic = model.apicClasses(s.path);
       out.push(s);
     }
     // 同じタブで、別の最上位区分の下に同じ見出しが現れるときは、最上位の区分名を前に付ける

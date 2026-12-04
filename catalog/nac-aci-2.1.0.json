@@ -105,6 +105,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "infraAttEntityP"
    ]
   },
   "access_policies.aaeps.endpoint_groups": {
@@ -133,6 +136,9 @@
      "default": ""
     }
    },
+   "apic": [
+    "dhcpRelayP"
+   ],
    "key": [
     "name"
    ],
@@ -178,6 +184,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "infraHPortS"
    ]
   },
   "access_policies.fex_interface_profiles.selectors.port_blocks": {
@@ -195,6 +204,9 @@
     "to_module": {},
     "to_port": {}
    },
+   "apic": [
+    "infraPortBlk"
+   ],
    "key": [
     "name"
    ],
@@ -215,6 +227,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "cdpIfPol"
    ]
   },
   "access_policies.interface_policies.data_plane_policing_policies": {
@@ -290,6 +305,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "qosDppPol"
    ]
   },
   "access_policies.interface_policies.l2_policies": {
@@ -311,6 +329,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "l2IfPol"
    ]
   },
   "access_policies.interface_policies.link_level_policies": {
@@ -342,6 +363,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "fabricHIfPol"
    ]
   },
   "access_policies.interface_policies.lldp_policies": {
@@ -357,6 +381,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "lldpIfPol"
    ]
   },
   "access_policies.interface_policies.macsec_interfaces_policies": {
@@ -375,6 +402,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "macsecRsToKeyChainPol"
    ]
   },
   "access_policies.interface_policies.macsec_keychain_policies": {
@@ -386,6 +416,9 @@
      "default": ""
     }
    },
+   "apic": [
+    "macsecKeyChainPol"
+   ],
    "key": [
     "name"
    ],
@@ -405,6 +438,9 @@
      "default": "now"
     }
    },
+   "apic": [
+    "macsecKeyPol"
+   ],
    "key": [
     "name"
    ],
@@ -478,6 +514,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "mcpIfPol"
    ]
   },
   "access_policies.interface_policies.netflow_exporters": {
@@ -509,6 +548,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "netflowExporterPol"
    ]
   },
   "access_policies.interface_policies.netflow_monitors": {
@@ -526,6 +568,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "netflowMonitorPol"
    ]
   },
   "access_policies.interface_policies.netflow_records": {
@@ -540,6 +585,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "netflowRecordPol"
    ]
   },
   "access_policies.interface_policies.netflow_vmm_exporters": {
@@ -558,6 +606,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "netflowVmmExporterPol"
    ]
   },
   "access_policies.interface_policies.port_channel_member_policies": {
@@ -576,6 +627,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "lacpIfPol"
    ]
   },
   "access_policies.interface_policies.port_channel_policies": {
@@ -611,6 +665,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "lacpLagPol"
    ]
   },
   "access_policies.interface_policies.port_security_policies": {
@@ -630,6 +687,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "l2PortSecurityPol"
    ]
   },
   "access_policies.interface_policies.priority_flow_control_policies": {
@@ -649,6 +709,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "qosPfcIfPol"
    ]
   },
   "access_policies.interface_policies.spanning_tree_policies": {
@@ -667,6 +730,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "stpIfPol"
    ]
   },
   "access_policies.interface_policies.storm_control_policies": {
@@ -732,6 +798,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "stormctrlIfPol"
    ]
   },
   "access_policies.leaf_interface_policy_groups": {
@@ -766,6 +835,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "infraRsHIfPol"
    ]
   },
   "access_policies.leaf_interface_policy_groups.netflow_monitor_policies": {
@@ -776,6 +848,9 @@
     },
     "name": {}
    },
+   "apic": [
+    "infraRsNetflowMonitorPol"
+   ],
    "key": [
     "name"
    ],
@@ -792,6 +867,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "infraAccPortP"
    ]
   },
   "access_policies.leaf_interface_profiles.selectors": {
@@ -808,6 +886,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "infraHPortS"
    ]
   },
   "access_policies.leaf_interface_profiles.selectors.port_blocks": {
@@ -826,6 +907,10 @@
     "to_module": {},
     "to_port": {}
    },
+   "apic": [
+    "infraPortBlk",
+    "infraRsAccBndlSubgrp"
+   ],
    "key": [
     "name"
    ],
@@ -849,6 +934,10 @@
     "to_port": {},
     "to_sub_port": {}
    },
+   "apic": [
+    "infraSubPortBlk",
+    "infraRsSubPortAccBndlSubgrp"
+   ],
    "key": [
     "name"
    ],
@@ -869,6 +958,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "infraAccNodePGrp"
    ]
   },
   "access_policies.leaf_switch_profiles": {
@@ -884,6 +976,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "infraNodeP"
    ]
   },
   "access_policies.leaf_switch_profiles.selectors": {
@@ -895,6 +990,10 @@
     },
     "policy": {}
    },
+   "apic": [
+    "infraLeafS",
+    "infraRsAccNodePGrp"
+   ],
    "key": [
     "name"
    ],
@@ -959,6 +1058,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "monInfraPol"
    ]
   },
   "access_policies.monitoring.policies.fault_severity_policies": {
@@ -971,7 +1073,10 @@
     "target_severity": {
      "default": "inherit"
     }
-   }
+   },
+   "apic": [
+    "monInfraTarget"
+   ]
   },
   "access_policies.monitoring.policies.fault_severity_policies.faults": {
    "kind": "list",
@@ -1040,6 +1145,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "physDomP"
    ]
   },
   "access_policies.ptp_profiles": {
@@ -1073,6 +1181,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "ptpProfile"
    ]
   },
   "access_policies.qos": {
@@ -1119,6 +1230,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "l3extDomP"
    ]
   },
   "access_policies.span": {
@@ -1168,6 +1282,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "spanDestGrp"
    ]
   },
   "access_policies.span.filter_groups": {
@@ -1181,6 +1298,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "spanFilterGrp"
    ]
   },
   "access_policies.span.filter_groups.entries": {
@@ -1227,6 +1347,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "spanSrcGrp"
    ]
   },
   "access_policies.span.source_groups.destination": {
@@ -1256,6 +1379,11 @@
     "tenant": {},
     "vlan": {}
    },
+   "apic": [
+    "spanSrc",
+    "spanRsSrcToEpg",
+    "spanRsSrcToL3extOut"
+   ],
    "key": [
     "name"
    ],
@@ -1298,6 +1426,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "infraSpAccPortGrp"
    ]
   },
   "access_policies.spine_interface_profiles": {
@@ -1310,6 +1441,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "infraSpAccPortP"
    ]
   },
   "access_policies.spine_interface_profiles.selectors": {
@@ -1323,6 +1457,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "infraSHPortS"
    ]
   },
   "access_policies.spine_interface_profiles.selectors.port_blocks": {
@@ -1340,6 +1477,9 @@
     "to_module": {},
     "to_port": {}
    },
+   "apic": [
+    "infraPortBlk"
+   ],
    "key": [
     "name"
    ],
@@ -1359,6 +1499,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "infraSpineAccNodePGrp"
    ]
   },
   "access_policies.spine_switch_profiles": {
@@ -1374,6 +1517,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "infraSpineP"
    ]
   },
   "access_policies.spine_switch_profiles.selectors": {
@@ -1385,6 +1531,10 @@
     },
     "policy": {}
    },
+   "apic": [
+    "infraSpineS",
+    "infraRsSpineAccNodePGrp"
+   ],
    "key": [
     "name"
    ],
@@ -1486,6 +1636,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "topoctrlFwdScaleProfilePol"
    ]
   },
   "access_policies.switch_policies.mst_policies": {
@@ -1500,6 +1653,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "stpMstRegionPol"
    ]
   },
   "access_policies.switch_policies.mst_policies.instances": {
@@ -1508,6 +1664,9 @@
     "id": {},
     "name": {}
    },
+   "apic": [
+    "stpMstDomPol"
+   ],
    "key": [
     "name"
    ],
@@ -1534,6 +1693,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "vpcInstPol"
    ]
   },
   "access_policies.vlan_pools": {
@@ -1550,6 +1712,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "fvnsVlanInstP"
    ]
   },
   "access_policies.vlan_pools.ranges": {
@@ -1564,7 +1729,10 @@
      "default": "external"
     },
     "to": {}
-   }
+   },
+   "apic": [
+    "fvnsEncapBlk"
+   ]
   },
   "access_policies.vspan": {
    "kind": "map",
@@ -1581,6 +1749,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "spanVDestGrp"
    ]
   },
   "access_policies.vspan.destination_groups.destinations": {
@@ -1609,6 +1780,11 @@
      "default": 64
     }
    },
+   "apic": [
+    "spanVDest",
+    "spanRsDestToVPort",
+    "spanVEpgSummary"
+   ],
    "key": [
     "name"
    ],
@@ -1630,6 +1806,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "spanVSrcGrp"
    ]
   },
   "access_policies.vspan.sessions.destination": {
@@ -1655,6 +1834,11 @@
     },
     "tenant": {}
    },
+   "apic": [
+    "spanVSrc",
+    "spanRsSrcToEpg",
+    "spanRsSrcToVPort"
+   ],
    "key": [
     "name"
    ],
@@ -1784,6 +1968,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "pkiTP"
    ]
   },
   "fabric_policies.aaa.key_rings": {
@@ -1803,6 +1990,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "pkiKeyRing"
    ]
   },
   "fabric_policies.aaa.ldap": {
@@ -1916,6 +2106,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "aaaLoginDomain"
    ]
   },
   "fabric_policies.aaa.login_domains.ldap_providers": {
@@ -1925,7 +2118,10 @@
     "priority": {
      "default": 0
     }
-   }
+   },
+   "apic": [
+    "aaaProviderRef"
+   ]
   },
   "fabric_policies.aaa.login_domains.radius_providers": {
    "kind": "list",
@@ -1934,7 +2130,10 @@
     "priority": {
      "default": 0
     }
-   }
+   },
+   "apic": [
+    "aaaProviderRef"
+   ]
   },
   "fabric_policies.aaa.login_domains.tacacs_providers": {
    "kind": "list",
@@ -1943,7 +2142,10 @@
     "priority": {
      "default": 0
     }
-   }
+   },
+   "apic": [
+    "aaaProviderRef"
+   ]
   },
   "fabric_policies.aaa.management_settings": {
    "kind": "map",
@@ -2040,6 +2242,9 @@
    },
    "key": [
     "hostname_ip"
+   ],
+   "apic": [
+    "aaaRadiusProvider"
    ]
   },
   "fabric_policies.aaa.security_domains": {
@@ -2083,6 +2288,9 @@
    },
    "key": [
     "hostname_ip"
+   ],
+   "apic": [
+    "aaaTacacsPlusProvider"
    ]
   },
   "fabric_policies.aaa.users": {
@@ -2108,6 +2316,9 @@
    },
    "key": [
     "username"
+   ],
+   "apic": [
+    "aaaUser"
    ]
   },
   "fabric_policies.aaa.users.domains": {
@@ -2115,6 +2326,9 @@
    "attrs": {
     "name": {}
    },
+   "apic": [
+    "aaaUserDomain"
+   ],
    "key": [
     "name"
    ],
@@ -2188,6 +2402,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "configExportP"
    ]
   },
   "fabric_policies.control_plane_mtu": {
@@ -2229,6 +2446,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "dnsProfile"
    ]
   },
   "fabric_policies.dns_policies.domains": {
@@ -2239,6 +2459,9 @@
     },
     "name": {}
    },
+   "apic": [
+    "dnsDomain"
+   ],
    "key": [
     "name"
    ],
@@ -2363,6 +2586,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "geoSite"
    ]
   },
   "fabric_policies.geolocation.sites.buildings": {
@@ -2374,6 +2600,9 @@
      "default": ""
     }
    },
+   "apic": [
+    "geoBuilding"
+   ],
    "key": [
     "name"
    ],
@@ -2520,6 +2749,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "fabricFIfPol"
    ]
   },
   "fabric_policies.l2_mtu_policies": {
@@ -2535,6 +2767,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "l2InstPol"
    ]
   },
   "fabric_policies.leaf_interface_policy_groups": {
@@ -2549,6 +2784,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "fabricLePortPGrp"
    ]
   },
   "fabric_policies.leaf_interface_profiles": {
@@ -2561,6 +2799,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "fabricLePortP"
    ]
   },
   "fabric_policies.leaf_interface_profiles.selectors": {
@@ -2575,6 +2816,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "fabricLFPortS"
    ]
   },
   "fabric_policies.leaf_interface_profiles.selectors.port_blocks": {
@@ -2592,6 +2836,9 @@
     "to_module": {},
     "to_port": {}
    },
+   "apic": [
+    "fabricPortBlk"
+   ],
    "key": [
     "name"
    ],
@@ -2614,6 +2861,9 @@
     "to_port": {},
     "to_sub_port": {}
    },
+   "apic": [
+    "fabricSubPortBlk"
+   ],
    "key": [
     "name"
    ],
@@ -2631,6 +2881,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "fabricLeNodePGrp"
    ]
   },
   "fabric_policies.leaf_switch_profiles": {
@@ -2646,6 +2899,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "fabricLeafP"
    ]
   },
   "fabric_policies.leaf_switch_profiles.selectors": {
@@ -2657,6 +2913,10 @@
     },
     "policy": {}
    },
+   "apic": [
+    "fabricLeafS",
+    "fabricRsLeNodePGrp"
+   ],
    "key": [
     "name"
    ],
@@ -2693,6 +2953,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "macsecRsToKeyChainPol"
    ]
   },
   "fabric_policies.macsec_keychain_policies": {
@@ -2704,6 +2967,9 @@
      "default": ""
     }
    },
+   "apic": [
+    "macsecKeyChainPol"
+   ],
    "key": [
     "name"
    ],
@@ -2723,6 +2989,9 @@
      "default": "now"
     }
    },
+   "apic": [
+    "macsecKeyPol"
+   ],
    "key": [
     "name"
    ],
@@ -2766,6 +3035,10 @@
      "default": ""
     }
    },
+   "apic": [
+    "snmpSrc",
+    "monFabricPol"
+   ],
    "key": [
     "name"
    ],
@@ -2779,7 +3052,10 @@
     "name_suffix": {
      "default": ""
     }
-   }
+   },
+   "apic": [
+    "monFabricTarget"
+   ]
   },
   "fabric_policies.monitoring.policies.fault_severity_policies.faults": {
    "kind": "list",
@@ -2863,6 +3139,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "snmpGroup"
    ]
   },
   "fabric_policies.monitoring.snmp_traps.destinations": {
@@ -2882,7 +3161,11 @@
     "version": {
      "default": "v2c"
     }
-   }
+   },
+   "apic": [
+    "snmpTrapDest",
+    "fileRsARemoteHostToEpg"
+   ]
   },
   "fabric_policies.monitoring.syslogs": {
    "kind": "list",
@@ -2919,6 +3202,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "syslogGroup"
    ]
   },
   "fabric_policies.monitoring.syslogs.destinations": {
@@ -2943,6 +3229,10 @@
      "default": "warnings"
     }
    },
+   "apic": [
+    "syslogRemoteDest",
+    "fileRsARemoteHostToEpg"
+   ],
    "key": [
     "name"
    ],
@@ -2959,6 +3249,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "tacacsGroup"
    ]
   },
   "fabric_policies.monitoring.tacacs.destinations": {
@@ -2978,6 +3271,10 @@
    },
    "key": [
     "key"
+   ],
+   "apic": [
+    "tacacsTacacsDest",
+    "fileRsARemoteHostToEpg"
    ]
   },
   "fabric_policies.nutanix_vmm_domains": {
@@ -2999,6 +3296,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "vmmDomP"
    ]
   },
   "fabric_policies.nutanix_vmm_domains.controller_profile": {
@@ -3017,7 +3317,11 @@
     "statistics": {
      "default": false
     }
-   }
+   },
+   "apic": [
+    "vmmCtrlrP",
+    "vmmRsAcc"
+   ]
   },
   "fabric_policies.nutanix_vmm_domains.controller_profile.cluster_controller": {
    "kind": "map",
@@ -3044,6 +3348,9 @@
     "password": {},
     "username": {}
    },
+   "apic": [
+    "vmmUsrAccP"
+   ],
    "key": [
     "name"
    ],
@@ -3078,6 +3385,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "datetimePol"
    ]
   },
   "fabric_policies.pod_policies.date_time_policies.ntp_keys": {
@@ -3090,6 +3400,9 @@
    },
    "key": [
     "key"
+   ],
+   "apic": [
+    "datetimeNtpAuthKey"
    ]
   },
   "fabric_policies.pod_policies.date_time_policies.ntp_servers": {
@@ -3103,7 +3416,12 @@
     "preferred": {
      "default": true
     }
-   }
+   },
+   "apic": [
+    "datetimeNtpProv",
+    "datetimeRsNtpProvToEpg",
+    "datetimeRsNtpProvToNtpAuthKey"
+   ]
   },
   "fabric_policies.pod_policies.management_access_policies": {
    "kind": "list",
@@ -3116,6 +3434,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "commPol"
    ]
   },
   "fabric_policies.pod_policies.management_access_policies.http": {
@@ -3262,6 +3583,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "snmpPol"
    ]
   },
   "fabric_policies.pod_policies.snmp_policies.clients": {
@@ -3274,6 +3598,10 @@
      "default": ""
     }
    },
+   "apic": [
+    "snmpClientGrpP",
+    "snmpRsEpg"
+   ],
    "key": [
     "name"
    ],
@@ -3298,6 +3626,9 @@
      "default": 162
     }
    },
+   "apic": [
+    "snmpTrapFwdServerP"
+   ],
    "key": [
     "ip"
    ],
@@ -3317,6 +3648,9 @@
      "default": "aes-128"
     }
    },
+   "apic": [
+    "snmpUserP"
+   ],
    "key": [
     "name"
    ],
@@ -3340,6 +3674,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "fabricPodPGrp"
    ]
   },
   "fabric_policies.pod_profiles": {
@@ -3352,6 +3689,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "fabricPodP"
    ]
   },
   "fabric_policies.pod_profiles.selectors": {
@@ -3366,6 +3706,10 @@
      "default": "range"
     }
    },
+   "apic": [
+    "fabricPodS",
+    "fabricRsPodPGrp"
+   ],
    "key": [
     "name"
    ],
@@ -3490,6 +3834,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "fileRemotePath"
    ]
   },
   "fabric_policies.rogue_ep_control": {
@@ -3520,6 +3867,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "trigSchedP"
    ]
   },
   "fabric_policies.schedulers.recurring_windows": {
@@ -3539,6 +3889,9 @@
      "default": ""
     }
    },
+   "apic": [
+    "trigRecurrWindowP"
+   ],
    "key": [
     "name"
    ],
@@ -3601,6 +3954,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "spanDestGrp"
    ]
   },
   "fabric_policies.span.source_groups": {
@@ -3617,6 +3973,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "spanSrcGrp"
    ]
   },
   "fabric_policies.span.source_groups.destination": {
@@ -3644,6 +4003,11 @@
     "tenant": {},
     "vrf": {}
    },
+   "apic": [
+    "spanSrc",
+    "spanRsSrcToCtx",
+    "spanRsSrcToBD"
+   ],
    "key": [
     "name"
    ],
@@ -3683,6 +4047,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "fabricSpPortPGrp"
    ]
   },
   "fabric_policies.spine_interface_profiles": {
@@ -3695,6 +4062,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "fabricSpPortP"
    ]
   },
   "fabric_policies.spine_interface_profiles.selectors": {
@@ -3709,6 +4079,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "fabricSFPortS"
    ]
   },
   "fabric_policies.spine_interface_profiles.selectors.port_blocks": {
@@ -3726,6 +4099,9 @@
     "to_module": {},
     "to_port": {}
    },
+   "apic": [
+    "fabricPortBlk"
+   ],
    "key": [
     "name"
    ],
@@ -3748,6 +4124,9 @@
     "to_port": {},
     "to_sub_port": {}
    },
+   "apic": [
+    "fabricSubPortBlk"
+   ],
    "key": [
     "name"
    ],
@@ -3765,6 +4144,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "fabricSpNodePGrp"
    ]
   },
   "fabric_policies.spine_switch_profiles": {
@@ -3780,6 +4162,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "fabricSpineP"
    ]
   },
   "fabric_policies.spine_switch_profiles.selectors": {
@@ -3791,6 +4176,10 @@
     },
     "policy": {}
    },
+   "apic": [
+    "fabricSpineS",
+    "fabricRsSpNodePGrp"
+   ],
    "key": [
     "name"
    ],
@@ -3842,6 +4231,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "fabricNodeControl"
    ]
   },
   "fabric_policies.switch_policies.psu_policies": {
@@ -3855,6 +4247,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "psuInstPol"
    ]
   },
   "fabric_policies.system_performance": {
@@ -3899,6 +4294,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "vmmDomP"
    ]
   },
   "fabric_policies.vmware_vmm_domains.credential_policies": {
@@ -3911,6 +4309,9 @@
     "password": {},
     "username": {}
    },
+   "apic": [
+    "vmmUsrAccP"
+   ],
    "key": [
     "name"
    ],
@@ -3937,6 +4338,10 @@
      "default": false
     }
    },
+   "apic": [
+    "vmmUsrAggr",
+    "vmmRsUsrAggrLagPolAtt"
+   ],
    "key": [
     "name"
    ],
@@ -3969,6 +4374,11 @@
      "default": false
     }
    },
+   "apic": [
+    "vmmCtrlrP",
+    "vmmRsAcc",
+    "vmmRsMgmtEPg"
+   ],
    "key": [
     "name"
    ],
@@ -4029,6 +4439,9 @@
    },
    "key": [
     "id"
+   ],
+   "apic": [
+    "infraFexP"
    ]
   },
   "interface_policies.nodes.fexes.interfaces": {
@@ -4049,6 +4462,11 @@
    "key": [
     "module",
     "port"
+   ],
+   "apic": [
+    "fabricRsOosPath",
+    "infraHPortS",
+    "infraPortConfig"
    ]
   },
   "interface_policies.nodes.interfaces": {
@@ -4073,6 +4491,15 @@
    "key": [
     "module",
     "port"
+   ],
+   "apic": [
+    "fabricRsOosPath",
+    "infraHPortS",
+    "infraSHPortS",
+    "infraPortConfig",
+    "fabricLFPortS",
+    "fabricSFPortS",
+    "fabricPortConfig"
    ]
   },
   "interface_policies.nodes.interfaces.sub_ports": {
@@ -4089,6 +4516,14 @@
    },
    "key": [
     "port"
+   ],
+   "apic": [
+    "fabricRsOosPath",
+    "infraHPortS",
+    "infraPortConfig",
+    "fabricLFPortS",
+    "fabricSFPortS",
+    "fabricPortConfig"
    ]
   },
   "node_policies": {
@@ -4134,6 +4569,21 @@
    },
    "key": [
     "id"
+   ],
+   "apic": [
+    "infraNodeP",
+    "infraNodeConfig",
+    "infraSpineP",
+    "infraAccPortP",
+    "infraSpAccPortP",
+    "fabricLeafP",
+    "fabricSpineP",
+    "fabricLePortP",
+    "fabricSpPortP",
+    "fabricNodeIdentP",
+    "mgmtRsInBStNode",
+    "mgmtRsOoBStNode",
+    "aaaRbacNodeRule"
    ]
   },
   "node_policies.update_groups": {
@@ -4150,6 +4600,10 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "firmwareFwP",
+    "maintMaintP"
    ]
   },
   "node_policies.vpc_groups": {
@@ -4189,6 +4643,10 @@
    },
    "key": [
     "id"
+   ],
+   "apic": [
+    "fabricPodP",
+    "fabricSetupP"
    ]
   },
   "pod_policies.pods.external_tep_pools": {
@@ -4197,6 +4655,9 @@
     "prefix": {},
     "reserved_address_count": {}
    },
+   "apic": [
+    "fabricExtRoutablePodSubnet"
+   ],
    "key": [
     "prefix"
    ],
@@ -4208,6 +4669,9 @@
     "id": {},
     "remote_pool": {}
    },
+   "apic": [
+    "fabricExtSetupP"
+   ],
    "key": [
     "id"
    ],
@@ -4220,6 +4684,9 @@
     "name": {},
     "remote_pool_ids": {}
    },
+   "apic": [
+    "fabricRlGroupP"
+   ],
    "key": [
     "name"
    ],
@@ -4242,6 +4709,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "fvTenant"
    ]
   },
   "tenants.application_profiles": {
@@ -4263,6 +4733,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "fvAp"
    ]
   },
   "tenants.application_profiles.endpoint_groups": {
@@ -4307,6 +4780,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "fvAEPg"
    ]
   },
   "tenants.application_profiles.endpoint_groups.contracts": {
@@ -4341,6 +4817,10 @@
     "name": {},
     "to": {}
    },
+   "apic": [
+    "vnsAddrInst",
+    "fvnsUcastAddrBlk"
+   ],
    "key": [
     "name"
    ],
@@ -4352,6 +4832,9 @@
     "description": {},
     "ip": {}
    },
+   "apic": [
+    "fvVip"
+   ],
    "key": [
     "ip"
    ],
@@ -4367,6 +4850,11 @@
     "name": {},
     "vlan": {}
    },
+   "apic": [
+    "fvRsDomAtt",
+    "fvAEPgAddrMgmtPoolAtt",
+    "fvRsAddrMgmtPool"
+   ],
    "key": [
     "name"
    ],
@@ -4397,6 +4885,9 @@
     "name": {},
     "primary_encap": {}
    },
+   "apic": [
+    "fvRsAepAtt"
+   ],
    "key": [
     "name"
    ],
@@ -4426,6 +4917,10 @@
     "type": {},
     "vlan": {}
    },
+   "apic": [
+    "fvStCEp",
+    "fvRsStCEpToPathEp"
+   ],
    "key": [
     "name"
    ],
@@ -4528,6 +5023,14 @@
      "default": false
     }
    },
+   "apic": [
+    "fvSubnet",
+    "fvRsNdPfxPol",
+    "fvEpReachability",
+    "ipNexthopEpP",
+    "fvEpAnycast",
+    "fvEpNlb"
+   ],
    "key": [
     "ip"
    ],
@@ -4561,7 +5064,10 @@
    "attrs": {
     "key": {},
     "value": {}
-   }
+   },
+   "apic": [
+    "tagAnnotation"
+   ]
   },
   "tenants.application_profiles.endpoint_groups.vmware_vmm_domains": {
    "kind": "list",
@@ -4602,6 +5108,13 @@
     },
     "vlan": {}
    },
+   "apic": [
+    "fvRsDomAtt",
+    "fvUplinkOrderCont",
+    "vmmSecP",
+    "fvAEPgLagPolAtt",
+    "fvRsVmmVSwitchEnhancedLagPol"
+   ],
    "key": [
     "name"
    ],
@@ -4630,6 +5143,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "fvESg"
    ]
   },
   "tenants.application_profiles.endpoint_security_groups.contracts": {
@@ -4673,6 +5189,9 @@
      "default": false
     }
    },
+   "apic": [
+    "fvExternalSubnetSelector"
+   ],
    "key": [
     "ip"
    ],
@@ -4731,6 +5250,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "fvAEPg"
    ]
   },
   "tenants.application_profiles.useg_endpoint_groups.contracts": {
@@ -4765,6 +5287,10 @@
     "name": {},
     "to": {}
    },
+   "apic": [
+    "vnsAddrInst",
+    "fvnsUcastAddrBlk"
+   ],
    "key": [
     "name"
    ],
@@ -4776,6 +5302,9 @@
     "node_id": {},
     "pod_id": {}
    },
+   "apic": [
+    "fvRsNodeAtt"
+   ],
    "key": [
     "node_id"
    ],
@@ -4818,6 +5347,14 @@
      "default": false
     }
    },
+   "apic": [
+    "fvSubnet",
+    "fvRsNdPfxPol",
+    "fvEpReachability",
+    "ipNexthopEpP",
+    "fvEpAnycast",
+    "fvEpNlb"
+   ],
    "key": [
     "ip"
    ],
@@ -4851,7 +5388,10 @@
    "attrs": {
     "key": {},
     "value": {}
-   }
+   },
+   "apic": [
+    "tagAnnotation"
+   ]
   },
   "tenants.application_profiles.useg_endpoint_groups.useg_attributes": {
    "kind": "map",
@@ -4925,6 +5465,12 @@
     },
     "standby_uplinks": {}
    },
+   "apic": [
+    "fvRsDomAtt",
+    "fvUplinkOrderCont",
+    "fvAEPgLagPolAtt",
+    "fvRsVmmVSwitchEnhancedLagPol"
+   ],
    "key": [
     "name"
    ],
@@ -5002,6 +5548,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "fvBD"
    ]
   },
   "tenants.bridge_domains.dhcp_labels": {
@@ -5012,7 +5561,11 @@
     "scope": {
      "default": "tenant"
     }
-   }
+   },
+   "apic": [
+    "dhcpLbl",
+    "dhcpRsDhcpOptionPol"
+   ]
   },
   "tenants.bridge_domains.netflow_monitor_policies": {
    "kind": "list",
@@ -5056,6 +5609,10 @@
      "default": false
     }
    },
+   "apic": [
+    "fvSubnet",
+    "fvRsNdPfxPol"
+   ],
    "key": [
     "ip"
    ],
@@ -5089,6 +5646,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "vzBrCP"
    ]
   },
   "tenants.contracts.subjects": {
@@ -5111,6 +5671,14 @@
      "default": "unspecified"
     }
    },
+   "apic": [
+    "vzSubj",
+    "vzRsSubjGraphAtt",
+    "vzInTerm",
+    "vzOutTerm",
+    "vzRsInTermGraphAtt",
+    "vzRsOutTermGraphAtt"
+   ],
    "key": [
     "name"
    ],
@@ -5217,6 +5785,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "mgmtInstP"
    ]
   },
   "tenants.ext_mgmt_instances.oob_contracts": {
@@ -5239,6 +5810,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "vzFilter"
    ]
   },
   "tenants.filters.entries": {
@@ -5271,6 +5845,9 @@
      "default": false
     }
    },
+   "apic": [
+    "vzEntry"
+   ],
    "key": [
     "name"
    ],
@@ -5288,6 +5865,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "vzCPIf"
    ]
   },
   "tenants.inb_endpoint_groups": {
@@ -5303,6 +5883,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "mgmtInB"
    ]
   },
   "tenants.inb_endpoint_groups.contracts": {
@@ -5331,6 +5914,9 @@
      "default": false
     }
    },
+   "apic": [
+    "fvSubnet"
+   ],
    "key": [
     "ip"
    ],
@@ -5389,6 +5975,11 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "l3extOut",
+    "l3extLNodeP",
+    "l3extLIfP"
    ]
   },
   "tenants.l3outs.bfd_multihop_auth": {
@@ -5461,6 +6052,12 @@
      "default": 2
     }
    },
+   "apic": [
+    "bgpInfraPeerP",
+    "bgpAsP",
+    "bgpLocalAsnP",
+    "bgpRsPeerPfxPol"
+   ],
    "key": [
     "ip"
    ],
@@ -5532,6 +6129,13 @@
      "default": 0
     }
    },
+   "apic": [
+    "bgpPeerP",
+    "bgpAsP",
+    "bgpLocalAsnP",
+    "bgpRsPeerPfxPol",
+    "bgpRsPeerToProfile"
+   ],
    "key": [
     "ip"
    ],
@@ -5562,7 +6166,11 @@
     "scope": {
      "default": "infra"
     }
-   }
+   },
+   "apic": [
+    "dhcpLbl",
+    "dhcpRsDhcpOptionPol"
+   ]
   },
   "tenants.l3outs.eigrp": {
    "kind": "map",
@@ -5630,6 +6238,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "l3extInstP"
    ]
   },
   "tenants.l3outs.external_endpoint_groups.contracts": {
@@ -5664,6 +6275,9 @@
      "default": ""
     }
    },
+   "apic": [
+    "l3extRsInstPToProfile"
+   ],
    "key": [
     "name"
    ],
@@ -5714,6 +6328,10 @@
      "default": false
     }
    },
+   "apic": [
+    "l3extSubnet",
+    "l3extRsSubnetToRtSumm"
+   ],
    "key": [
     "name"
    ],
@@ -5740,7 +6358,10 @@
    "attrs": {
     "key": {},
     "value": {}
-   }
+   },
+   "apic": [
+    "tagAnnotation"
+   ]
   },
   "tenants.l3outs.import_route_map": {
    "kind": "map",
@@ -5801,6 +6422,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "l3extLNodeP"
    ]
   },
   "tenants.l3outs.node_profiles.bfd_multihop_auth": {
@@ -5873,6 +6497,12 @@
      "default": 2
     }
    },
+   "apic": [
+    "bgpInfraPeerP",
+    "bgpAsP",
+    "bgpLocalAsnP",
+    "bgpRsPeerPfxPol"
+   ],
    "key": [
     "ip"
    ],
@@ -5944,6 +6574,13 @@
      "default": 0
     }
    },
+   "apic": [
+    "bgpPeerP",
+    "bgpAsP",
+    "bgpLocalAsnP",
+    "bgpRsPeerPfxPol",
+    "bgpRsPeerToProfile"
+   ],
    "key": [
     "ip"
    ],
@@ -5973,6 +6610,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "l3extLIfP"
    ]
   },
   "tenants.l3outs.node_profiles.interface_profiles.dhcp_labels": {
@@ -5983,7 +6623,11 @@
     "scope": {
      "default": "infra"
     }
-   }
+   },
+   "apic": [
+    "dhcpLbl",
+    "dhcpRsDhcpOptionPol"
+   ]
   },
   "tenants.l3outs.node_profiles.interface_profiles.eigrp": {
    "kind": "map",
@@ -6187,6 +6831,11 @@
      "default": true
     }
    },
+   "apic": [
+    "l3extRsNodeL3OutAtt",
+    "l3extInfraNodeP",
+    "mplsNodeSidP"
+   ],
    "key": [
     "node_id"
    ],
@@ -6240,6 +6889,11 @@
      "default": true
     }
    },
+   "apic": [
+    "l3extRsNodeL3OutAtt",
+    "l3extInfraNodeP",
+    "mplsNodeSidP"
+   ],
    "key": [
     "node_id"
    ],
@@ -6481,6 +7135,9 @@
      "default": "combinable"
     }
    },
+   "apic": [
+    "rtctrlProfile"
+   ],
    "key": [
     "name"
    ],
@@ -6525,6 +7182,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "vzOOBBrCP"
    ]
   },
   "tenants.oob_contracts.subjects": {
@@ -6537,6 +7197,9 @@
      "default": ""
     }
    },
+   "apic": [
+    "vzSubj"
+   ],
    "key": [
     "name"
    ],
@@ -6577,6 +7240,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "mgmtOoB"
    ]
   },
   "tenants.oob_endpoint_groups.oob_contracts": {
@@ -6620,6 +7286,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "bfdIfPol"
    ]
   },
   "tenants.policies.bfd_multihop_node_policies": {
@@ -6642,6 +7311,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "bfdMhNodePol"
    ]
   },
   "tenants.policies.bgp_address_family_context_policies": {
@@ -6674,6 +7346,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "bgpCtxAfPol"
    ]
   },
   "tenants.policies.bgp_best_path_policies": {
@@ -6693,6 +7368,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "bgpBestPathCtrlPol"
    ]
   },
   "tenants.policies.bgp_peer_prefix_policies": {
@@ -6718,6 +7396,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "bgpPeerPfxPol"
    ]
   },
   "tenants.policies.bgp_route_summarization_policies": {
@@ -6743,6 +7424,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "bgpRtSummPol"
    ]
   },
   "tenants.policies.bgp_timer_policies": {
@@ -6771,6 +7455,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "bgpCtxPol"
    ]
   },
   "tenants.policies.border_gateway_set_policy": {
@@ -6789,6 +7476,9 @@
     "ip": {},
     "pod_id": {}
    },
+   "apic": [
+    "vxlanSite"
+   ],
    "key": [
     "ip"
    ],
@@ -6875,6 +7565,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "qosDppPol"
    ]
   },
   "tenants.policies.dhcp_option_policies": {
@@ -6889,6 +7582,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "dhcpOptionPol"
    ]
   },
   "tenants.policies.dhcp_option_policies.options": {
@@ -6897,7 +7593,10 @@
     "name_suffix": {
      "default": ""
     }
-   }
+   },
+   "apic": [
+    "dhcpOption"
+   ]
   },
   "tenants.policies.dhcp_relay_policies": {
    "kind": "list",
@@ -6910,6 +7609,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "dhcpRelayP"
    ]
   },
   "tenants.policies.dhcp_relay_policies.providers": {
@@ -6966,6 +7668,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "eigrpIfPol"
    ]
   },
   "tenants.policies.endpoint_ip_tags": {
@@ -6978,6 +7683,9 @@
    "key": [
     "vrf",
     "ip"
+   ],
+   "apic": [
+    "fvEpIpTag"
    ]
   },
   "tenants.policies.endpoint_mac_tags": {
@@ -6993,6 +7701,9 @@
    "key": [
     "mac",
     "bridge_domain"
+   ],
+   "apic": [
+    "fvEpMacTag"
    ]
   },
   "tenants.policies.endpoint_retention_policies": {
@@ -7021,6 +7732,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "fvEpRetPol"
    ]
   },
   "tenants.policies.hsrp_group_policies": {
@@ -7062,6 +7776,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "hsrpGroupPol"
    ]
   },
   "tenants.policies.hsrp_interface_policies": {
@@ -7087,6 +7804,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "hsrpIfPol"
    ]
   },
   "tenants.policies.igmp_interface_policies": {
@@ -7148,6 +7868,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "igmpIfPol"
    ]
   },
   "tenants.policies.igmp_snooping_policies": {
@@ -7185,6 +7908,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "igmpSnoopPol"
    ]
   },
   "tenants.policies.ip_sla_policies": {
@@ -7219,6 +7945,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "fvIPSLAMonitoringPol"
    ]
   },
   "tenants.policies.match_rules": {
@@ -7232,6 +7961,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "rtctrlSubjP"
    ]
   },
   "tenants.policies.match_rules.community_terms": {
@@ -7243,6 +7975,9 @@
      "default": ""
     }
    },
+   "apic": [
+    "rtctrlMatchCommTerm"
+   ],
    "key": [
     "name"
    ],
@@ -7273,6 +8008,9 @@
      "default": 0
     }
    },
+   "apic": [
+    "rtctrlMatchRtDest"
+   ],
    "key": [
     "ip"
    ],
@@ -7291,6 +8029,9 @@
      "default": "regular"
     }
    },
+   "apic": [
+    "rtctrlMatchCommRegexTerm"
+   ],
    "key": [
     "name"
    ],
@@ -7311,6 +8052,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "monEPGPol"
    ]
   },
   "tenants.policies.monitoring.policies.fault_severity_policies": {
@@ -7324,7 +8068,10 @@
     "target_severity": {
      "default": "inherit"
     }
-   }
+   },
+   "apic": [
+    "monEPGTarget"
+   ]
   },
   "tenants.policies.monitoring.policies.fault_severity_policies.faults": {
    "kind": "list",
@@ -7390,6 +8137,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "qosMplsCustomPol"
    ]
   },
   "tenants.policies.mpls_custom_qos_policies.egress_rules": {
@@ -7432,6 +8182,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "pimRouteMapPol"
    ]
   },
   "tenants.policies.multicast_route_maps.entries": {
@@ -7450,7 +8203,10 @@
     "source_ip": {
      "default": "0.0.0.0"
     }
-   }
+   },
+   "apic": [
+    "pimRouteMapEntry"
+   ]
   },
   "tenants.policies.nd_interface_policies": {
    "kind": "list",
@@ -7499,6 +8255,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "ndIfPol"
    ]
   },
   "tenants.policies.nd_ra_prefix_policies": {
@@ -7527,6 +8286,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "ndPfxPol"
    ]
   },
   "tenants.policies.netflow_exporters": {
@@ -7558,6 +8320,9 @@
    "key": [
     "name",
     "vrf"
+   ],
+   "apic": [
+    "netflowExporterPol"
    ]
   },
   "tenants.policies.netflow_monitors": {
@@ -7573,6 +8338,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "netflowMonitorPol"
    ]
   },
   "tenants.policies.netflow_records": {
@@ -7587,6 +8355,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "netflowRecordPol"
    ]
   },
   "tenants.policies.ospf_interface_policies": {
@@ -7633,6 +8404,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "ospfIfPol"
    ]
   },
   "tenants.policies.ospf_route_summarization_policies": {
@@ -7652,6 +8426,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "ospfRtSummPol"
    ]
   },
   "tenants.policies.ospf_timer_policies": {
@@ -7725,6 +8502,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "ospfCtxPol"
    ]
   },
   "tenants.policies.pim_policies": {
@@ -7765,6 +8545,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "pimIfPol"
    ]
   },
   "tenants.policies.qos": {
@@ -7779,6 +8562,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "qosCustomPol"
    ]
   },
   "tenants.policies.qos.dot1p_classifiers": {
@@ -7824,6 +8610,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "vxlanRemoteFabric"
    ]
   },
   "tenants.policies.remote_vxlan_fabrics.remote_evpn_peers": {
@@ -7851,6 +8640,12 @@
      "default": 2
     }
    },
+   "apic": [
+    "bgpInfraPeerP",
+    "bgpAsP",
+    "bgpLocalAsnP",
+    "bgpRsPeerPfxPol"
+   ],
    "key": [
     "ip"
    ],
@@ -7870,6 +8665,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "rtctrlProfile"
    ]
   },
   "tenants.policies.route_control_route_maps.contexts": {
@@ -7891,6 +8689,11 @@
     },
     "set_rule": {}
    },
+   "apic": [
+    "rtctrlCtxP",
+    "rtctrlScope",
+    "rtctrlRsScopeToAttrP"
+   ],
    "key": [
     "name"
    ],
@@ -7910,6 +8713,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "l3extRouteTagPol"
    ]
   },
   "tenants.policies.set_rules": {
@@ -7939,6 +8745,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "rtctrlAttrP"
    ]
   },
   "tenants.policies.set_rules.additional_communities": {
@@ -7946,7 +8755,10 @@
    "attrs": {
     "community": {},
     "description": {}
-   }
+   },
+   "apic": [
+    "rtctrlSetAddComm"
+   ]
   },
   "tenants.policies.set_rules.dampening": {
    "kind": "map",
@@ -7990,7 +8802,10 @@
     "criteria": {
      "default": "prepend"
     }
-   }
+   },
+   "apic": [
+    "rtctrlSetASPath"
+   ]
   },
   "tenants.policies.set_rules.set_as_paths.asns": {
    "kind": "list",
@@ -8039,6 +8854,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "spanDestGrp"
    ]
   },
   "tenants.policies.span.source_groups": {
@@ -8056,6 +8874,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "spanSrcGrp"
    ]
   },
   "tenants.policies.span.source_groups.sources": {
@@ -8069,6 +8890,10 @@
     "endpoint_group": {},
     "name": {}
    },
+   "apic": [
+    "spanSrc",
+    "spanRsSrcToEpg"
+   ],
    "key": [
     "name"
    ],
@@ -8151,6 +8976,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "fhsTrustCtrlPol"
    ]
   },
   "tenants.policies.vxlan_custom_qos_policies": {
@@ -8164,6 +8992,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "qosVxlanCustomPol"
    ]
   },
   "tenants.policies.vxlan_custom_qos_policies.egress_rules": {
@@ -8210,6 +9041,9 @@
    "key": [
     "contract",
     "service_graph_template"
+   ],
+   "apic": [
+    "vnsLDevCtx"
    ]
   },
   "tenants.services.device_selection_policies.consumer": {
@@ -8472,6 +9306,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "vnsLDevIf"
    ]
   },
   "tenants.services.l4l7_devices": {
@@ -8514,6 +9351,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "vnsLDevVip"
    ]
   },
   "tenants.services.l4l7_devices.concrete_devices": {
@@ -8527,6 +9367,9 @@
     "vcenter_name": {},
     "vm_name": {}
    },
+   "apic": [
+    "vnsCDev"
+   ],
    "key": [
     "name"
    ],
@@ -8567,6 +9410,9 @@
     },
     "vlan": {}
    },
+   "apic": [
+    "vnsLIf"
+   ],
    "key": [
     "name"
    ],
@@ -8593,6 +9439,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "vnsBackupPol"
    ]
   },
   "tenants.services.redirect_backup_policies.l3_destinations": {
@@ -8607,6 +9456,10 @@
     "mac": {},
     "redirect_health_group": {}
    },
+   "apic": [
+    "vnsRedirectDest",
+    "vnsRsRedirectHealthGroup"
+   ],
    "key": [
     "ip"
    ],
@@ -8623,6 +9476,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "vnsRedirectHealthGroup"
    ]
   },
   "tenants.services.redirect_policies": {
@@ -8667,6 +9523,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "vnsSvcRedirectPol"
    ]
   },
   "tenants.services.redirect_policies.l1l2_destinations": {
@@ -8679,6 +9538,11 @@
     "redirect_health_group": {},
     "weight": {}
    },
+   "apic": [
+    "vnsL1L2RedirectDest",
+    "vnsRsL1L2RedirectHealthGroup",
+    "vnsRsToCIf"
+   ],
    "key": [
     "name"
    ],
@@ -8705,6 +9569,10 @@
     },
     "redirect_health_group": {}
    },
+   "apic": [
+    "vnsRedirectDest",
+    "vnsRsRedirectHealthGroup"
+   ],
    "key": [
     "name"
    ],
@@ -8724,6 +9592,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "vnsSvcEPgPol"
    ]
   },
   "tenants.services.service_graph_templates": {
@@ -8753,6 +9624,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "vnsAbsGraph"
    ]
   },
   "tenants.services.service_graph_templates.connections": {
@@ -8831,6 +9705,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "l3extOut"
    ]
   },
   "tenants.sr_mpls_l3outs.external_endpoint_groups": {
@@ -8848,6 +9725,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "l3extInstP"
    ]
   },
   "tenants.sr_mpls_l3outs.external_endpoint_groups.contracts": {
@@ -8879,6 +9759,10 @@
      "default": false
     }
    },
+   "apic": [
+    "l3extSubnet",
+    "l3extRsSubnetToRtSumm"
+   ],
    "key": [
     "name"
    ],
@@ -8896,6 +9780,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "l3extLNodeP"
    ]
   },
   "tenants.sr_mpls_l3outs.node_profiles.evpn_connectivity": {
@@ -8942,6 +9829,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "l3extLIfP"
    ]
   },
   "tenants.sr_mpls_l3outs.node_profiles.interface_profiles.interfaces": {
@@ -9019,6 +9909,11 @@
     "router_id": {},
     "segment_id": {}
    },
+   "apic": [
+    "l3extRsNodeL3OutAtt",
+    "l3extInfraNodeP",
+    "mplsNodeSidP"
+   ],
    "key": [
     "node_id"
    ],
@@ -9034,6 +9929,10 @@
     "name": {},
     "outbound_route_map": {}
    },
+   "apic": [
+    "l3extConsLbl",
+    "l3extRsLblToProfile"
+   ],
    "key": [
     "name"
    ],
@@ -9070,6 +9969,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "fvCtx"
    ]
   },
   "tenants.vrfs.bgp": {
@@ -9109,6 +10011,9 @@
      "default": "unspecified"
     }
    },
+   "apic": [
+    "leakExternalPrefix"
+   ],
    "key": [
     "prefix"
    ],
@@ -9136,6 +10041,9 @@
      "default": "unspecified"
     }
    },
+   "apic": [
+    "leakInternalPrefix"
+   ],
    "key": [
     "prefix"
    ],
@@ -9160,6 +10068,9 @@
      "default": false
     }
    },
+   "apic": [
+    "leakInternalSubnet"
+   ],
    "key": [
     "prefix"
    ],
@@ -9334,6 +10245,9 @@
      "default": ""
     }
    },
+   "apic": [
+    "fvCtxRtSummPol"
+   ],
    "key": [
     "name"
    ],
@@ -9408,6 +10322,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "l3extOut"
    ]
   },
   "tenants.vxlan_l3outs.node_profiles": {
@@ -9422,6 +10339,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "l3extLNodeP"
    ]
   },
   "tenants.vxlan_l3outs.node_profiles.interface_profiles": {
@@ -9436,6 +10356,9 @@
    },
    "key": [
     "name"
+   ],
+   "apic": [
+    "l3extLIfP"
    ]
   },
   "tenants.vxlan_l3outs.node_profiles.interface_profiles.interfaces": {
@@ -9503,6 +10426,11 @@
      "default": false
     }
    },
+   "apic": [
+    "l3extRsNodeL3OutAtt",
+    "l3extInfraNodeP",
+    "mplsNodeSidP"
+   ],
    "key": [
     "node_id"
    ],

@@ -78,6 +78,13 @@
       const r = this.ov.default_not_applicable && this.ov.default_not_applicable[path];
       return !!(r && r[attr] && r[attr].some((k) => item[k] !== undefined && item[k] !== null));
     }
+    /** そのパスの要素が APIC で何というクラスになるか（先頭が本体。続くのは一緒に作られる子・関係のクラス） */
+    apicClasses(path) {
+      const o = this.ov.apic_classes && this.ov.apic_classes[path];
+      if (o) return [].concat(o);
+      const n = this.node(path);
+      return n && Array.isArray(n.apic) ? n.apic.slice() : [];
+    }
     nameSuffix(path, userDefaults) {
       const d = this.defaultOf(path, "name_suffix", userDefaults);
       return d && d.v ? String(d.v) : "";

@@ -74,16 +74,16 @@
 
   function addToc(wb, entries, font, legend) {
     const ws = wb.addWorksheet("目次", { views: [{ showGridLines: false }] });
-    ws.columns = [{ width: 6 }, { width: 30 }, { width: 44 }, { width: 56 }, { width: 10 }];
+    ws.columns = [{ width: 6 }, { width: 30 }, { width: 44 }, { width: 56 }, { width: 16 }, { width: 10 }];
     Object.assign(ws.getCell("A1"), { value: "目次", font: { name: font, size: 14, bold: true } });
-    ["No.", "シート", "内容", "データモデルのパス", "件数"].forEach((h, i) => { ws.getRow(3).getCell(i + 1).value = h; });
-    styleRange(ws, 3, 1, 3, 5, { fill: HEADER_FILL, border: BORDER, font: { name: font, size: 10, bold: true } });
+    ["No.", "シート", "内容", "データモデルのパス", "APIC クラス", "件数"].forEach((h, i) => { ws.getRow(3).getCell(i + 1).value = h; });
+    styleRange(ws, 3, 1, 3, 6, { fill: HEADER_FILL, border: BORDER, font: { name: font, size: 10, bold: true } });
     let r = 4, no = 1, section = "";
     for (const e of entries) {
       const sec = `${e.tabLabel} › ${e.groupLabel}`;
       if (sec !== section) {
         section = sec;
-        ws.mergeCells(r, 1, r, 5);
+        ws.mergeCells(r, 1, r, 6);
         Object.assign(ws.getCell(r, 1), { value: sec, fill: SECTION_FILL, border: BORDER, font: { name: font, size: 10, bold: true } });
         r++;
       }
@@ -94,8 +94,9 @@
       row.getCell(2).value = { formula: `HYPERLINK("${target}","${e.sheetName.replace(/"/g, '""')}")`, result: e.sheetName };
       row.getCell(3).value = e.title;
       row.getCell(4).value = e.path;
-      row.getCell(5).value = e.count;
-      styleRange(ws, r, 1, r, 5, { border: BORDER, font: { name: font, size: 10 } });
+      row.getCell(5).value = e.apic || "";
+      row.getCell(6).value = e.count;
+      styleRange(ws, r, 1, r, 6, { border: BORDER, font: { name: font, size: 10 } });
       row.getCell(2).font = { name: font, size: 10, color: { argb: "FF0563C1" }, underline: true };
       r++;
     }
@@ -208,7 +209,7 @@
     addRevisions(wb, book.revisions, font);
     addToc(wb, (changes ? [{ sheetName: "変更一覧", title: "変更前との差分", path: "", count: changes.length, tabLabel: "Review", groupLabel: "変更一覧" }] : [])
       .concat(diagrams.map((x) => ({ sheetName: x.n, title: `論理構成図（Tenant ${x.d.tenant}）`, path: "", count: "", tabLabel: "Diagram", groupLabel: "論理構成図" })))
-      .concat(named.map((x) => ({ sheetName: x.n, title: x.s.title, path: x.s.path ? `apic.${x.s.path}` : "", count: x.s.rows.length, tabLabel: x.s.tabLabel, groupLabel: x.s.groupLabel }))), font, book.legend || "");
+      .concat(named.map((x) => ({ sheetName: x.n, title: x.s.title, path: x.s.path ? `apic.${x.s.path}` : "", count: x.s.rows.length, apic: (x.s.apic || [])[0] || "", tabLabel: x.s.tabLabel, groupLabel: x.s.groupLabel }))), font, book.legend || "");
     if (changes) addChanges(wb, changes, font, "変更一覧");
     diagrams.forEach((x) => addDiagram(wb, x.d, x.n, font, book.meta || {}));
     named.forEach((x) => addDataSheet(wb, x.s, x.n, font, truncated));

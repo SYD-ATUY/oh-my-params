@@ -283,7 +283,8 @@
     const st = $("status");
     const s = display.find((x) => x.id === view.sheet);
     const errSrc = sources.filter((x) => x.error);
-    $("sheetPath").textContent = s && s.path ? `apic.${s.path}` : "";
+    $("sheetPath").textContent = s && s.path ? `apic.${s.path}${s.apic && s.apic.length ? `　APIC: ${s.apic[0]}` : ""}` : "";
+    $("sheetPath").title = s && s.apic && s.apic.length > 1 ? `APIC クラス：${s.apic.join(", ")}（先頭が本体）` : "";
     if (!sources.length) {
       $("out").innerHTML = '<div class="empty"><b>NaC の YAML を読み込むと、ここにシートが表示されます</b>左のエリアにファイルやフォルダをドロップするか、内容を貼り付けてください。</div>';
       return setStatus(st, "YAML を読み込んでください。");
@@ -544,6 +545,7 @@
       <tr><th>オブジェクト</th><td>${esc(b.title)}</td></tr>
       <tr><th>APIC GUI</th><td>${esc(b.gui)}</td></tr>
       <tr><th>YAML</th><td>${esc(b.yaml)}</td></tr>
+      <tr><th>APIC クラス</th><td>${esc(model.apicClasses(b.sheet || "")[0] || "—")}</td></tr>
       <tr><th>シート</th><td>${sheet ? `<a href="#" data-gsheet="${esc(sheet.id)}">${esc(sheet.title)}</a>` : b.sheet ? "（データなし）" : "—"}</td></tr>
       ${r ? `<tr><th>状態</th><td class="${r.status === "missing" || r.status === "ng" ? "miss" : ""}">${esc(label[r.status] || r.status)}${r.note ? `：${esc(r.note)}` : ""}</td></tr>
       <tr><th>値</th><td>${r.items.map((it) => `${esc(it.label)}${it.lines.length ? `<br><span style="color:var(--muted)">${it.lines.map(esc).join("<br>")}</span>` : ""}`).join("<br>") || "—"}</td></tr>` : ""}

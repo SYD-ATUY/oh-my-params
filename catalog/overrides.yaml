@@ -148,6 +148,16 @@ references:
   - { from: interface_policies.nodes.interfaces.policy_group, to: [access_policies.leaf_interface_policy_groups, access_policies.spine_interface_policy_groups], scope: global }
 
 # Objects APIC creates itself (mostly in tenant common). References to them are not reported as missing.
+# APIC classes the extractor cannot read from the module (the module re-shapes the list first)
+apic_classes:
+  tenants.application_profiles.endpoint_groups.static_ports: fvRsPathAtt
+  tenants.application_profiles.endpoint_groups.static_endpoints: fvStCEp
+  # several modules read these lists; the first one found is not the object the list stands for
+  node_policies.nodes: [fabricNodeIdentP, infraNodeP, fabricLeafP]
+  interface_policies.nodes.interfaces: [infraPortConfig, infraHPortS, infraSHPortS]   # new / auto interface configuration
+  interface_policies.nodes.fexes.interfaces: [infraPortConfig, infraHPortS]
+  interface_policies.nodes.interfaces.sub_ports: [infraPortConfig, infraHPortS]
+
 builtin_objects:
   tenants.filters: [default, arp, est, icmp]
   tenants.contracts: [default]

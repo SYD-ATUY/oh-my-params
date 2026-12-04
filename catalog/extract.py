@@ -196,6 +196,111 @@ class Scanner:
                 self.lists[path] = "object"
 
 
+# ---- APIC classes: which APIC object class each data-model path becomes ----
+# module "aci_x" { source = "./modules/terraform-aci-x"  for_each = { for v in local.LIST : ... } }
+# local.LIST = flatten([ for tenant in local.tenants : [ for bd in try(tenant.bridge_domains, []) : { ...
+# The module's first class_name is the object itself (later ones are its children / relations).
+MODULE_RE = re.compile(rf'^module\s+"({IDENT})"\s*\{{', re.M)
+LOCAL_DEF_RE = re.compile(rf"^  ({IDENT})\s*=\s*", re.M)
+LOOP_RE = re.compile(rf"\bfor\s+({IDENT})(?:\s*,\s*({IDENT}))?\s+in\s+(?:try\(\s*)?((?:local|{IDENT})(?:\.{IDENT})+|{IDENT})")
+
+
+def resolve_chain(chain, roots, loopvars):
+    segs = chain.split(".")
+    for n in range(len(segs), 0, -1):
+        h = ".".join(segs[:n])
+        if h in roots:
+            return ".".join(p for p in [roots[h]] + segs[n:] if p)
+    if segs[0] in loopvars:
+        return ".".join(p for p in [loopvars[segs[0]]] + segs[1:] if p)
+    return None
+
+
+def local_list_paths(text, roots):
+    """local name -> data path of the items it holds (the loop right before the item object)."""
+    text = strip_comments(text)
+    pairs = bracket_pairs(text)
+    out = {}
+    for m in LOCAL_DEF_RE.finditer(text):
+        name = m.group(1)
+        start = m.end()
+        # the value runs to the matching bracket of its first opener
+        opener = re.match(r"(?:flatten|merge|concat)?\s*\(?\s*\[", text[start:start + 30])
+        if not opener:
+            continue
+        o = start + opener.end() - 1
+        close = next((c for (a, c) in pairs if a == o), None)
+        if close is None:
+            continue
+        body = text[o:close]
+        first_obj = body.find(": {")
+        head = body if first_obj < 0 else body[:first_obj]
+        loopvars, last = {}, None
+        for lm in LOOP_RE.finditer(head):
+            var = lm.group(2) or lm.group(1)
+            path = resolve_chain(lm.group(3), roots, loopvars)
+            if path is None:
+                continue
+            loopvars[var] = path
+            last = path
+        if last is not None:
+            out[f"local.{name}"] = last
+    return out
+
+
+def module_classes(repo, roots):
+    """data path -> [APIC class...] (first class of each module that iterates that path)."""
+    tf = {f: strip_comments(f.read_text()) for f in sorted(repo.glob("aci_*.tf"))}
+    lists = dict(roots)
+    for _ in range(2):
+        for text in tf.values():
+            for k, v in local_list_paths(text, lists).items():
+                lists.setdefault(k, v)
+    out = {}
+    for text in tf.values():
+        pairs = bracket_pairs(text)
+        for m in MODULE_RE.finditer(text):
+            o = m.end() - 1
+            close = next((c for (a, c) in pairs if a == o), None)
+            block = text[o:close] if close else ""
+            src = re.search(r'source\s*=\s*"\./(modules/[^"]+)"', block)
+            if not src:
+                continue
+            main = repo / src.group(1) / "main.tf"
+            if not main.exists():
+                continue
+            cls = re.search(r'class_name\s*=\s*"([A-Za-z0-9]+)"', main.read_text())
+            if not cls:
+                continue
+            main_text = strip_comments(main.read_text())
+            path = None
+            fe = re.search(rf"for_each\s*=\s*\{{\s*for\s+{IDENT}(?:\s*,\s*{IDENT})?\s+in\s+(?:try\(\s*)?((?:local)(?:\.{IDENT})+)", block)
+            if fe:
+                path = resolve_chain(fe.group(1), lists, {})
+            if path is None:
+                # a single object (count = ...): the data-model map its arguments read most
+                prefixes = {}
+                for cm in re.finditer(rf"local\.apic((?:\.{IDENT})+)", block):
+                    segs = cm.group(1)[1:].split(".")[:-1]
+                    if segs:
+                        k = ".".join(segs)
+                        prefixes[k] = prefixes.get(k, 0) + 1
+                if prefixes:
+                    path = max(prefixes.items(), key=lambda kv: (kv[1], -len(kv[0])))[0]
+            if path is None:
+                continue
+            lst = out.setdefault(path, [])
+            if cls.group(1) not in lst:
+                lst.append(cls.group(1))
+            # child lists inside the module: for_each = { for x in var.subnets : ... }  class_name = "fvSubnet"
+            # (the module variable is usually named like the data-model attribute)
+            for rm in re.finditer(rf"for_each\s*=\s*\{{\s*for\s+{IDENT}\s+in\s+var\.({IDENT})\b[^}}]*\}}\s*\n(?:[^\n]*\n){{0,3}}?\s*class_name\s*=\s*\"([A-Za-z0-9]+)\"", main_text):
+                sub = out.setdefault(f"{path}.{rm.group(1)}", [])
+                if rm.group(2) not in sub:
+                    sub.append(rm.group(2))
+    return out
+
+
 def defaults_walk(node, path, out):
     for k, v in node.items():
         p = f"{path}.{k}" if path else k
@@ -291,6 +396,10 @@ def main():
     for p, ks in sc.keys.items():
         if p in nodes and nodes[p]["kind"] == "list":
             nodes[p]["key"] = ks
+    # APIC classes (only for paths the catalog knows)
+    for p, classes in module_classes(repo, roots).items():
+        if p in nodes:
+            nodes[p]["apic"] = classes
     # parents must exist so the tree is connected
     for p in list(nodes):
         parts = p.split(".") if p else []

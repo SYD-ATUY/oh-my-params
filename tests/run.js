@@ -339,6 +339,16 @@ for (const catalog of catalogs) {
     assert.ok(wb.ws.some((w) => w.name === "変更一覧"));
   });
 
+  // ---------- APIC クラス ----------
+  test("apic classes: catalog maps data-model lists to APIC classes", () => {
+    assert.strictEqual(model.apicClasses("tenants.bridge_domains")[0], "fvBD");
+    assert.strictEqual(model.apicClasses("tenants.bridge_domains.subnets")[0], "fvSubnet");
+    assert.strictEqual(model.apicClasses("access_policies.vlan_pools.ranges")[0], "fvnsEncapBlk");
+    assert.strictEqual(model.apicClasses("tenants.application_profiles.endpoint_groups")[0], "fvAEPg");
+    assert.strictEqual(model.apicClasses("tenants.application_profiles.endpoint_groups.static_ports")[0], "fvRsPathAtt"); // overrides
+    assert.deepStrictEqual(model.apicClasses("no.such.path"), []);
+  });
+
   // ---------- 出どころ（ファイルと行） ----------
   test("provenance: file and line of each value, with the override history", () => {
     const yaml = require(path.join(ROOT, "vendor/js-yaml.min.js"));
