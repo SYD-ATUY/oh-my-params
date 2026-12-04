@@ -370,6 +370,7 @@
     return sampleApic;
   };
   const gd = store.get("guide", { chapter: "access", step: 0, start: "" });
+  let gdQuery = "";
   let gdBox = "";
   function guideApic() { return Array.isArray(apic.tenants) || apic.access_policies || apic.fabric_policies ? { data: apic, sample: false } : { data: sampleData(), sample: true }; }
   function renderGuide() {
@@ -379,9 +380,18 @@
     $("gdChapters").innerHTML = Object.entries(G.CHAPTERS).map(([id, c]) => `<button class="b${id === ch ? " on" : ""}" data-ch="${id}">${esc(c.label)}</button>`).join("");
     $("gdSrc").innerHTML = sample ? "<b>見本データ</b>で表示中" : "読み込んだ YAML で表示中";
     const st = G.starts(data, ch);
-    if (!st.some((x) => x.key === gd.start)) gd.start = st.length ? st[0].key : "";
-    $("gdStart").previousElementSibling.textContent = `起点：${def.start}`;
-    $("gdStart").innerHTML = st.map((x) => `<option value="${esc(x.key)}"${x.key === gd.start ? " selected" : ""}>${esc(x.label)}</option>`).join("") || "<option>（データなし）</option>";
+    // 起点の検索：空白で区切った語をすべて含むもの（大文字小文字を区別しない）。数千件あるので表示は先頭だけ
+    const MAX_HITS = 300;
+    const terms = gdQuery.toLowerCase().split(/\s+/).filter(Boolean);
+    const hits = terms.length ? st.filter((x) => { const l = x.label.toLowerCase(); return terms.every((t) => l.includes(t)); }) : st;
+    if (!hits.some((x) => x.key === gd.start)) gd.start = hits.length ? hits[0].key : st.some((x) => x.key === gd.start) ? gd.start : st.length ? st[0].key : "";
+    const shownHits = hits.slice(0, MAX_HITS);
+    if (gd.start && !shownHits.some((x) => x.key === gd.start)) { const cur = st.find((x) => x.key === gd.start); if (cur) shownHits.unshift(cur); }
+    $("gdStartLabel").textContent = `起点：${def.start}`;
+    $("gdStart").innerHTML = shownHits.map((x) => `<option value="${esc(x.key)}"${x.key === gd.start ? " selected" : ""}>${esc(x.label)}</option>`).join("") || "<option>（データなし）</option>";
+    // 検索中は候補を数行見せて、そのまま選べるようにする
+    if (terms.length && hits.length > 1) $("gdStart").size = Math.min(8, shownHits.length); else $("gdStart").removeAttribute("size");
+    $("gdHits").textContent = terms.length ? (hits.length ? `${hits.length} 件一致${hits.length > MAX_HITS ? `（先頭 ${MAX_HITS} 件を表示）` : ""}` : "一致なし") : `${st.length} 件`;
     gd.step = Math.max(0, Math.min(gd.step, def.steps.length - 1));
     $("gdIntro").textContent = def.intro;
     // 見出しは全段、説明と YAML は選んでいる段だけ（一覧を短く保つため）
@@ -415,7 +425,11 @@
       <tr><th>値</th><td>${r.items.map((it) => `${esc(it.label)}${it.lines.length ? `<br><span style="color:var(--muted)">${it.lines.map(esc).join("<br>")}</span>` : ""}`).join("<br>") || "—"}</td></tr>` : ""}
     </table>`;
   }
-  $("gdChapters").addEventListener("click", (e) => { const b = e.target.closest("[data-ch]"); if (!b) return; gd.chapter = b.dataset.ch; gd.step = 0; gd.start = ""; gdBox = ""; renderGuide(); });
+  $("gdChapters").addEventListener("click", (e) => { const b = e.target.closest("[data-ch]"); if (!b) return; gd.chapter = b.dataset.ch; gd.step = 0; gd.start = ""; gdBox = ""; gdQuery = $("gdSearch").value = ""; renderGuide(); });
+  let gdSearchTimer;
+  $("gdSearch").addEventListener("input", (e) => { clearTimeout(gdSearchTimer); gdSearchTimer = setTimeout(() => { gdQuery = e.target.value.trim(); renderGuide(); }, 200); });
+  // ↓ キーで候補へ移る
+  $("gdSearch").addEventListener("keydown", (e) => { if (e.key === "ArrowDown" || e.key === "Enter") { e.preventDefault(); $("gdStart").focus(); } });
   $("gdStart").addEventListener("change", (e) => { gd.start = e.target.value; renderGuide(); });
   $("gdSteps").addEventListener("click", (e) => { const li = e.target.closest("[data-step]"); if (!li) return; gd.step = +li.dataset.step; gdBox = ""; renderGuide(); });
   $("gdPrev").addEventListener("click", () => { gd.step--; gdBox = ""; renderGuide(); });

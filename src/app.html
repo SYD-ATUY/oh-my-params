@@ -104,8 +104,10 @@
     <div class="body">
       <div class="gd-chapters" id="gdChapters"></div>
       <div class="gd-src" id="gdSrc"></div>
-      <label class="f" for="gdStart">たどる起点</label>
-      <select id="gdStart"></select>
+      <label class="f" id="gdStartLabel" for="gdSearch">たどる起点</label>
+      <input type="search" id="gdSearch" placeholder="名前・ノード・ポート・VLAN で検索（空白区切りで AND）" autocomplete="off">
+      <select id="gdStart" aria-labelledby="gdStartLabel"></select>
+      <div class="gd-hits" id="gdHits"></div>
       <p class="gd-intro" id="gdIntro"></p>
       <ol class="gd-steps" id="gdSteps"></ol>
       <div class="gd-nav"><button class="b" id="gdPrev">◀ 前へ</button><span id="gdPos"></span><button class="b primary" id="gdNext">次へ ▶</button><button class="b" id="gdAll">全体を表示</button></div>

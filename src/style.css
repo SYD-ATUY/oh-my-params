@@ -250,3 +250,7 @@ table.grid td a.child { color: var(--value); text-decoration: underline dotted; 
 /* ---- シート一覧の開閉（閉じたときは選択欄で切り替える） ---- */
 .sheetpick.closed { display: none; }
 #sheetSelect { width: auto; max-width: 420px; padding: 3px 6px; font-size: 12px; }
+
+#gdSearch { margin-bottom: 6px; }
+#gdStart[size] { padding: 2px; }
+.gd-hits { font-family: var(--mono); font-size: 11px; color: var(--dim); margin-top: 4px; min-height: 14px; }
