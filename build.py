@@ -13,7 +13,7 @@ from pathlib import Path
 import yaml
 
 ROOT = Path(__file__).resolve().parent
-SCRIPTS = ["src/nac.js", "src/model.js", "src/sheets.js", "src/checks.js", "src/diagram.js", "src/xlsx.js", "src/app.js"]
+SCRIPTS = ["src/nac.js", "src/model.js", "src/sheets.js", "src/checks.js", "src/diagram.js", "src/guide.js", "src/xlsx.js", "src/app.js"]
 VENDOR = ["vendor/js-yaml.min.js", "vendor/exceljs.min.js"]
 
 
@@ -34,7 +34,10 @@ def main():
     # newest catalog first: it is the default in the viewer
     catalogs = [json.loads(p.read_text()) for p in sorted((ROOT / "catalog").glob("nac-aci-*.json"), key=version_key, reverse=True)]
     overrides = yaml.safe_load((ROOT / "catalog/overrides.yaml").read_text(encoding="utf-8"))
+    # ガイドの見本（YAML を読み込んでいないときに使う架空のデータ）
+    sample = [{"name": p.name, "text": p.read_text(encoding="utf-8")} for p in sorted((ROOT / "tests/fixtures/sample").glob("*.yaml"))]
     data = (
+        f"window.OMP_SAMPLE = {json.dumps(sample, ensure_ascii=False)};\n"
         f"window.OMP_VERSION = {json.dumps(version)};\n"
         f"window.OMP_OVERRIDES = {json.dumps(overrides, ensure_ascii=False, separators=(',', ':'))};\n"
         f"window.OMP_CATALOGS = {json.dumps(catalogs, ensure_ascii=False, separators=(',', ':'), default=str)};"

@@ -1,7 +1,7 @@
 /* 画面の処理。変換・確認・Excel 出力の本体は nac.js / sheets.js / checks.js / xlsx.js にある。 */
 (function () {
   "use strict";
-  const { nac: N, model: M, sheets: S, checks: K, xlsx: X, diagram: D } = window.OMP;
+  const { nac: N, model: M, sheets: S, checks: K, xlsx: X, diagram: D, guide: G } = window.OMP;
   const CATALOGS = window.OMP_CATALOGS || [];
   const OVERRIDES = window.OMP_OVERRIDES || {};
   const VERSION = window.OMP_VERSION || "dev";
@@ -25,6 +25,7 @@
     document.querySelectorAll("nav button").forEach((x) => x.classList.toggle("on", x.dataset.tab === id));
     document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("on", t.id === id));
     if (id === "tabDiagram") renderDiagram();
+    if (id === "tabGuide") renderGuide();
   };
   document.querySelectorAll("nav button").forEach((b) => b.addEventListener("click", () => showTab(b.dataset.tab)));
 
@@ -172,6 +173,7 @@
     if (errs) setState("err", "YAML ERROR"); else if (ce) setState("err", `${ce} ISSUES`); else if (cw) setState("warn", `${cw} WARN`); else setState("", total ? "OK" : "READY");
     renderNav(); renderSheet(); renderChecks(); renderOutTable(); renderDiagramControls();
     if ($("tabDiagram").classList.contains("on")) renderDiagram();
+    if ($("tabGuide").classList.contains("on")) renderGuide();
   }
 
   // タブ → グループ → シート
@@ -337,6 +339,73 @@
       img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
     });
   }
+
+  // ---------- ガイド ----------
+  // YAML を読み込んでいないときは、同梱の架空データ（tests/fixtures/sample）でたどる
+  let sampleApic = null;
+  const sampleData = () => {
+    if (!sampleApic) {
+      const docs = (window.OMP_SAMPLE || []).flatMap((f) => N.parseYaml(f.text, jsyaml).map((doc) => ({ doc, source: f.name })));
+      sampleApic = N.combine(docs).apic;
+    }
+    return sampleApic;
+  };
+  const gd = store.get("guide", { chapter: "access", step: 0, start: "" });
+  let gdBox = "";
+  function guideApic() { return Array.isArray(apic.tenants) || apic.access_policies || apic.fabric_policies ? { data: apic, sample: false } : { data: sampleData(), sample: true }; }
+  function renderGuide() {
+    const ch = G.CHAPTERS[gd.chapter] ? gd.chapter : (gd.chapter = "access");
+    const def = G.CHAPTERS[ch];
+    const { data, sample } = guideApic();
+    $("gdChapters").innerHTML = Object.entries(G.CHAPTERS).map(([id, c]) => `<button class="b${id === ch ? " on" : ""}" data-ch="${id}">${esc(c.label)}</button>`).join("");
+    $("gdSrc").innerHTML = sample ? "<b>見本のデータ</b>で表示しています。YAML を読み込むと、その内容でたどります。" : "読み込んだ YAML でたどっています。";
+    const st = G.starts(data, ch);
+    if (!st.some((x) => x.key === gd.start)) gd.start = st.length ? st[0].key : "";
+    $("gdStart").previousElementSibling.textContent = `たどる起点（${def.start}）`;
+    $("gdStart").innerHTML = st.map((x) => `<option value="${esc(x.key)}"${x.key === gd.start ? " selected" : ""}>${esc(x.label)}</option>`).join("") || "<option>（データなし）</option>";
+    gd.step = Math.max(0, Math.min(gd.step, def.steps.length - 1));
+    $("gdIntro").textContent = def.intro;
+    $("gdSteps").innerHTML = def.steps.map((s, i) => `<li data-step="${i}" class="${i === gd.step ? "on" : i < gd.step ? "done" : ""}">${esc(s.text)}</li>`).join("");
+    $("gdPos").textContent = `${gd.step + 1} / ${def.steps.length}`;
+    const ctx = { newInterface: data.new_interface_configuration !== undefined ? data.new_interface_configuration === true : !!(model && model.defaultOf("", "new_interface_configuration", null) || {}).v,
+      autoPodProfiles: data.auto_generate_pod_profiles === true };
+    const resolved = gd.start ? G.resolve(data, ch, gd.start, ctx) : null;
+    $("gdArea").innerHTML = G.renderSvg(ch, gd.step, resolved);
+    const of = (st) => (resolved ? Object.entries(resolved).filter(([, r]) => r.status === st).map(([k]) => def.boxes[k].title) : []);
+    const miss = of("missing"), ng = of("ng");
+    setStatus($("gdStatus"), `${def.label}：${def.steps[gd.step].show.map((k) => def.boxes[k].title).join("、")} を追加` +
+      (miss.length ? `\n定義が見つからない（赤い点線）：${miss.join("、")}` : "") + (ng.length ? `\n条件を満たさない（赤い点線）：${ng.join("、")}` : ""), miss.length || ng.length ? "warn" : "ok");
+    renderGuideInfo(resolved);
+    store.set("guide", gd);
+  }
+  function renderGuideInfo(resolved) {
+    const def = G.CHAPTERS[gd.chapter];
+    const id = gdBox && def.boxes[gdBox] ? gdBox : def.steps[gd.step].show[0];
+    const b = def.boxes[id], r = resolved && resolved[id];
+    const label = { ok: "データにあり", missing: "参照しているが定義が見つからない", ng: "定義はあるが条件を満たさない", unloaded: "参照先のデータを読み込んでいない（別ファイルの可能性）", absent: "設定なし", na: "この起点では関係しない", auto: "NaC が自動で作成" };
+    const sheet = b.sheet && sheets.find((x) => x.id === b.sheet);
+    $("gdInfo").innerHTML = `<table>
+      <tr><th>オブジェクト</th><td>${esc(b.title)}</td></tr>
+      <tr><th>APIC GUI</th><td>${esc(b.gui)}</td></tr>
+      <tr><th>YAML</th><td>${esc(b.yaml)}</td></tr>
+      <tr><th>シート</th><td>${sheet ? `<a href="#" data-gsheet="${esc(sheet.id)}">${esc(sheet.title)}</a>` : b.sheet ? "（データなし）" : "—"}</td></tr>
+      ${r ? `<tr><th>状態</th><td class="${r.status === "missing" || r.status === "ng" ? "miss" : ""}">${esc(label[r.status] || r.status)}${r.note ? `：${esc(r.note)}` : ""}</td></tr>
+      <tr><th>値</th><td>${r.items.map((it) => `${esc(it.label)}${it.lines.length ? `<br><span style="color:var(--muted)">${it.lines.map(esc).join("<br>")}</span>` : ""}`).join("<br>") || "—"}</td></tr>` : ""}
+    </table>`;
+  }
+  $("gdChapters").addEventListener("click", (e) => { const b = e.target.closest("[data-ch]"); if (!b) return; gd.chapter = b.dataset.ch; gd.step = 0; gd.start = ""; gdBox = ""; renderGuide(); });
+  $("gdStart").addEventListener("change", (e) => { gd.start = e.target.value; renderGuide(); });
+  $("gdSteps").addEventListener("click", (e) => { const li = e.target.closest("[data-step]"); if (!li) return; gd.step = +li.dataset.step; gdBox = ""; renderGuide(); });
+  $("gdPrev").addEventListener("click", () => { gd.step--; gdBox = ""; renderGuide(); });
+  $("gdNext").addEventListener("click", () => { gd.step++; gdBox = ""; renderGuide(); });
+  $("gdAll").addEventListener("click", () => { gd.step = G.CHAPTERS[gd.chapter].steps.length - 1; gdBox = ""; renderGuide(); });
+  $("gdArea").addEventListener("click", (e) => { const g = e.target.closest("[data-box]"); if (!g) return; gdBox = g.dataset.box; renderGuide(); });
+  $("gdInfo").addEventListener("click", (e) => {
+    const a = e.target.closest("[data-gsheet]"); if (!a) return; e.preventDefault();
+    const s = sheets.find((x) => x.id === a.dataset.gsheet); if (!s) return;
+    view.tab = s.tab; view.group = ""; view.sheet = s.id; $("filter").value = filterText = "";
+    showTab("tabConvert"); renderNav(); renderSheet();
+  });
 
   function renderChecks() {
     const b = $("checkBadge");

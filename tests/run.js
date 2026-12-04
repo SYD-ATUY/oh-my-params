@@ -15,6 +15,7 @@ const S = require(path.join(ROOT, "src/sheets.js"));
 const C = require(path.join(ROOT, "src/checks.js"));
 const X = require(path.join(ROOT, "src/xlsx.js"));
 const D = require(path.join(ROOT, "src/diagram.js"));
+const G = require(path.join(ROOT, "src/guide.js"));
 
 const overrides = yaml.load(fs.readFileSync(path.join(ROOT, "catalog/overrides.yaml"), "utf8"));
 const catalogs = fs.readdirSync(path.join(ROOT, "catalog")).filter((f) => /^nac-aci-.*\.json$/.test(f))
@@ -245,6 +246,45 @@ for (const catalog of catalogs) {
       l3outs: [{ name: "L1", vrf: "V1" }, { name: "L2", vrf: "V2" }] }] };
     const L = D.layoutTenant(apic, "T", { vrf: "V2" });
     assert.deepStrictEqual(L.nodes.filter((n) => ["vrf", "bd", "l3out"].includes(n.kind)).map((n) => n.title), ["B2", "V2", "L2"]);
+  });
+
+  // ---------- ガイド ----------
+  test("guide: every chapter resolves on the sample with no missing objects", () => {
+    for (const ch of Object.keys(G.CHAPTERS)) for (const st of G.starts(sample.comb.apic, ch)) {
+      const r = G.resolve(sample.comb.apic, ch, st.key, { newInterface: true });
+      const bad = Object.entries(r).filter(([, x]) => x.status === "missing" || x.status === "ng").map(([k]) => k);
+      assert.deepStrictEqual(bad, [], `${ch} ${st.label}`);
+    }
+  });
+  test("guide: chapter boxes and steps are consistent, sheet and YAML paths exist", () => {
+    for (const [id, ch] of Object.entries(G.CHAPTERS)) {
+      const inSteps = new Set(ch.steps.flatMap((s) => s.show));
+      assert.deepStrictEqual([...Object.keys(ch.boxes)].filter((k) => !inSteps.has(k)), [], id);
+      for (const [a, b] of ch.edges) assert.ok(ch.boxes[a] && ch.boxes[b], `${id} ${a}-${b}`);
+      for (const b of Object.values(ch.boxes)) if (b.sheet) assert.ok(model.node(b.sheet), `${id} sheet ${b.sheet}`);
+      const cells = new Set(Object.values(ch.boxes).map((b) => `${b.col},${b.row}`));
+      assert.strictEqual(cells.size, Object.keys(ch.boxes).length, `${id} boxes overlap`);
+    }
+  });
+  test("guide: vPC static port finds the vPC group, the PG and the VLAN pool", () => {
+    const st = G.starts(sample.comb.apic, "access").find((x) => x.label.includes("PG PG-VPC-HOST1"));
+    const r = G.resolve(sample.comb.apic, "access", st.key, { newInterface: true });
+    assert.strictEqual(r.vpc.status, "ok"); assert.strictEqual(r.intf.items.length, 2);
+    assert.ok(r.pol.items.some((i) => i.label === "port_channel: LACP-ACTIVE"));
+    assert.ok(r.pool.items[0].lines.includes("VLAN 100 は範囲内"));
+  });
+  test("guide: VLAN outside the pool and domain missing from the AAEP are shown as problems", () => {
+    const pick = (re) => G.resolve(issues.comb.apic, "access", G.starts(issues.comb.apic, "access").find((x) => re.test(x.label)).key, { newInterface: true });
+    assert.strictEqual(pick(/E1：Node 101 eth1\/1 VLAN 300/).pool.status, "ng");
+    assert.strictEqual(pick(/E2：Node 101 eth1\/1 VLAN 150/).dom.status, "ng");
+  });
+  test("guide: SVG shows only the boxes up to the current step", () => {
+    const st = G.starts(sample.comb.apic, "fabric")[0];
+    const r = G.resolve(sample.comb.apic, "fabric", st.key, {});
+    const svg0 = G.renderSvg("fabric", 0, r), svgAll = G.renderSvg("fabric", G.CHAPTERS.fabric.steps.length - 1, r);
+    assert.ok(svg0.includes('data-box="pod"') && !svg0.includes('data-box="ntp"'));
+    assert.ok(svgAll.includes('data-box="dns"') && svgAll.includes("NTP-POLICY"));
+    assert.ok(!svgAll.includes("SAMPLE_SNMP_COMMUNITY"), "SNMP community must not be shown");
   });
 
   // ---------- 確認事項（意図的に問題を入れたデータ） ----------

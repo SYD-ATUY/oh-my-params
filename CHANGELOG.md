@@ -17,6 +17,8 @@ Rewrite. The viewer is generated from a catalog of the nac-aci data model instea
 - Excel: numbers as numbers, table of contents grouped by tab, data-model path on each sheet, tool and catalog version on the cover
 - Logical diagram per tenant (VRF → BD → EPG, contracts, L3Out / External EPG): fixed columns, SVG in the browser,
   PNG sheet per tenant in Excel, click a box to jump to its row; contracts used by many EPGs shown as text instead of lines
+- Guide tab: access policy / tenant / fabric-wide chains built up step by step with APIC GUI location, YAML path
+  and sheet per object; traces a chosen static port, EPG or pod in the loaded data (bundled sample when none)
 - Source split into modules with tests; `build.py` assembles the single HTML file
 
 ## 1.x

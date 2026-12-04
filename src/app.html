@@ -22,6 +22,7 @@
   <nav>
     <button data-tab="tabConvert" class="on">変換結果</button>
     <button data-tab="tabDiagram">論理構成図</button>
+    <button data-tab="tabGuide">ガイド</button>
     <button data-tab="tabChecks">確認事項<span class="badge" id="checkBadge">0</span></button>
     <button data-tab="tabOutput">表紙・Excel 出力</button>
   </nav>
@@ -87,6 +88,28 @@
     </div>
     <div class="status" id="dgStatus">YAML を読み込むと、テナントの論理構成（VRF → BD → EPG、Contract、L3Out）を描きます。</div>
     <div id="dgOutArea" class="dg-area"></div>
+  </div>
+</section>
+
+<!-- ============ ガイド ============ -->
+<section class="tab" id="tabGuide">
+  <div class="panel">
+    <div class="head"><h2><b>GUIDE</b> どこに何の設定があるか</h2></div>
+    <div class="body">
+      <div class="gd-chapters" id="gdChapters"></div>
+      <div class="gd-src" id="gdSrc"></div>
+      <label class="f" for="gdStart">たどる起点</label>
+      <select id="gdStart"></select>
+      <p class="gd-intro" id="gdIntro"></p>
+      <ol class="gd-steps" id="gdSteps"></ol>
+      <div class="gd-nav"><button class="b" id="gdPrev">◀ 前へ</button><span id="gdPos"></span><button class="b primary" id="gdNext">次へ ▶</button><button class="b" id="gdAll">全体</button></div>
+      <div class="hint">・APIC GUI の場所は APIC 6.0 を想定しています。画面と違う場合はお知らせください。<br>・図の見せ方は Cisco の「ACI アクセスポリシーのトラブルシューティング」を参考にしています（図は独自に作成）。</div>
+    </div>
+  </div>
+  <div class="panel">
+    <div class="status" id="gdStatus"></div>
+    <div class="gd-area" id="gdArea"></div>
+    <div class="gd-info" id="gdInfo"></div>
   </div>
 </section>
 

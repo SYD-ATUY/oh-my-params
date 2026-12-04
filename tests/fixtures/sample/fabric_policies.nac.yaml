@@ -19,5 +19,9 @@ apic:
       - name: POD-PROFILE
         selectors:
           - { name: ALL, policy: POD-PG, type: all }
+    dns_policies:
+      - name: DNS-OOB
+        providers:
+          - { ip: 192.0.2.53, preferred: true }
     banners:
       apic_cli_banner: Authorized use only
