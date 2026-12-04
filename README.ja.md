@@ -1,0 +1,178 @@
+# Oh My Params for NaC-ACI
+
+**Cisco ACI の [Network as Code（NaC）](https://netascode.cisco.com/) のデータを、反映する前に読む・レビューする・文書にするためのツールです。**
+
+NaC は ACI を YAML で管理でき、自動化には向いています。一方で人が読むには難しさがあります。大事な値は多くのファイルに分かれ、半分は書いていないモジュールの既定値で、2 行の差分が別テナントのポートに影響することもあります。
+Oh My Params は YAML を、ネットワークエンジニアが読み慣れた形（パラメータシート・論理構成図・設定の場所のガイド）にし、`terraform apply` の前に変更の影響を示します。
+
+[English](README.md)
+
+![パラメータシートと値の出どころ](docs/images/sheets.png)
+
+- **HTML 1 ファイル、インストール不要。** Chrome か Edge で開きます。YAML はブラウザの外に出ません。
+- **データモデル全体に対応。** データ内のすべてのリストをシートにし、APIC GUI と同じく Tenant / Fabric のタブに分けます。[nac-aci](https://github.com/netascode/terraform-aci-nac-aci) モジュールから生成するため、新しいリリースにも追随できます。
+- **実機に入る値を表示。** YAML で省略した値は NaC の既定値（または `defaults.nac.yaml`）で埋め、灰色で示します。複数ファイルは NaC と同じ規則で結合します。
+- **Excel 出力。** 表紙・改版履歴・目次・論理構成図・確認事項を含みます。
+
+---
+
+## できること
+
+### 反映前に変更をレビューする
+
+現在のデータを読み込み、その横に変更後（変更想定）のデータを読み込みます。行の追加・変更・削除（変更したセルには変更前の値）、この変更で増えた・解消した確認事項、論理構成図の変わる箇所を示します。
+手元で変更を計画・検証するときに使います。プルリクエストのレビューでは、コマンドラインが同じことを行います（[CI での利用](#ci-での利用)）。
+
+![現在と変更想定の比較](docs/images/compare.png)
+
+### 変更の影響範囲を知る
+
+行番号を押すと、そのオブジェクトが参照しているものと、それを参照しているものを数段たどって示します。たとえば VLAN Pool からは、ドメイン、AAEP、ポリシーグループ、ポート、それを使う EPG まで分かります。
+
+![VLAN Pool の影響範囲](docs/images/impact.png)
+
+### 値の出どころを知る
+
+セルを押すと、その値を書いたファイルと行を示します。複数のファイルが書いている場合は、上書きの順と採用された値を示します。既定値の場合はその旨を示します。
+
+### NaC が通してしまう誤りを見つける
+
+キーの重複、参照切れ、同じパス・VLAN の Static Port、ポートで使えるドメインの VLAN Pool の範囲外の VLAN、EPG のドメインが無い AAEP、同じリーフで複数 EPG に使われている VLAN、インターフェース設定の方式から見て NaC が無視する設定、データモデルに無い属性を検出します。
+公式の nac-aci comprehensive example では、実際の不整合を 2 件見つけます。
+
+![確認事項](docs/images/checks.png)
+
+### 論理構成を見る
+
+テナントごとに VRF → Bridge Domain → EPG、Contract（Provider / Consumer）、L3Out と External EPG を、列を固定した配置で描きます。同じ YAML からは常に同じ図になります。図は生成するもので、手で直すものではありません。
+
+![論理構成図](docs/images/diagram.png)
+
+### ACI のどこに何があるかを学ぶ
+
+Access Policy・Tenant・L3Out・Fabric 共通設定の 4 章で、オブジェクトの連鎖を 1 段ずつ組み上げ、各オブジェクトの APIC GUI の場所・YAML のパス・APIC クラス・シートを示します。
+Static Port・EPG・L3Out インターフェース・Pod を選ぶと、読み込んだデータで連鎖をたどり、切れている箇所を示します。データを読み込む前は架空の見本データで表示します。
+
+![ガイド：Static Port をたどる](docs/images/guide.png)
+
+### その他
+
+- 各シートに **APIC クラス名**（`fvBD`、`fvRsPathAtt` など）を表示します。オブジェクトブラウザ、`moquery`、API ドキュメントとの対応付けに使えます。
+- **全シート検索**：IP・VLAN・ノード・名前で全シートの行を探せます。
+- **秘密の値は既定で伏せ字** にします。`!env` / `!vault` は解決せず、書かれたとおりに表示します。
+
+---
+
+## 使い方
+
+1. [Releases](../../releases) から `oh-my-params-nac-aci.html` をダウンロードし、Chrome か Edge で開きます。
+2. `*.nac.yaml` ファイル、またはデータのフォルダごと左の欄にドロップします。ファイルは上から順に結合します（後のファイルが優先。フォルダはパスの昇順）。NaC と同じ順です。
+3. **Tenant** / **Fabric** のシート、**確認事項**、**論理構成図**、**ガイド** を見ます。
+4. 変更をレビューするときは、**変更想定と比べる** にチェックを入れ、2 つ目の欄に変更後のデータをドロップします。
+5. Excel に出力するときは、**表紙・Excel 出力** で表紙を記入し、ダウンロードします。
+
+シートが示すのは YAML に書いた意図です。実機と一致するのは `terraform plan` で差分が無いときです。
+
+## コマンドライン
+
+Node.js 18 以上が必要です。`npm install` は不要です。
+
+```sh
+git clone https://github.com/OWNER/oh-my-params-nac-aci && cd oh-my-params-nac-aci
+
+node bin/omp.js build data/ -o params.xlsx                 # Excel（論理構成図なし）
+node bin/omp.js check data/ --fail-on error                # error があれば終了コード 1
+node bin/omp.js diff data/ --before-ref main -o review.md  # このブランチの変更を main と比べる
+node bin/omp.js diff new/ --before old/ -o review.html     # 変わった論理構成図を含む HTML レポート
+```
+
+| オプション | 意味 |
+|---|---|
+| `--before <path...>` / `--before-ref <git-ref>` | 比べる相手：フォルダ、または Git の別の版の同じパス |
+| `-o <file>` | レポートの出力先。`.md` は Markdown、`.html` は図入り HTML（省略時は Markdown を標準出力へ） |
+| `--svg-dir <dir>` | 変わったテナントの論理構成図を SVG で出力 |
+| `--xlsx <file>` | 変更一覧付きの Excel も出力 |
+| `--fail-on error\|warn` | `check`：この水準以上の指摘があれば終了コード 1 |
+| `--fail-on-new error\|warn` | `diff`：この変更でこの水準以上の指摘が増えたら終了コード 1 |
+| `--no-mask`、`--no-defaults`、`--catalog <version>` | 秘密の値を表示、既定値だけの列を出さない、nac-aci のバージョンを指定 |
+
+終了コードは `0` が正常、`1` が指摘あり、`2` が使い方または YAML の誤りです。
+
+### CI での利用
+
+[`examples/pr-review.yml`](examples/pr-review.yml) は、データを変更するプルリクエストごとに `omp diff` を実行し、レポートをコメントとして投稿し、論理構成図と Excel を添付します。GitHub の外には何も送りません。
+
+---
+
+## 仕組み
+
+```
+nac-aci モジュール（defaults/defaults.yaml、aci_*.tf、modules/*/main.tf）
+        │  catalog/extract.py
+        ▼
+catalog/nac-aci-<version>.json    自動生成：階層・リストのキー・属性・既定値・APIC クラス
+catalog/overrides.yaml            手で管理：タブとグループ・キー・秘密の値・参照関係
+        │  build.py
+        ▼
+dist/oh-my-params-nac-aci.html    1 ファイル：画面＋カタログ＋js-yaml＋ExcelJS
+bin/omp.js                        同じ処理をコマンドラインから
+```
+
+- オブジェクトのリストごとに 1 シート（例：`tenants.bridge_domains.subnets`）。親のキーが先頭の列になります。入れ子の map は列（`ospf.area`）、入れ子のリストは子のシートになります。
+- リストの外にある値は、グループごとの *Settings* シートに出します。
+- カタログに無いデータも表示し、確認事項に挙げます。捨てるデータはありません。
+
+結合規則は NaC の `yaml_merge` と同じです。map は再帰的に結合し、後のスカラー値が優先されます（衝突として報告）。リストの要素は、共通の単純な属性が 1 つ以上あり、共通の単純な属性がすべて等しいときに結合します（「name で結合」ではありません）。すでにそのような重複を含むリストは連結し、単純な値のリストは追加します。
+
+インターフェースの設定は、データの書き方に合わせて読みます。`interface_policies`（`new_interface_configuration` または `auto_generate_*`。FEX は `fexes[]`）と、Leaf / Spine の Switch・Interface Profile（FEX はセレクタの `fex_id` と `fex_interface_profiles`）のどちらにも対応し、Leaf と Spine は別々に判定します。
+
+## 対応バージョン
+
+| nac-aci | カタログ |
+|---|---|
+| 2.1.0 | `catalog/nac-aci-2.1.0.json` |
+
+複数のカタログを組み込めます。画面で選べます（既定は最新）。nac-aci が新しいリリースを出すと、`catalog-update` ワークフローが新しいカタログを抽出します。
+
+## 制限事項
+
+- カタログは公式のスキーマではなく、モジュールのソースから導いています。不足する属性も表示され、不明な属性として挙がります。`catalog/overrides.yaml` の `extra_attrs` に登録するか、抽出処理を改善してください。
+- APIC クラスは 383 リスト中 267 件を自動で対応付けています。誤りが分かっているものは `apic_classes` で補正しています。
+- 参照と影響範囲は `overrides.yaml` の参照表に従います。表に無い関係は表示されません。
+- YAML のマージキー（`<<`）で入った値は、出どころを表示できません。
+- 既定値はすべての行に表示します。一部の既定値は、画面が扱わない条件のもとでのみ適用されます。
+- ガイドの APIC GUI の場所は APIC 6.0 を前提とし、すべてを実機で確かめてはいません。FEX の扱いは nac-aci のソースに従っており、FEX のあるファブリックでは確かめていません。
+- 論理構成図はアプリケーション EPG が対象です。uSeg EPG、ESG、サービスグラフ、L4-L7 デバイスはまだ描きません。
+- コマンドラインでは Excel に論理構成図を入れられません（描画にブラウザが必要なため）。代わりに SVG を出力します。
+
+## 開発
+
+```sh
+python3 -m pip install pyyaml
+npm test                         # 単体テスト（npm パッケージ不要）と固有情報の検査
+node tests/smoke.js DIR...       # 実際の NaC データで確認。CI では公式の nac-aci の例を使用
+python3 build.py                 # -> dist/oh-my-params-nac-aci.html
+```
+
+ファイル構成と nac-aci の新リリースへの対応手順は [README.md](README.md#development) を参照してください。
+
+### 実データをコミットしない
+
+テストデータは架空のものにしてください（RFC 5737 のアドレス、作った名前。`tests/fixtures/README.md` 参照）。顧客名・拠点コード・ホスト名は `.public-denylist`（Git の管理外）に書き、フックを有効にします。
+
+```sh
+ln -s ../../scripts/pre-commit .git/hooks/pre-commit
+```
+
+## 貢献
+
+Issue とプルリクエストを歓迎します。問題を示す小さな架空の YAML を添えてください。実際の設定は載せないでください。
+
+## ライセンス
+
+<!-- TODO: 公開前にライセンスを決め（nac-aci と同じ Apache-2.0 を推奨）、LICENSE を追加する -->
+未定です。
+
+同梱しているサードパーティのコード：js-yaml と ExcelJS（MIT）。[NOTICE](NOTICE) を参照してください。カタログには nac-aci モジュール（Apache-2.0）から導いたデータを含みます。
+
+本ツールは独立したプロジェクトであり、Cisco とは関係がなく、Cisco による承認・サポートもありません。Cisco、Cisco ACI、APIC は Cisco Systems, Inc. の商標です。

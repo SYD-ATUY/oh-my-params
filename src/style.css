@@ -301,3 +301,8 @@ table.grid tbody td { cursor: default; }
 .gsres .rw { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gsres .cv { font-family: var(--mono); font-size: 11.5px; color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gsres mark { background: var(--accent-line); color: inherit; }
+/* 狭い画面で見出しのボタンや「変更のみ」が折り返さないように */
+nav button, .toolrow label { white-space: nowrap; }
+.state { white-space: nowrap; }
+@media (max-width: 1500px) { #hdrFiles, #hdrRows { display: none; } }
+@media (max-width: 1300px) { .gsearch input { width: 220px; } }
