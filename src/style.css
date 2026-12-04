@@ -321,3 +321,5 @@ table.grid td.chg .now { display: block; }
 @media (max-width: 1250px) { #hdrCatalog { display: none; } }
 @media (max-width: 1500px) { header { gap: 12px; } .hdr-right { gap: 6px; } nav button { padding-left: 8px; padding-right: 8px; } }
 @media (max-width: 1500px) { #toolVersion { display: none; } }
+.sample-row { display: flex; align-items: center; gap: 10px; margin: 8px 0 4px; }
+.hint-inline { font-size: 12px; color: var(--dim); }

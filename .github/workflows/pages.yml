@@ -1,0 +1,39 @@
+# Publishes the viewer as a demo on GitHub Pages (Settings > Pages > Source: GitHub Actions).
+# The page is the same single HTML file as the release; it runs entirely in the browser.
+# Links: index.html?demo (sample data), index.html?demo=compare (sample review), add &lang=en or &lang=ja.
+name: pages
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install pyyaml
+      - run: node tests/run.js
+      - run: python3 build.py
+      - run: |
+          mkdir -p _site
+          cp dist/oh-my-params-nac-aci.html _site/index.html
+          cp -r docs/images _site/images
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: _site }
+      - id: deployment
+        uses: actions/deploy-pages@v4

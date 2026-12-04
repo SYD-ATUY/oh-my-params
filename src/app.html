@@ -47,6 +47,7 @@
         <span data-i18n><b>*.nac.yaml</b> またはフォルダをここにドロップ<br>またはクリックして選択（複数可）</span>
         <input type="file" id="file" multiple accept=".yaml,.yml,text/yaml,application/yaml" hidden>
       </label>
+      <div class="sample-row"><button class="b" id="loadSample">見本データを読み込む</button><span class="hint-inline">架空のデータで試せます</span></div>
       <div class="sources" id="sources"></div>
       <div class="opts">
         <label><input type="checkbox" id="optCompare"> 変更想定と比べる（レビュー）</label>
@@ -57,6 +58,7 @@
           <span data-i18n>変更後の <b>*.nac.yaml</b> またはフォルダをドロップ<br>（例：変更ブランチのデータ。上の欄は現在のデータ）</span>
           <input type="file" id="fileBase" multiple accept=".yaml,.yml,text/yaml,application/yaml" hidden>
         </label>
+        <div class="sample-row"><button class="b" id="loadSamplePlan">見本の変更後データを読み込む</button></div>
         <div class="sources" id="sourcesBase"></div>
       </div>
       <div class="opts">

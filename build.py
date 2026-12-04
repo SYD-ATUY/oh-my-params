@@ -36,8 +36,11 @@ def main():
     overrides = yaml.safe_load((ROOT / "catalog/overrides.yaml").read_text(encoding="utf-8"))
     # ガイドの見本（YAML を読み込んでいないときに使う架空のデータ）
     sample = [{"name": p.name, "text": p.read_text(encoding="utf-8")} for p in sorted((ROOT / "tests/fixtures/sample").glob("*.yaml"))]
+    # 見本の変更後データ（比較のデモ用）
+    sample_plan = [{"name": p.name, "text": p.read_text(encoding="utf-8")} for p in sorted((ROOT / "tests/fixtures/sample_v2").glob("*.yaml"))]
     data = (
         f"window.OMP_SAMPLE = {json.dumps(sample, ensure_ascii=False)};\n"
+        f"window.OMP_SAMPLE_PLAN = {json.dumps(sample_plan, ensure_ascii=False)};\n"
         f"window.OMP_VERSION = {json.dumps(version)};\n"
         f"window.OMP_OVERRIDES = {json.dumps(overrides, ensure_ascii=False, separators=(',', ':'))};\n"
         f"window.OMP_CATALOGS = {json.dumps(catalogs, ensure_ascii=False, separators=(',', ':'), default=str)};"

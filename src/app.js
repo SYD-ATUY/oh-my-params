@@ -49,7 +49,10 @@
     document.title = T("Oh My Params for NaC-ACI｜Network as Code（ACI）YAML からパラメータシート作成");
     document.querySelectorAll("[data-lang-set]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.langSet === I.getLang())));
   }
-  I.setLang(store.get("lang", null) || I.detect(navigator.language));
+  // URL の指定：?lang=en|ja（共有リンク用）、?demo（見本データ）、?demo=compare（見本の比較）
+  const params = new URLSearchParams(location.search);
+  const urlLang = params.get("lang");
+  I.setLang(urlLang === "en" || urlLang === "ja" ? urlLang : store.get("lang", null) || I.detect(navigator.language));
   applyStatic();
   const showTab = (id) => {
     document.querySelectorAll("nav button").forEach((x) => x.classList.toggle("on", x.dataset.tab === id));
@@ -112,6 +115,19 @@
     }
     rebuild();
   }
+  // 見本データ（架空。tests/fixtures/sample と sample_v2）を読み込む：試すため・デモのため
+  function addSample(list, side) {
+    const target = side === "plan" ? planSources : sources;
+    for (const f of list || []) {
+      const src = { id: ++seq, name: `sample/${f.name}`, text: f.text };
+      parseSource(src);
+      const i = target.findIndex((s) => s.name === src.name);
+      if (i >= 0) target[i] = src; else target.push(src);
+    }
+    rebuild();
+  }
+  $("loadSample").addEventListener("click", () => addSample(window.OMP_SAMPLE, "current"));
+  $("loadSamplePlan").addEventListener("click", () => addSample(window.OMP_SAMPLE_PLAN, "plan"));
   // フォルダのドロップ：中の YAML をパスの昇順で（NaC の yaml_directories と同じ並び）
   async function entriesToFiles(entries) {
     const out = [];
@@ -798,6 +814,10 @@
 
   renderBook();
   rebuild();
+  if (params.has("demo")) {
+    addSample(window.OMP_SAMPLE, "current");
+    if (params.get("demo") === "compare") { $("optCompare").checked = true; addSample(window.OMP_SAMPLE_PLAN, "plan"); }
+  }
   // テスト用（ブラウザのテストから状態を読む）
   window.OMP.app = { get sheets() { return sheets; }, get checks() { return checks; }, get sources() { return sources; }, get diagram() { return dgLayout; } };
 })();
