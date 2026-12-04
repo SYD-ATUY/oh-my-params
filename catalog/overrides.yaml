@@ -129,3 +129,11 @@ references:
   - { from: access_policies.aaeps.routed_domains, to: access_policies.routed_domains, scope: global }
   - { from: access_policies.leaf_interface_policy_groups.aaep, to: access_policies.aaeps, scope: global }
   - { from: interface_policies.nodes.interfaces.policy_group, to: [access_policies.leaf_interface_policy_groups, access_policies.spine_interface_policy_groups], scope: global }
+
+# Objects APIC creates itself (mostly in tenant common). References to them are not reported as missing.
+builtin_objects:
+  tenants.filters: [default, arp, est, icmp]
+  tenants.contracts: [default]
+  tenants.vrfs: [default, copy]
+  tenants.bridge_domains: [default]
+  tenants.l3outs: []

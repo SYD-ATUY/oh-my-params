@@ -96,6 +96,9 @@
           if (!ok) missing.push(`${ctx.where} → ${attr}: ${name}`);
         }
       }, model);
+      // APIC が自分で作るオブジェクト（common の default フィルタなど）は、データに無くても存在する
+      const builtin = new Set(targets.flatMap((t) => ((model.ov.builtin_objects || {})[t] || []).map(String)));
+      for (let i = missing.length - 1; i >= 0; i--) if (builtin.has(missing[i].slice(missing[i].lastIndexOf(": ") + 2))) missing.splice(i, 1);
       const tLabel = targets.map((t) => t.split(".").pop()).join(" / ");
       add("warn", `ref:${ref.from}`, `${srcPath.split(".").pop()}.${attr} が参照する ${tLabel} がデータ内に見つかりません`, missing);
     }

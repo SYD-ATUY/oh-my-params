@@ -46,7 +46,7 @@ for (const catalog of catalogs) {
   // ---------- overrides.yaml がカタログと食い違っていないか（nac-aci の版上げで壊れたら気付けるように） ----------
   test("overrides: keys / ignore_attrs / default_not_applicable refer to existing lists", () => {
     const bad = [];
-    for (const sec of ["keys", "ignore_attrs", "default_not_applicable"]) for (const p of Object.keys(overrides[sec] || {})) if (!model.node(p)) bad.push(`${sec}: ${p}`);
+    for (const sec of ["keys", "ignore_attrs", "default_not_applicable", "builtin_objects"]) for (const p of Object.keys(overrides[sec] || {})) if (!model.node(p)) bad.push(`${sec}: ${p}`);
     assert.deepStrictEqual(bad, []);
   });
   test("overrides: references point to existing attributes and lists", () => {
@@ -213,6 +213,11 @@ for (const catalog of catalogs) {
   test("issues: pod_id omitted and pod_id: 1 are the same path", () => {
     const c = issues.checks.find((x) => x.id === "sp-path-vlan");
     assert.ok(c.detail.some((d) => d.includes("eth1/5 VLAN 120")));
+  });
+  test("checks: references to APIC built-in objects (common/default filter) are not reported", () => {
+    const apic = { tenants: [{ name: "T", filters: [{ name: "F1" }], contracts: [{ name: "C", subjects: [{ name: "S", filters: [{ filter: "default" }, { filter: "F1" }] }] }] }] };
+    const r = C.checkAll(apic, model, { conflicts: [], duplicates: [], scalarDuplicates: [], shapes: [] }, []);
+    assert.ok(!r.some((c) => c.id === "ref:tenants.contracts.subjects.filters.filter"), JSON.stringify(r));
   });
   test("issues: contracts are not checked when no contract is defined anywhere", () => {
     assert.ok(!ids.has("ref:tenants.application_profiles.endpoint_groups.contracts.providers"));
