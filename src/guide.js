@@ -11,6 +11,7 @@
   "use strict";
   const N = typeof require !== "undefined" && typeof module !== "undefined" ? require("./nac.js") : root.OMP.nac;
   const { isMap } = N;
+  const A = typeof require !== "undefined" && typeof module !== "undefined" ? require("./access.js") : root.OMP.access;
   const arr = (v) => (Array.isArray(v) ? v : v === undefined || v === null ? [] : [v]);
   const str = (v) => (v === undefined || v === null ? "" : String(v));
   const at = (o, path) => path.split(".").reduce((c, k) => (isMap(c) ? c[k] : undefined), o);
@@ -75,8 +76,37 @@
       ],
       resolve: resolveTenant,
     },
+    l3out: {
+      label: "③ L3Out",
+      start: "L3Out インターフェース",
+      intro: "外部ネットワークへの出口と、それを通すポートの設定",
+      boxes: {
+        l3out: { col: 0, row: 0, layer: "net", title: "L3Out", gui: "Tenants > (Tenant) > Networking > L3Outs", yaml: "tenants[].l3outs[]", sheet: "tenants.l3outs" },
+        ext: { col: 1, row: 0, layer: "net", title: "External EPG", gui: "Tenants > (Tenant) > Networking > L3Outs > (L3Out) > External EPGs", yaml: "l3outs[].external_endpoint_groups[]", sheet: "tenants.l3outs.external_endpoint_groups" },
+        node: { col: 0, row: 1, layer: "node", title: "Node Profile / Node", gui: "… > L3Outs > (L3Out) > Logical Node Profiles", yaml: "l3outs[].node_profiles[].nodes[]", sheet: "tenants.l3outs.node_profiles.nodes" },
+        lif: { col: 0, row: 2, layer: "tenant", title: "L3Out Interface", gui: "… > Logical Node Profiles > (NP) > Logical Interface Profiles", yaml: "…interface_profiles[].interfaces[]", sheet: "tenants.l3outs.node_profiles.interface_profiles.interfaces" },
+        intf: { col: 1, row: 2, layer: "intf", title: "Interface", gui: "Fabric > Access Policies > Interface Configuration", yaml: "interface_policies.nodes[].interfaces[]", sheet: "interface_policies.nodes.interfaces" },
+        pg: { col: 2, row: 2, layer: "pg", title: "Interface Policy Group", gui: "Fabric > Access Policies > Interfaces > Leaf / Spine Interfaces > Policy Groups", yaml: "access_policies.leaf/spine_interface_policy_groups", sheet: "access_policies.leaf_interface_policy_groups" },
+        aaep: { col: 3, row: 2, layer: "pg", title: "AAEP", gui: "Fabric > Access Policies > Policies > Global > Attachable Access Entity Profiles", yaml: "access_policies.aaeps", sheet: "access_policies.aaeps" },
+        rdom: { col: 3, row: 3, layer: "dom", title: "L3 Domain", gui: "Fabric > Access Policies > Physical and External Domains > L3 Domains", yaml: "access_policies.routed_domains", sheet: "access_policies.routed_domains" },
+        pool: { col: 2, row: 3, layer: "dom", title: "VLAN Pool", gui: "Fabric > Access Policies > Pools > VLAN", yaml: "access_policies.vlan_pools", sheet: "access_policies.vlan_pools.ranges" },
+      },
+      edges: [["l3out", "ext"], ["l3out", "node"], ["node", "lif"], ["lif", "intf"], ["intf", "pg"], ["pg", "aaep"], ["aaep", "rdom"], ["rdom", "pool"]],
+      steps: [
+        { show: ["l3out"], head: "L3Out", yaml: "tenants[].l3outs[]", text: "VRF と L3 Domain（domain）を指定します。" },
+        { show: ["ext"], head: "External EPG", yaml: "l3outs[].external_endpoint_groups[]", text: "外部ネットワークのサブネットと、使う Contract を書きます。" },
+        { show: ["node"], head: "Node Profile", yaml: "l3outs[].node_profiles[].nodes[]", text: "L3Out に参加するノードと Router ID です。" },
+        { show: ["lif"], head: "L3Out Interface", yaml: "…interface_profiles[].interfaces[]", text: "IP と種類（routed・サブインターフェース・SVI）を書きます。SVI とサブインターフェースは VLAN も。" },
+        { show: ["intf"], head: "Interface", yaml: "interface_policies.nodes[].interfaces[]", text: "物理ポートの Policy Group。書く場所は ① と同じです（Spine は Spine 側）。" },
+        { show: ["pg"], head: "Policy Group", yaml: "leaf/spine_interface_policy_groups", text: "ポートの設定を束ね、AAEP を指定します。" },
+        { show: ["aaep"], head: "AAEP", yaml: "access_policies.aaeps", text: "routed_domains に L3Out の L3 Domain が必要です。" },
+        { show: ["rdom"], head: "L3 Domain", yaml: "access_policies.routed_domains", text: "L3Out の domain です。VLAN Pool を指定します。" },
+        { show: ["pool"], head: "VLAN Pool", yaml: "access_policies.vlan_pools", text: "SVI・サブインターフェースの VLAN は、この範囲内に。" },
+      ],
+      resolve: resolveL3out,
+    },
     fabric: {
-      label: "③ Fabric 共通設定",
+      label: "④ Fabric 共通設定",
       start: "Pod",
       intro: "NTP・SNMP・BGP などファブリック全体の設定",
       boxes: {
@@ -116,6 +146,16 @@
       for (const t of list(apic, "tenants")) for (const ap of list(t, "application_profiles")) for (const e of list(ap, "endpoint_groups")) {
         out.push({ key: JSON.stringify([str(t.name), str(ap.name), str(e.name)]), label: `${t.name} / ${ap.name} / ${e.name}` });
       }
+    } else if (chapter === "l3out") {
+      for (const t of list(apic, "tenants")) for (const l of list(t, "l3outs")) {
+        let n = 0;
+        for (const np of list(l, "node_profiles")) for (const ip of list(np, "interface_profiles")) list(ip, "interfaces").forEach((i, k) => {
+          const pth = A.pathOf(i, null, null);
+          out.push({ key: JSON.stringify([str(t.name), str(l.name), str(np.name), str(ip.name), k]), label: `${t.name} / ${l.name}：${pth.label.replace(/^Pod\S+ /, "")}${i.vlan !== undefined ? ` VLAN ${i.vlan}` : ""}${i.ip !== undefined ? ` ${i.ip}` : ""}` });
+          n++;
+        });
+        if (!n) out.push({ key: JSON.stringify([str(t.name), str(l.name), "", "", -1]), label: `${t.name} / ${l.name}（インターフェースなし）` });
+      }
     } else {
       for (const p of list(apic, "pod_policies.pods")) out.push({ key: JSON.stringify([str(p.id)]), label: `Pod ${p.id}` });
       if (!out.length) out.push({ key: JSON.stringify(["1"]), label: "Pod 1（pods の定義なし）" });
@@ -134,6 +174,35 @@
     return { t, ap, e };
   }
 
+  // ポート → PG → ポリシー → AAEP（Access Policy の章と L3Out の章で共通）。out の intf / pg / pol / aaep を埋める
+  function resolvePortChain(apic, p, ports, out) {
+    const path = A.pathOf(p, ports, null);
+    const role = ports.roleOf(path.nodes[0]);
+    const manual = ports.modes[role] === "manual";
+    const ifs = p.channel !== undefined ? ports.byPg(p.channel, path.nodes) : path.hits;
+    if (manual) out.intf_box = role === "spine"
+      ? { title: "Interface Profile / Selector", yaml: "access_policies.spine_switch_profiles → spine_interface_profiles", sheet: "access_policies.spine_interface_profiles.selectors",
+          gui: "Fabric > Access Policies > Switches > Spine Switches > Profiles ／ Interfaces > Spine Interfaces > Profiles" }
+      : { title: path.fex ? "Interface / FEX Profile" : "Interface Profile / Selector", yaml: path.fex ? "leaf_interface_profiles（fex_id・fex_profile）→ fex_interface_profiles" : "access_policies.leaf_switch_profiles → leaf_interface_profiles",
+          sheet: path.fex ? "access_policies.fex_interface_profiles.selectors" : "access_policies.leaf_interface_profiles.selectors",
+          gui: path.fex ? "Fabric > Access Policies > Interfaces > Leaf Interfaces > Profiles ／ FEX Profiles" : "Fabric > Access Policies > Switches > Leaf Switches > Profiles ／ Interfaces > Leaf Interfaces > Profiles" };
+    else if (path.fex) out.intf_box = { yaml: "interface_policies.nodes[].fexes[].interfaces[]", title: "FEX Interface" };
+    const src = manual ? (path.fex ? "access_policies.fex_interface_profiles" : `access_policies.${role}_interface_profiles`) : path.fex ? "interface_policies.nodes[].fexes" : "interface_policies.nodes";
+    // FEX をつなぐ Leaf のポート（FEX のポートのときに添える）
+    const uplink = (e) => (e.fex ? ports.fexUplinks(e.node, e.fex).slice(0, 2).map((u) => `FEX ${u.fex} uplink: eth${u.module}/${u.port}`) : []);
+    out.intf = ifs.length ? R("ok", ifs.map((e) => item(`Node ${e.node}${e.fex ? ` FEX ${e.fex}` : ""} eth${e.module}/${e.port}`, [`policy_group: ${e.pg}`].concat(uplink(e), [e.where]))))
+      : R(missOr(apic, manual ? src : "interface_policies.nodes"), [], p.channel !== undefined ? `PG ${p.channel} を使うポートが ${src} に無い` : `このポートが ${src} に無い`);
+    const pgName = p.channel !== undefined ? str(p.channel) : ifs.length ? ifs[0].pg : "";
+    const pg = pgName && (byName(apic, "access_policies.leaf_interface_policy_groups", pgName) || byName(apic, "access_policies.spine_interface_policy_groups", pgName));
+    out.pg = pg ? R("ok", [item(pg.name, [`type: ${str(pg.type || "access")}`, `aaep: ${str(pg.aaep)}`])]) : pgName ? R(missOr(apic, "access_policies.leaf_interface_policy_groups", "access_policies.spine_interface_policy_groups"), [item(pgName, ["policy group が無い"])]) : R("absent");
+    const pols = pg ? ["link_level_policy", "cdp_policy", "lldp_policy", "port_channel_policy", "spanning_tree_policy", "mcp_policy", "l2_policy"].filter((k) => pg[k] !== undefined).map((k) => item(`${k.replace(/_policy$/, "")}: ${pg[k]}`)) : [];
+    out.pol = pg ? (pols.length ? R("ok", pols) : R("absent", [], "指定なし（既定のポリシー）")) : R("absent");
+    const aaep = pg && pg.aaep !== undefined ? byName(apic, "access_policies.aaeps", pg.aaep) : null;
+    out.aaep = aaep ? R("ok", [item(aaep.name, [`domains: ${arr(aaep.physical_domains).concat(arr(aaep.routed_domains), arr(aaep.vmware_vmm_domains).map((x) => (isMap(x) ? x.name : x))).join(", ")}`])])
+      : pg && pg.aaep !== undefined ? R(missOr(apic, "access_policies.aaeps"), [item(pg.aaep, ["aaeps に無い"])]) : R("absent", [], pg ? "PG に aaep が無い" : "");
+    return { path, pg, aaep };
+  }
+
   function resolveAccess(apic, key, ctx) {
     const [tn, apn, en, idx] = JSON.parse(key);
     const { t, e } = findEpg(apic, tn, apn, en);
@@ -150,23 +219,7 @@
       const g = list(apic, "node_policies.vpc_groups.groups").find((x) => new Set([str(x.switch_1), str(x.switch_2)]).size === 2 && nodes.includes(str(x.switch_1)) && nodes.includes(str(x.switch_2)));
       out.vpc = g ? R("ok", [item(g.name, [`id: ${str(g.id)}`, `${g.switch_1} - ${g.switch_2}`])]) : R(missOr(apic, "node_policies.vpc_groups.groups"), [item(`Node ${nodes.join(" - ")}`, ["vpc_groups に組が無い"])]);
     } else out.vpc = R("na", [], "vPC ではないので不要");
-    const mod = sp.module !== undefined ? sp.module : 1;
-    // ポートと PG の対応は、NaC の書き方（new / auto / manual）で書く場所が違う（access.js）
-    const ports = ctx.ports;
-    const ifs = sp.channel !== undefined ? ports.byPg(sp.channel, nodes) : nodes.flatMap((n) => ports.lookup(n, mod, sp.port));
-    const manual = ports.mode === "manual";
-    if (manual) out.intf_box = { title: "Interface Profile / Selector", yaml: "access_policies.leaf_switch_profiles → leaf_interface_profiles", sheet: "access_policies.leaf_interface_profiles.selectors",
-      gui: "Fabric > Access Policies > Switches > Leaf Switches > Profiles ／ Interfaces > Leaf Interfaces > Profiles" };
-    const src = manual ? "access_policies.leaf_interface_profiles" : "interface_policies.nodes";
-    out.intf = ifs.length ? R("ok", ifs.map((e) => item(`Node ${e.node} eth${e.module}/${e.port}`, [`policy_group: ${e.pg}`, e.where])))
-      : R(missOr(apic, manual ? "access_policies.leaf_interface_profiles" : "interface_policies.nodes"), [], sp.channel !== undefined ? `PG ${sp.channel} を使うポートが ${src} に無い` : `このポートが ${src} に無い`);
-    const pgName = sp.channel !== undefined ? str(sp.channel) : ifs.length ? ifs[0].pg : "";
-    const pg = pgName && (byName(apic, "access_policies.leaf_interface_policy_groups", pgName) || byName(apic, "access_policies.spine_interface_policy_groups", pgName));
-    out.pg = pg ? R("ok", [item(pg.name, [`type: ${str(pg.type || "access")}`, `aaep: ${str(pg.aaep)}`])]) : pgName ? R(missOr(apic, "access_policies.leaf_interface_policy_groups", "access_policies.spine_interface_policy_groups"), [item(pgName, ["policy group が無い"])]) : R("absent");
-    const pols = pg ? ["link_level_policy", "cdp_policy", "lldp_policy", "port_channel_policy", "spanning_tree_policy", "mcp_policy"].filter((k) => pg[k] !== undefined).map((k) => item(`${k.replace(/_policy$/, "")}: ${pg[k]}`)) : [];
-    out.pol = pg ? (pols.length ? R("ok", pols) : R("absent", [], "指定なし（既定のポリシー）")) : R("absent");
-    const aaep = pg && pg.aaep !== undefined ? byName(apic, "access_policies.aaeps", pg.aaep) : null;
-    out.aaep = aaep ? R("ok", [item(aaep.name, [`domains: ${arr(aaep.physical_domains).concat(arr(aaep.routed_domains)).join(", ")}`])]) : pg && pg.aaep !== undefined ? R(missOr(apic, "access_policies.aaeps"), [item(pg.aaep, ["aaeps に無い"])]) : R("absent", [], pg ? "PG に aaep が無い" : "");
+    const { aaep } = resolvePortChain(apic, sp, ctx.ports, out);
     const aaepDoms = new Set(aaep ? arr(aaep.physical_domains).map(str) : []);
     const doms = [...new Set(arr(e.physical_domains).map(str))];
     const domItems = doms.map((d) => { const def = byName(apic, "access_policies.physical_domains", d); return { d, def, inAaep: aaepDoms.has(d) }; });
@@ -182,7 +235,8 @@
     out.pool = poolItems.length ? R(poolItems.some((x) => x.hit) ? "ok" : poolItems.some((x) => x.p) ? "ng" : missOr(apic, "access_policies.vlan_pools"),
       poolItems.map((x) => item(x.name, [x.p ? x.ranges.map(([a, b]) => (a === b ? a : `${a}-${b}`)).join(", ") : "vlan_pools に無い", x.p ? (x.hit ? `VLAN ${sp.vlan} は範囲内` : `VLAN ${sp.vlan} は範囲外`) : ""]))) : R("absent");
     out.epg = R("ok", [item(e.name, [`tenant: ${tn}`, `domains: ${doms.join(", ")}`])]);
-    out.sp = R("ok", [item(`Node ${nodes.join("-")} ${sp.channel !== undefined ? `PG ${sp.channel}` : `eth${mod}/${sp.port}`}`, [`vlan: ${str(sp.vlan)}`, `mode: ${str(sp.mode || "regular")}`])]);
+    const spPath = A.pathOf(sp, null, null);
+    out.sp = R("ok", [item(spPath.label.replace(/^Pod\S+ /, ""), [`vlan: ${str(sp.vlan)}`, `mode: ${str(sp.mode || "regular")}`])]);
     return out;
   }
 
@@ -210,6 +264,46 @@
     out.l3out = l3s.length ? R(l3Defs.every((x) => x.def) ? "ok" : "missing", l3Defs.map((x) => item(x.n, [x.def ? `vrf: ${str(x.def.vrf)}` : "l3outs に無い", x.def ? `domain: ${str(x.def.domain)}` : ""]))) : R("absent", [], "BD に l3outs なし");
     const rd = l3Defs.filter((x) => x.def && x.def.domain !== undefined).map((x) => { const d = byName(apic, "access_policies.routed_domains", x.def.domain); return { n: str(x.def.domain), d }; });
     out.rdom = rd.length ? R(rd.every((x) => x.d) ? "ok" : missOr(apic, "access_policies.routed_domains"), rd.map((x) => item(x.n, [x.d ? `vlan_pool: ${str(x.d.vlan_pool)}` : "routed_domains に無い"]))) : R(l3s.length ? "absent" : "na");
+    return out;
+  }
+
+  function resolveL3out(apic, key, ctx) {
+    const [tn, ln, npn, ipn, k] = JSON.parse(key);
+    const t = byName(apic, "tenants", tn), l = t && byName(t, "l3outs", ln);
+    const out = {};
+    if (!l) return out;
+    out.l3out = R("ok", [item(l.name, [`vrf: ${str(l.vrf)}`, `domain: ${str(l.domain)}`])]);
+    const exts = list(l, "external_endpoint_groups");
+    out.ext = exts.length ? R("ok", exts.map((x) => item(x.name, [`subnets: ${list(x, "subnets").length} 件`]))) : R("absent", [], "External EPG なし");
+    const np = npn ? byName(l, "node_profiles", npn) : null, ip = np && byName(np, "interface_profiles", ipn);
+    const intf = ip && list(ip, "interfaces")[k];
+    if (!intf) {
+      out.node = np || list(l, "node_profiles").length ? R("ok", list(l, "node_profiles").flatMap((x) => list(x, "nodes").map((n) => item(`Node ${n.node_id}`, [`router_id: ${str(n.router_id)}`])))) : R("absent");
+      for (const b of ["lif", "intf", "pg", "aaep", "pool"]) out[b] = R("na", [], "インターフェースなし");
+      const d = l.domain !== undefined ? byName(apic, "access_policies.routed_domains", l.domain) : null;
+      out.rdom = d ? R("ok", [item(d.name, [`vlan_pool: ${str(d.vlan_pool)}`])]) : l.domain !== undefined ? R(missOr(apic, "access_policies.routed_domains"), [item(l.domain, ["routed_domains に無い"])]) : R("absent", [], "L3Out に domain が無い");
+    } else {
+      const ids = [intf.node_id, intf.node2_id].filter((x) => x !== undefined).map(str);
+      const nodes = list(np, "nodes");
+      const hit = nodes.filter((n) => ids.includes(str(n.node_id)));
+      out.node = hit.length ? R("ok", hit.map((n) => item(`Node ${n.node_id}`, [`router_id: ${str(n.router_id)}`, `profile: ${np.name}`])))
+        : R(nodes.length ? "missing" : "absent", ids.map((i) => item(`Node ${i}`, ["node_profiles の nodes に無い"])));
+      const kind = intf.svi ? "SVI" : intf.vlan !== undefined ? "サブインターフェース" : "routed";
+      out.lif = R("ok", [item(`${kind} ${str(intf.ip || intf.ip_a || "")}`.trim(), [intf.vlan !== undefined ? `vlan: ${intf.vlan}` : "", `profile: ${ip.name}`, intf.mtu !== undefined ? `mtu: ${intf.mtu}` : ""])]);
+      const { aaep } = resolvePortChain(apic, intf, ctx.ports, out);
+      delete out.pol;
+      const dom = l.domain !== undefined ? byName(apic, "access_policies.routed_domains", l.domain) : null;
+      const inAaep = aaep ? arr(aaep.routed_domains).map(str).includes(str(l.domain)) : null;
+      out.rdom = dom ? R(aaep && !inAaep ? "ng" : "ok", [item(dom.name, [`vlan_pool: ${str(dom.vlan_pool)}`, aaep ? (inAaep ? "AAEP に含まれる" : "AAEP に含まれない") : ""])])
+        : l.domain !== undefined ? R(missOr(apic, "access_policies.routed_domains"), [item(l.domain, ["routed_domains に無い"])]) : R("missing", [], "L3Out に domain が無い");
+      const pool = dom && dom.vlan_pool !== undefined ? byName(apic, "access_policies.vlan_pools", dom.vlan_pool) : null;
+      if (intf.vlan === undefined) out.pool = R("na", pool ? [item(pool.name, ["routed は VLAN を使わない"])] : [], "routed インターフェースは VLAN を使わない");
+      else if (pool) {
+        const ranges = list(pool, "ranges").map((r) => [Number(r.from), Number(r.to !== undefined ? r.to : r.from)]);
+        const hitR = ranges.some(([a, b]) => Number(intf.vlan) >= a && Number(intf.vlan) <= b);
+        out.pool = R(hitR ? "ok" : "ng", [item(pool.name, [ranges.map(([a, b]) => (a === b ? a : `${a}-${b}`)).join(", "), `VLAN ${intf.vlan} は範囲${hitR ? "内" : "外"}`])]);
+      } else out.pool = dom && dom.vlan_pool !== undefined ? R(missOr(apic, "access_policies.vlan_pools"), [item(dom.vlan_pool, ["vlan_pools に無い"])]) : R("absent");
+    }
     return out;
   }
 
@@ -316,10 +410,9 @@
   }
 
   // ctx: { ports: access.portIndex(...), autoPodProfiles }。ports が無ければ new_interface_configuration として扱う
-  const A = typeof require !== "undefined" && typeof module !== "undefined" ? require("./access.js") : root.OMP.access;
   function resolve(apic, chapterId, key, ctx) {
     ctx = Object.assign({}, ctx || {});
-    if (!ctx.ports) ctx.ports = A.portIndex(apic, ctx.newInterface ? "new" : A.interfaceMode(apic, null, null));
+    if (!ctx.ports) ctx.ports = A.portIndex(apic, ctx.newInterface ? "new" : A.interfaceModes(apic, null, null));
     return CHAPTERS[chapterId].resolve(apic, key, ctx);
   }
   const api = { CHAPTERS, starts, renderSvg, resolve };

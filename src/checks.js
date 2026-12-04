@@ -110,14 +110,18 @@
     }
 
     // ---------- Static Port など ----------
-    const mode = A.interfaceMode(apic, model, userDefaults);
-    out.push(...checkStaticPorts(apic, model, A.portIndex(apic, mode)));
-    // interface_policies.nodes は、new_interface_configuration か auto_generate_* が true のときだけ NaC が使う
-    if (mode === "manual") {
-      const ignored = [];
-      each(apic, "interface_policies.nodes", (n) => { if (isMap(n) && arr(n.interfaces).length) ignored.push(`Node ${n.id}：interfaces ${arr(n.interfaces).length} 件`); });
-      add("warn", "if-ignored", "interface_policies.nodes にポートの設定がありますが、new_interface_configuration も auto_generate_switch_pod_profiles（auto_generate_access_leaf_switch_interface_profiles）も false のため、NaC はこの設定を使いません", ignored);
-    }
+    const modes = A.interfaceModes(apic, model, userDefaults);
+    const ports = A.portIndex(apic, modes);
+    out.push(...checkStaticPorts(apic, model, ports));
+    // interface_policies.nodes は、new_interface_configuration か auto_generate_* が true のときだけ NaC が使う（Leaf・Spine 別）
+    const ignored = [];
+    each(apic, "interface_policies.nodes", (n) => {
+      if (!isMap(n)) return;
+      const role = ports.roleOf(n.id);
+      const cnt = arr(n.interfaces).length + arr(n.fexes).filter(isMap).reduce((a, f) => a + arr(f.interfaces).length, 0);
+      if (cnt && modes[role] === "manual") ignored.push(`Node ${n.id}（${role}）：${cnt} ポート`);
+    });
+    add("warn", "if-ignored", "interface_policies.nodes にポートの設定がありますが、new_interface_configuration も auto_generate_switch_pod_profiles（auto_generate_access_leaf/spine_switch_interface_profiles）も false のため、NaC はこの設定を使いません", ignored);
 
     // ---------- カタログに無い属性 ----------
     add("info", "unknown-attr", `nac-aci ${model.version} のモデル一覧に無い属性です（タイプミスの可能性があります。一覧の抽出漏れの場合もあります）`,
@@ -159,17 +163,7 @@
     each(apic, "access_policies.interface_policies.l2_policies", (l) => { if (isMap(l) && String(l.vlan_scope) === "portlocal") portLocal.add(String(l.name)); });
     const inPool = (vlan, pool) => (pools.get(pool) || []).some(([a, b]) => vlan >= a && vlan <= b);
 
-    // パスの正規化：vPC のノード順をそろえ、pod_id を補う
-    const pathOf = (p) => {
-      const nodes = [p.node_id, p.node2_id].filter((x) => x !== undefined).map(String).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
-      const pod = p.pod_id !== undefined ? String(p.pod_id) : podOf.get(nodes[0]) || "1";
-      const fex = [p.fex_id, p.fex2_id].filter((x) => x !== undefined).join("-");
-      const mod = p.module !== undefined ? p.module : 1;
-      const intf = p.channel !== undefined ? `PG ${p.channel}` : `eth${mod}/${p.port}${p.sub_port !== undefined ? "/" + p.sub_port : ""}`;
-      // ポートの PG：vPC・PC は channel がそのまま PG 名。単ポートは各ノードの interface_policies から（どれか 1 台で見つかれば使う）
-      const pgs = p.channel !== undefined ? [String(p.channel)] : [...new Set(nodes.flatMap((n) => ports.lookup(n, mod, p.port).map((e) => e.pg)))];
-      return { nodes, pod, key: [pod, nodes.join("-"), fex, intf].join("|"), label: `Pod${pod} Node${nodes.join("-")}${fex ? " FEX" + fex : ""} ${intf}`, pgs };
-    };
+    const pathOf = (p) => A.pathOf(p, ports, podOf);
 
     // VLAN と AAEP の判定（Static Port・Static Endpoint・L3Out インターフェースで共通）
     const outOfPool = [], aaepMiss = [];

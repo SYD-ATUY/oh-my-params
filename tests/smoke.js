@@ -26,14 +26,14 @@ for (const dir of process.argv.slice(2)) for (const catalog of catalogs) {
     const b = S.buildSheets(c.apic, model, c.defaults, {});
     const checks = C.checkAll(c.apic, model, c.events, b.unknown, c.defaults);
     for (const t of (c.apic.tenants || []).filter(N.isMap)) D.renderSvg(D.layoutTenant(c.apic, String(t.name), {}));
-    const ctx = { ports: A.portIndex(c.apic, A.interfaceMode(c.apic, model, c.defaults)), autoPodProfiles: A.podProfilesAuto(c.apic, model, c.defaults) };
+    const ctx = { ports: A.portIndex(c.apic, A.interfaceModes(c.apic, model, c.defaults)), autoPodProfiles: A.podProfilesAuto(c.apic, model, c.defaults) };
     for (const ch of Object.keys(G.CHAPTERS)) for (const s of G.starts(c.apic, ch)) G.renderSvg(ch, 99, G.resolve(c.apic, ch, s.key, ctx));
     const used = new Set(); b.sheets.forEach((s) => X.sheetName(s, used));
     const other = b.sheets.filter((s) => s.tab === "other").map((s) => s.id);
     const problems = [];
     if (other.length) problems.push(`shown only in Other: ${other.join(", ")}`);
     if (b.unknown.length) problems.push(`unknown attributes: ${b.unknown.map((u) => `${u.path}.${u.attr}`).join(", ")}`);
-    console.log(`${problems.length ? "FAIL" : "ok  "} ${dir} (nac-aci ${model.version}): ${docs.length} documents, ${b.sheets.length} sheets, mode ${ctx.ports.mode}`);
+    console.log(`${problems.length ? "FAIL" : "ok  "} ${dir} (nac-aci ${model.version}): ${docs.length} documents, ${b.sheets.length} sheets, modes ${JSON.stringify(ctx.ports.modes)}`);
     for (const p of problems) console.log(`     ${p}`);
     for (const k of checks) console.log(`     [${k.level}] ${k.title}${k.detail.length ? "：" + k.detail.slice(0, 3).join(" ／ ") : ""}`);
     if (problems.length) failed++;

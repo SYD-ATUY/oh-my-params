@@ -20,6 +20,10 @@ Rewrite. The viewer is generated from a catalog of the nac-aci data model instea
 - Not tied to one way of writing NaC: port → policy group is read from interface_policies (new_interface_configuration
   or auto_generate_*) or from leaf_switch_profiles / leaf_interface_profiles; auto-generated pod profiles use pods[].policy;
   a check reports interface_policies that NaC would ignore; flags can come from defaults.nac.yaml
+- FEX ports (interface_policies.nodes[].fexes[], or leaf selector fex_id/fex_profile + fex_interface_profiles) are
+  no longer matched to the leaf port of the same number; spine ports read from interface_policies or spine profiles,
+  with leaf and spine modes decided separately
+- Guide: new chapter ③ L3Out (L3Out → External EPG → node → interface → PG → AAEP → L3 domain → VLAN pool), works for spines
 - YAML merge keys (<<) and anchors; VLAN pools with non-numeric ranges are not used for judging
 - More references (VMM domains, static port channel → PG, profiles, pod policy groups) and APIC built-ins (overlay-1, inb, oob)
 - Duplicate keys found when a key attribute is omitted (its default is used)

@@ -18,9 +18,9 @@ parameter sheet (Excel), and review it in the browser.
   and L3Out / External EPGs, in fixed columns so the same YAML always gives the same picture.
   Shown in the browser (SVG) and added to the Excel file as an image. It is generated, not edited:
   change the YAML and export again.
-- **Guide: where is what.** Three chapters (access policies, tenant, fabric-wide settings) build up the
+- **Guide: where is what.** Four chapters (access policies, tenant, L3Out, fabric-wide settings) build up the
   object chain step by step, like Cisco's access-policy troubleshooting article, and for each object show the
-  APIC GUI location, the YAML path and the sheet. Pick a static port, EPG or pod and the chain is traced in
+  APIC GUI location, the YAML path and the sheet. Pick a static port, EPG, L3Out interface or pod and the chain is traced in
   your data; broken links (VLAN outside the pool, domain not in the AAEP, missing objects) are marked.
   Without data, an invented sample is used.
 - **Keeps secrets out.** Passwords, keys and SNMP communities are masked by default.
@@ -120,9 +120,10 @@ ln -s ../../scripts/pre-commit .git/hooks/pre-commit
 - `name_suffix` is shown as an extra *name (APIC)* column for the object itself; references are not suffixed.
 - Defaults are shown for every row; a few defaults apply only under conditions the viewer does not model.
 - Guide: APIC GUI locations assume APIC 6.0 and have not all been checked on a live APIC.
-- Where port settings live depends on `new_interface_configuration` / `auto_generate_*` (interface_policies)
-  or neither (access_policies.leaf_switch_profiles + leaf_interface_profiles); both are read. Spine interface
-  profiles and FEX profiles are not traced in the guide.
+- Where port settings live depends on `new_interface_configuration` / `auto_generate_*` (interface_policies, with
+  `fexes[]` for FEX ports) or neither (leaf/spine switch and interface profiles, FEX via the selector's `fex_id` /
+  `fex_profile` and `fex_interface_profiles`); leaf and spine are decided separately. All of these are read.
+  FEX support follows the nac-aci 2.1.0 source and has not been checked against a fabric with FEX.
 - The diagram covers application EPGs. uSeg EPGs, ESGs, service graphs and L4-L7 devices are not drawn yet.
   Contracts used by more than 8 EPGs are written inside the EPG boxes instead of drawn as lines.
 
@@ -143,7 +144,7 @@ NaC（Network as Code）の ACI 用 YAML から、パラメータシート（Exc
 - 複数ファイルは NaC と同じ規則で結合します（上から順。後のファイルが優先）。
 - 確認事項：キーの重複、参照切れ、Static Port の重複、VLAN Pool の範囲外、AAEP とドメインの不一致、データモデルに無い属性。
 - テナントの論理構成図（VRF → BD → EPG、Contract、L3Out / External EPG）を、列を固定した配置で描きます。画面では SVG、Excel には画像で入ります。図は YAML から生成するもので、手で直すものではありません。
-- ガイド：Access Policy・Tenant・Fabric 共通設定の 3 章で、オブジェクトの連鎖を 1 段ずつ組み上げ、各オブジェクトの「APIC GUI の場所・YAML のパス・シート」を示します。Static Port・EPG・Pod を選ぶと、読み込んだ YAML で連鎖をたどり、切れている箇所（VLAN Pool の範囲外、AAEP にドメインが無い、定義が無い）を示します。YAML を読み込む前は架空の見本データで表示します。
+- ガイド：Access Policy・Tenant・L3Out・Fabric 共通設定の 4 章で、オブジェクトの連鎖を 1 段ずつ組み上げ、各オブジェクトの「APIC GUI の場所・YAML のパス・シート」を示します。Static Port・EPG・L3Out インターフェース・Pod を選ぶと、読み込んだ YAML で連鎖をたどり、切れている箇所（VLAN Pool の範囲外、AAEP にドメインが無い、定義が無い）を示します。YAML を読み込む前は架空の見本データで表示します。
 - パスワード・鍵・SNMP コミュニティは既定で伏せ字にします。`!env` / `!vault` は解決せず、そのまま表示します。YAML はブラウザに保存しません。
 
 シートが示すのは YAML に書いた意図です。実機と一致するのは `terraform plan` で差分が無いときです。

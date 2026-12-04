@@ -419,6 +419,67 @@ for (const catalog of catalogs) {
     const a = base(); a.tenants[0].application_profiles[0].endpoint_groups.push({ name: "E", vmware_vmm_domains: [{ name: "VMM-NONE" }] });
     assert.strictEqual(detail(run(a), "ref:tenants.application_profiles.endpoint_groups.vmware_vmm_domains").length, 1);
   });
+  // FEX・Spine・L3Out の章
+  test("access: a FEX port is not confused with the leaf port of the same number (new mode)", () => {
+    const A = require(path.join(ROOT, "src/access.js"));
+    const a = base();
+    a.access_policies.leaf_interface_policy_groups.push({ name: "PG-FEX", aaep: "A-SRV" });
+    a.interface_policies.nodes[0].interfaces.push({ port: 49, fex_id: 101 }, { port: 5, policy_group: "PG-WAN" });
+    a.interface_policies.nodes[0].fexes = [{ id: 101, interfaces: [{ port: 5, policy_group: "PG-FEX" }] }];
+    const idx = A.portIndex(a, "new");
+    assert.deepStrictEqual(idx.lookup("101", 1, 5, "101").map((e) => e.pg), ["PG-FEX"]);
+    assert.deepStrictEqual(idx.lookup("101", 1, 5).map((e) => e.pg), ["PG-WAN"]);
+    a.tenants[0].application_profiles[0].endpoint_groups.push({ name: "E", physical_domains: ["PD"], static_ports: [{ node_id: 101, fex_id: 101, port: 5, vlan: 150 }] });
+    assert.deepStrictEqual(detail(run(a), "sp-aaep"), []);
+    const r = G.resolve(a, "access", G.starts(a, "access")[0].key, { ports: idx });
+    assert.strictEqual(r.intf.items[0].label, "Node 101 FEX 101 eth1/5");
+    assert.ok(r.intf.items[0].lines.includes("FEX 101 uplink: eth1/49"));
+    assert.strictEqual(r.pg.items[0].label, "PG-FEX");
+  });
+  test("access: FEX ports in manual mode come from fex_interface_profiles via the leaf selector", () => {
+    const A = require(path.join(ROOT, "src/access.js"));
+    const a = manual();
+    a.access_policies.leaf_interface_profiles[0].selectors.push({ name: "TO-FEX", fex_id: 101, fex_profile: "FEXP", port_blocks: [{ name: "U", from_port: 49, to_port: 49 }] });
+    a.access_policies.fex_interface_profiles = [{ name: "FEXP", selectors: [{ name: "H", policy_group: "PG-SRV", port_blocks: [{ name: "B", from_port: 1, to_port: 10 }] }] }];
+    const idx = A.portIndex(a, "manual");
+    assert.deepStrictEqual(idx.lookup("101", 1, 5, "101").map((e) => e.pg), ["PG-SRV"]);
+    assert.strictEqual(idx.fexUplinks("101", "101")[0].port, "49");
+  });
+  test("access: spines follow their own mode (leaf auto, spine manual)", () => {
+    const A = require(path.join(ROOT, "src/access.js"));
+    const a = base(); delete a.new_interface_configuration; a.auto_generate_access_leaf_switch_interface_profiles = true;
+    a.node_policies.nodes.push({ id: 201, pod: 1, role: "spine" });
+    a.access_policies.spine_interface_policy_groups = [{ name: "SP-PG", aaep: "A-WAN" }];
+    a.access_policies.spine_interface_profiles = [{ name: "SIP", selectors: [{ name: "S", policy_group: "SP-PG", port_blocks: [{ name: "B", from_port: 1, to_port: 2 }] }] }];
+    a.access_policies.spine_switch_profiles = [{ name: "SSW", selectors: [{ name: "N", node_blocks: [{ name: "N", from: 201, to: 201 }] }], interface_profiles: ["SIP"] }];
+    a.interface_policies.nodes.push({ id: 201, interfaces: [{ port: 1, policy_group: "IGNORED" }] });
+    const modes = A.interfaceModes(a, model, null);
+    assert.deepStrictEqual(modes, { leaf: "auto", spine: "manual" });
+    const idx = A.portIndex(a, modes);
+    assert.deepStrictEqual(idx.lookup("201", 1, 1).map((e) => e.pg), ["SP-PG"]);
+    assert.deepStrictEqual(idx.lookup("101", 1, 1).map((e) => e.pg), ["PG-SRV"]);
+    assert.ok(detail(run(a), "if-ignored").some((d) => d.includes("201")));
+  });
+  test("guide: L3Out chapter traces a spine SVI to its L3 domain and VLAN pool", () => {
+    const a = base();
+    a.node_policies.nodes.push({ id: 201, pod: 1, role: "spine" });
+    a.access_policies.spine_interface_policy_groups = [{ name: "SP-PG", aaep: "A-WAN" }];
+    a.interface_policies.nodes.push({ id: 201, interfaces: [{ port: 1, policy_group: "SP-PG" }] });
+    a.tenants[0].l3outs.push({ name: "IPN", domain: "RD", node_profiles: [{ name: "NP", nodes: [{ node_id: 201, router_id: "192.0.2.201" }],
+      interface_profiles: [{ name: "IF", interfaces: [{ node_id: 201, port: 1, vlan: 4, ip: "192.0.2.1/30" }, { node_id: 201, port: 1, vlan: 3001, ip: "192.0.2.5/30" }] }] }] });
+    const st = G.starts(a, "l3out");
+    assert.strictEqual(st.length, 2);
+    const r1 = G.resolve(a, "l3out", st[0].key, {}), r2 = G.resolve(a, "l3out", st[1].key, {});
+    assert.strictEqual(r1.pg.items[0].label, "SP-PG"); assert.strictEqual(r1.rdom.status, "ok");
+    assert.strictEqual(r1.pool.status, "ng"); assert.strictEqual(r2.pool.status, "ok");
+    assert.strictEqual(r1.lif.items[0].label, "サブインターフェース 192.0.2.1/30");
+  });
+  test("guide: L3Out whose port AAEP lacks the L3 domain is shown as a problem", () => {
+    const a = base();
+    a.tenants[0].l3outs.push({ name: "L", domain: "RD", node_profiles: [{ name: "NP", nodes: [{ node_id: 101 }], interface_profiles: [{ name: "IF", interfaces: [{ node_id: 101, port: 1, ip: "192.0.2.9/30" }] }] }] });
+    const r = G.resolve(a, "l3out", G.starts(a, "l3out")[0].key, {});
+    assert.strictEqual(r.rdom.status, "ng"); assert.strictEqual(r.pool.status, "na");
+  });
   test("issues: vPC with reversed node order is the same path", () => {
     const c = issues.checks.find((x) => x.id === "sp-dup");
     assert.ok(c.detail.some((d) => d.includes("Node101-102")));

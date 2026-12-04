@@ -401,7 +401,7 @@
       ${i === gd.step ? `<p>${esc(s.text)}</p><code>${esc(s.yaml)}</code>` : ""}</li>`).join("");
     $("gdPos").textContent = `${gd.step + 1} / ${def.steps.length}`;
     const A = window.OMP.access, ud = sample ? null : lastDefaults;
-    const ctx = { ports: A.portIndex(data, A.interfaceMode(data, model, ud)), autoPodProfiles: A.podProfilesAuto(data, model, ud) };
+    const ctx = { ports: A.portIndex(data, A.interfaceModes(data, model, ud)), autoPodProfiles: A.podProfilesAuto(data, model, ud) };
     const resolved = gd.start ? G.resolve(data, ch, gd.start, ctx) : null;
     $("gdArea").innerHTML = G.renderSvg(ch, gd.step, resolved);
     const of = (st) => (resolved ? Object.entries(resolved).filter(([, r]) => r.status === st).map(([k]) => def.boxes[k].title) : []);
