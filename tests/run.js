@@ -34,7 +34,7 @@ function load(dir, model) {
   }
   const comb = N.combine(docs, (mp, it, i) => model.label(mp, it, i));
   const built = S.buildSheets(comb.apic, model, comb.defaults, {});
-  const checks = C.checkAll(comb.apic, model, comb.events, built.unknown);
+  const checks = C.checkAll(comb.apic, model, comb.events, built.unknown, comb.defaults);
   return { comb, sheets: built.sheets, unknown: built.unknown, checks };
 }
 const sheet = (r, p) => r.sheets.find((s) => s.path === p);
@@ -56,7 +56,7 @@ for (const catalog of catalogs) {
     for (const r of overrides.references) {
       const i = r.from.lastIndexOf(".");
       const p = r.from.slice(0, i), a = r.from.slice(i + 1);
-      if (!model.node(p) || !(a in model.attrs(p))) bad.push(`from ${r.from}`);
+      if (!model.node(p) || !(a in model.attrs(p) || model.node(r.from))) bad.push(`from ${r.from}`);
       for (const t of [].concat(r.to)) if (!model.isList(t)) bad.push(`to ${t}`);
     }
     assert.deepStrictEqual(bad, []);
@@ -87,6 +87,10 @@ for (const catalog of catalogs) {
   test("yaml: core schema keeps yes/no and dates as strings", () => {
     const [d] = N.parseYaml("a: yes\nb: 2024-01-01\nc: 0x10\n", yaml);
     assert.strictEqual(d.a, "yes"); assert.strictEqual(d.b, "2024-01-01");
+  });
+  test("yaml: anchors and merge keys (<<) are resolved like NaC does", () => {
+    const [d] = N.parseYaml("b: &b {vrf: V1, unicast_routing: false}\nx:\n  <<: *b\n  name: BD1\n", yaml);
+    assert.deepStrictEqual(d.x, { vrf: "V1", unicast_routing: false, name: "BD1" });
   });
   test("yaml: syntax error carries the line", () => {
     assert.throws(() => N.parseYaml("a: [1,\n", yaml), (e) => !!e.where);
@@ -300,6 +304,7 @@ for (const catalog of catalogs) {
   for (const id of expectIds) test(`issues: ${id} is detected`, () => assert.ok(ids.has(id), [...ids].join(", ")));
   // Access Policy との突き合わせ（VMM・L3Out・Static Endpoint・ポート単位の VLAN スコープ）
   const base = () => ({
+    new_interface_configuration: true,
     node_policies: { nodes: [{ id: 101, pod: 1 }, { id: 102, pod: 1 }] },
     access_policies: {
       vlan_pools: [{ name: "P-PHY", ranges: [{ from: 100, to: 199 }] }, { name: "P-VMM", ranges: [{ from: 1000, to: 1099 }] }, { name: "P-L3", ranges: [{ from: 3000, to: 3009 }] }],
@@ -360,6 +365,59 @@ for (const catalog of catalogs) {
     const built = S.buildSheets(issues.comb.apic, m2, issues.comb.defaults, {});
     assert.ok(!built.unknown.some((u) => u.attr === "typo_attribute"));
     assert.ok(issues.unknown.some((u) => u.attr === "typo_attribute"));
+  });
+  // NaC の書き方の違い（インターフェースの書き場所・Pod Profile の自動作成）
+  const manual = () => {
+    const a = base(); delete a.new_interface_configuration; a.interface_policies = { nodes: [] };
+    a.access_policies.leaf_interface_profiles = [{ name: "IFP-101", selectors: [{ name: "SRV", policy_group: "PG-SRV", port_blocks: [{ name: "B1", from_port: 1, to_port: 4 }] }] }];
+    a.access_policies.leaf_switch_profiles = [{ name: "SW-101", selectors: [{ name: "S", node_blocks: [{ name: "N", from: 101, to: 101 }] }], interface_profiles: ["IFP-101"] }];
+    return a;
+  };
+  test("access: manual mode reads ports from leaf_switch_profiles / leaf_interface_profiles", () => {
+    const A = require(path.join(ROOT, "src/access.js"));
+    const a = manual();
+    assert.strictEqual(A.interfaceMode(a, model, null), "manual");
+    const idx = A.portIndex(a, "manual");
+    assert.deepStrictEqual(idx.lookup("101", 1, 3).map((e) => e.pg), ["PG-SRV"]);
+    assert.deepStrictEqual(idx.lookup("102", 1, 3), []);
+    a.tenants[0].application_profiles[0].endpoint_groups.push({ name: "E", physical_domains: ["PD"], static_ports: [{ node_id: 101, port: 3, vlan: 150 }] });
+    const r = G.resolve(a, "access", G.starts(a, "access")[0].key, { ports: idx });
+    assert.strictEqual(r.intf.status, "ok"); assert.strictEqual(r.pg.items[0].label, "PG-SRV"); assert.ok(r.intf_box);
+  });
+  test("access: auto_generate_switch_pod_profiles uses interface_policies like new_interface_configuration", () => {
+    const A = require(path.join(ROOT, "src/access.js"));
+    const a = base(); delete a.new_interface_configuration; a.auto_generate_switch_pod_profiles = true;
+    assert.strictEqual(A.interfaceMode(a, model, null), "auto");
+    assert.deepStrictEqual(A.portIndex(a, "auto").lookup("101", 1, 1).map((e) => e.pg), ["PG-SRV"]);
+  });
+  test("checks: interface_policies written but not used by NaC (manual mode) is reported", () => {
+    const a = base(); delete a.new_interface_configuration;
+    assert.ok(detail(run(a), "if-ignored").length === 2);
+    assert.deepStrictEqual(detail(run(base()), "if-ignored"), []);
+  });
+  test("checks: defaults.nac.yaml can switch the interface mode", () => {
+    const a = base(); delete a.new_interface_configuration;
+    const r = C.checkAll(a, model, { conflicts: [], duplicates: [], scalarDuplicates: [], shapes: [] }, [], { apic: { new_interface_configuration: true } });
+    assert.deepStrictEqual(detail(r, "if-ignored"), []);
+  });
+  test("guide: auto pod profiles take the policy group from pods[].policy", () => {
+    const a = { auto_generate_pod_profiles: true, pod_policies: { pods: [{ id: 1, policy: "PPG" }] }, fabric_policies: { pod_policy_groups: [{ name: "PPG", date_time_policy: "DT" }], pod_policies: { date_time_policies: [{ name: "DT" }] } } };
+    const r = G.resolve(a, "fabric", G.starts(a, "fabric")[0].key, { autoPodProfiles: true });
+    assert.strictEqual(r.prof.status, "auto"); assert.strictEqual(r.podpg.status, "ok"); assert.strictEqual(r.ntp.status, "ok");
+  });
+  test("checks: APIC built-in objects (infra overlay-1, mgmt inb/oob) are not missing references", () => {
+    const a = { tenants: [{ name: "infra", vrfs: [], l3outs: [{ name: "IPN", vrf: "overlay-1" }] }, { name: "mgmt", vrfs: [{ name: "x" }], bridge_domains: [{ name: "inb", vrf: "inb" }] }] };
+    const r = run(a);
+    assert.ok(!r.some((c) => c.id.startsWith("ref:")), JSON.stringify(r.map((c) => c.detail)));
+  });
+  test("checks: duplicate keys are found when a key attribute is omitted (module defaults to 1)", () => {
+    const a = base(); a.interface_policies.nodes[0].interfaces.push({ port: 1, module: 1, policy_group: "PG-WAN" });
+    assert.ok(detail(run(a), "dup-key").some((d) => d.includes("interfaces[")), JSON.stringify(detail(run(a), "dup-key")));
+    assert.deepStrictEqual(detail(run(base()), "dup-key"), []);
+  });
+  test("checks: references given as {name: …} objects (vmware_vmm_domains) are checked", () => {
+    const a = base(); a.tenants[0].application_profiles[0].endpoint_groups.push({ name: "E", vmware_vmm_domains: [{ name: "VMM-NONE" }] });
+    assert.strictEqual(detail(run(a), "ref:tenants.application_profiles.endpoint_groups.vmware_vmm_domains").length, 1);
   });
   test("issues: vPC with reversed node order is the same path", () => {
     const c = issues.checks.find((x) => x.id === "sp-dup");

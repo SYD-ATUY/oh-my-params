@@ -124,6 +124,8 @@ references:
   - { from: tenants.application_profiles.endpoint_groups.contracts.providers, to: tenants.contracts, scope: tenant }
   - { from: tenants.application_profiles.endpoint_groups.contracts.consumers, to: tenants.contracts, scope: tenant }
   - { from: tenants.application_profiles.endpoint_groups.physical_domains, to: access_policies.physical_domains, scope: global }
+  - { from: tenants.application_profiles.endpoint_groups.vmware_vmm_domains, to: fabric_policies.vmware_vmm_domains, scope: global }
+  - { from: tenants.application_profiles.endpoint_groups.static_ports.channel, to: [access_policies.leaf_interface_policy_groups, access_policies.spine_interface_policy_groups], scope: global }
   - { from: tenants.l3outs.vrf, to: tenants.vrfs, scope: tenant }
   - { from: tenants.l3outs.domain, to: access_policies.routed_domains, scope: global }
   - { from: tenants.l3outs.external_endpoint_groups.contracts.providers, to: tenants.contracts, scope: tenant }
@@ -133,6 +135,14 @@ references:
   - { from: access_policies.routed_domains.vlan_pool, to: access_policies.vlan_pools, scope: global }
   - { from: access_policies.aaeps.physical_domains, to: access_policies.physical_domains, scope: global }
   - { from: access_policies.aaeps.routed_domains, to: access_policies.routed_domains, scope: global }
+  - { from: access_policies.aaeps.vmware_vmm_domains, to: fabric_policies.vmware_vmm_domains, scope: global }
+  - { from: fabric_policies.vmware_vmm_domains.vlan_pool, to: access_policies.vlan_pools, scope: global }
+  - { from: access_policies.leaf_switch_profiles.interface_profiles, to: access_policies.leaf_interface_profiles, scope: global }
+  - { from: access_policies.leaf_interface_profiles.selectors.policy_group, to: [access_policies.leaf_interface_policy_groups], scope: global }
+  - { from: fabric_policies.pod_profiles.selectors.policy, to: fabric_policies.pod_policy_groups, scope: global }
+  - { from: pod_policies.pods.policy, to: fabric_policies.pod_policy_groups, scope: global }
+  - { from: fabric_policies.pod_policy_groups.date_time_policy, to: fabric_policies.pod_policies.date_time_policies, scope: global }
+  - { from: fabric_policies.pod_policy_groups.snmp_policy, to: fabric_policies.pod_policies.snmp_policies, scope: global }
   - { from: access_policies.leaf_interface_policy_groups.aaep, to: access_policies.aaeps, scope: global }
   - { from: interface_policies.nodes.interfaces.policy_group, to: [access_policies.leaf_interface_policy_groups, access_policies.spine_interface_policy_groups], scope: global }
 
@@ -140,6 +150,6 @@ references:
 builtin_objects:
   tenants.filters: [default, arp, est, icmp]
   tenants.contracts: [default]
-  tenants.vrfs: [default, copy]
-  tenants.bridge_domains: [default]
+  tenants.vrfs: [default, copy, overlay-1, inb, oob]
+  tenants.bridge_domains: [default, inb]
   tenants.l3outs: []

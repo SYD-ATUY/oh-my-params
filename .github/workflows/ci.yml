@@ -17,6 +17,11 @@ jobs:
         with: { python-version: "3.12" }
       - run: pip install pyyaml
       - run: node tests/run.js
+      - name: Smoke test on the official NaC examples
+        run: |
+          git clone --depth 1 https://github.com/netascode/nac-aci-comprehensive-example /tmp/ex-comp
+          git clone --depth 1 https://github.com/netascode/nac-aci-simple-example /tmp/ex-simple
+          node tests/smoke.js /tmp/ex-comp/data /tmp/ex-simple/data
       - run: python3 tests/check_public.py
       - run: python3 build.py
       - uses: actions/upload-artifact@v4

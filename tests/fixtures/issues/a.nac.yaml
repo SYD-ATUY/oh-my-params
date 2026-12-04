@@ -1,5 +1,6 @@
 # Data with intentional problems, for the checks tests. Invented names only.
 apic:
+  new_interface_configuration: true
   node_policies:
     nodes:
       - { id: 101, pod: 1, role: leaf }

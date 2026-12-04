@@ -6,6 +6,7 @@
 (function (root) {
   "use strict";
   const N = typeof require !== "undefined" && typeof module !== "undefined" ? require("./nac.js") : root.OMP.nac;
+  const A = typeof require !== "undefined" && typeof module !== "undefined" ? require("./access.js") : root.OMP.access;
   const { isMap } = N;
   const arr = (v) => (Array.isArray(v) ? v : v === undefined || v === null ? [] : [v]);
 
@@ -29,7 +30,7 @@
     rec(apic, 0, { where: "" });
   }
 
-  function checkAll(apic, model, events, unknown) {
+  function checkAll(apic, model, events, unknown, userDefaults) {
     const out = [];
     const add = (level, id, title, detail) => { if (detail === null || detail.length) out.push({ level, id, title: detail && detail.length ? `${title}（${detail.length} 件）` : title, detail: detail || [] }); };
 
@@ -54,10 +55,13 @@
           const keys = (model.ov.keys && model.ov.keys[p]) || (n && !n.key_guessed && n.key) || null;
           if (keys && p !== "tenants.application_profiles.endpoint_groups.static_ports") {
             const seen = new Map();
+            // 省いたキー属性は既定値（無ければ「未指定」）として比べる。
+            // 例：interfaces のキー [module, port] で module を省くと 1 として扱う（NaC と同じ）
+            const dflt = keys.map((kk) => { const d = model.defaultOf(p, kk, null); return d ? String(d.v) : "\u0000"; });
             v.forEach((x, i) => {
-              if (!isMap(x) || keys.some((kk) => x[kk] === undefined)) return;
-              const id = keys.map((kk) => String(x[kk])).join("/");
-              if (seen.has(id)) dupKeys.push(`${where ? where + "." : ""}${k}[${id}]`);
+              if (!isMap(x) || keys.every((kk) => x[kk] === undefined)) return;
+              const id = keys.map((kk, j) => (x[kk] === undefined || x[kk] === null ? dflt[j] : String(x[kk]))).join("/");
+              if (seen.has(id)) dupKeys.push(`${where ? where + "." : ""}${k}[${model.label(p, x, i)}]`);
               else seen.set(id, i);
             });
           }
@@ -87,7 +91,9 @@
       const missing = [];
       each(apic, srcPath, (x, ctx) => {
         if (!isMap(x)) return;
-        for (const v of arr(x[attr])) {
+        for (const raw of arr(x[attr])) {
+          // 参照が { name: … } の形のもの（vmware_vmm_domains など）は name で比べる
+          const v = isMap(raw) ? raw.name : raw;
           if (v === undefined || v === null || isMap(v)) continue;
           const name = String(v);
           const ok = ref.scope === "tenant"
@@ -103,8 +109,15 @@
       add("warn", `ref:${ref.from}`, `${srcPath.split(".").pop()}.${attr} が参照する ${tLabel} がデータ内に見つかりません`, missing);
     }
 
-    // ---------- Static Port ----------
-    out.push(...checkStaticPorts(apic, model));
+    // ---------- Static Port など ----------
+    const mode = A.interfaceMode(apic, model, userDefaults);
+    out.push(...checkStaticPorts(apic, model, A.portIndex(apic, mode)));
+    // interface_policies.nodes は、new_interface_configuration か auto_generate_* が true のときだけ NaC が使う
+    if (mode === "manual") {
+      const ignored = [];
+      each(apic, "interface_policies.nodes", (n) => { if (isMap(n) && arr(n.interfaces).length) ignored.push(`Node ${n.id}：interfaces ${arr(n.interfaces).length} 件`); });
+      add("warn", "if-ignored", "interface_policies.nodes にポートの設定がありますが、new_interface_configuration も auto_generate_switch_pod_profiles（auto_generate_access_leaf_switch_interface_profiles）も false のため、NaC はこの設定を使いません", ignored);
+    }
 
     // ---------- カタログに無い属性 ----------
     add("info", "unknown-attr", `nac-aci ${model.version} のモデル一覧に無い属性です（タイプミスの可能性があります。一覧の抽出漏れの場合もあります）`,
@@ -117,14 +130,19 @@
    * VLAN が使えるのは「EPG（L3Out）のドメイン」かつ「ポートの AAEP にあるドメイン」の VLAN Pool の範囲。
    * データに無い部分（ドメイン・Pool・PG・AAEP）がある組は判定しない（別ファイルの可能性があるため）。
    */
-  function checkStaticPorts(apic, model) {
+  function checkStaticPorts(apic, model, ports) {
     const out = [];
     const add = (level, id, title, detail) => { if (detail.length) out.push({ level, id, title: `${title}（${detail.length} 件）`, detail }); };
     // node_id → pod（node_policies から。pod_id を省くと NaC はここから補う）
     const podOf = new Map();
     each(apic, "node_policies.nodes", (n) => { if (isMap(n) && n.id !== undefined) podOf.set(String(n.id), n.pod !== undefined ? String(n.pod) : "1"); });
     const pools = new Map();
-    each(apic, "access_policies.vlan_pools", (p) => { if (isMap(p)) pools.set(String(p.name), arr(p.ranges).filter(isMap).map((r) => [Number(r.from), Number(r.to !== undefined ? r.to : r.from)])); });
+    // 数値にできない範囲がある Pool は判定に使わない（誤って「範囲外」と出さないため）
+    each(apic, "access_policies.vlan_pools", (p) => {
+      if (!isMap(p)) return;
+      const rs = arr(p.ranges).filter(isMap).map((r) => [Number(r.from), Number(r.to !== undefined ? r.to : r.from)]);
+      if (rs.every(([a, b]) => isFinite(a) && isFinite(b))) pools.set(String(p.name), rs);
+    });
     // ドメイン名 → VLAN Pool（物理・L3・VMware VMM）
     const domPool = new Map();
     for (const t of ["access_policies.physical_domains", "access_policies.routed_domains", "fabric_policies.vmware_vmm_domains"]) {
@@ -139,11 +157,6 @@
     // VLAN スコープがポート単位（portlocal）の L2 ポリシー
     const portLocal = new Set();
     each(apic, "access_policies.interface_policies.l2_policies", (l) => { if (isMap(l) && String(l.vlan_scope) === "portlocal") portLocal.add(String(l.name)); });
-    const portPg = new Map();
-    each(apic, "interface_policies.nodes", (n) => {
-      if (!isMap(n)) return;
-      for (const i of arr(n.interfaces).filter(isMap)) if (i.policy_group !== undefined) portPg.set(`${n.id}|${i.module !== undefined ? i.module : 1}|${i.port}`, String(i.policy_group));
-    });
     const inPool = (vlan, pool) => (pools.get(pool) || []).some(([a, b]) => vlan >= a && vlan <= b);
 
     // パスの正規化：vPC のノード順をそろえ、pod_id を補う
@@ -154,7 +167,7 @@
       const mod = p.module !== undefined ? p.module : 1;
       const intf = p.channel !== undefined ? `PG ${p.channel}` : `eth${mod}/${p.port}${p.sub_port !== undefined ? "/" + p.sub_port : ""}`;
       // ポートの PG：vPC・PC は channel がそのまま PG 名。単ポートは各ノードの interface_policies から（どれか 1 台で見つかれば使う）
-      const pgs = p.channel !== undefined ? [String(p.channel)] : [...new Set(nodes.map((n) => portPg.get(`${n}|${mod}|${p.port}`)).filter(Boolean))];
+      const pgs = p.channel !== undefined ? [String(p.channel)] : [...new Set(nodes.flatMap((n) => ports.lookup(n, mod, p.port).map((e) => e.pg)))];
       return { nodes, pod, key: [pod, nodes.join("-"), fex, intf].join("|"), label: `Pod${pod} Node${nodes.join("-")}${fex ? " FEX" + fex : ""} ${intf}`, pgs };
     };
 
@@ -172,6 +185,7 @@
       const usable = aaeps.length ? doms.filter((d) => aaeps.some((a) => aaepDoms.get(a).has(d))) : doms;
       if (!usable.length || !usable.every((d) => pools.has(domPool.get(d)))) return;
       const vlan = Number(vlanRaw);
+      if (!isFinite(vlan)) return;
       const ps = [...new Set(usable.map((d) => domPool.get(d)))];
       if (!ps.some((pl) => inPool(vlan, pl))) outOfPool.push(`${kind} ${where}：${path.label} VLAN ${vlanRaw}（${usable.join("、")} → ${ps.join("、")}）`);
     }

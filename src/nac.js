@@ -29,7 +29,8 @@
 
   function schemaFor(yaml) {
     const types = TAGS.map((t) => new yaml.Type(t, { kind: "scalar", construct: (d) => new Tag(t, d === null ? "" : d) }));
-    return yaml.CORE_SCHEMA.extend(types);
+    // マージキー（<<: *anchor）は NaC（Go の yaml・Python の ruamel）が受け付けるので、こちらも受け付ける
+    return yaml.CORE_SCHEMA.extend({ implicit: yaml.types && yaml.types.merge ? [yaml.types.merge] : [], explicit: types });
   }
 
   // YAML 1.2 CORE スキーマで読む（yes/no・日付らしい値を文字列のまま残すため）。"---" 区切りの複数文書に対応。

@@ -17,6 +17,13 @@ Rewrite. The viewer is generated from a catalog of the nac-aci data model instea
 - Binding checks cover static endpoints and L3Out interfaces, VMware VMM domains, only domains on the port's
   AAEP make a VLAN valid, port-local VLAN scope is honoured, PG lookup on every node of a single port, leaf VLAN
   reuse explained by one path conflict is not repeated; `extra_attrs` in overrides for catalog gaps
+- Not tied to one way of writing NaC: port → policy group is read from interface_policies (new_interface_configuration
+  or auto_generate_*) or from leaf_switch_profiles / leaf_interface_profiles; auto-generated pod profiles use pods[].policy;
+  a check reports interface_policies that NaC would ignore; flags can come from defaults.nac.yaml
+- YAML merge keys (<<) and anchors; VLAN pools with non-numeric ranges are not used for judging
+- More references (VMM domains, static port channel → PG, profiles, pod policy groups) and APIC built-ins (overlay-1, inb, oob)
+- Duplicate keys found when a key attribute is omitted (its default is used)
+- Smoke test on the official nac-aci examples in CI
 - Excel: numbers as numbers, table of contents grouped by tab, data-model path on each sheet, tool and catalog version on the cover
 - Logical diagram per tenant (VRF → BD → EPG, contracts, L3Out / External EPG): fixed columns, SVG in the browser,
   PNG sheet per tenant in Excel, click a box to jump to its row; contracts used by many EPGs shown as text instead of lines

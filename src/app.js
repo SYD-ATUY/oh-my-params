@@ -150,7 +150,7 @@
   });
 
   // ---------- 変換 ----------
-  let sheets = [], checks = [], notes = [], apic = {};
+  let sheets = [], checks = [], notes = [], apic = {}, lastDefaults = {};
   const view = store.get("view", { tab: "tenant", group: "", sheet: "" });
   let filterText = "";
 
@@ -159,10 +159,10 @@
     if (!model) { setState("err", "NO CATALOG"); return; }
     const docs = sources.filter((s) => !s.error).flatMap((s) => s.docs.map((doc) => ({ doc, source: s.name })));
     const comb = N.combine(docs, (mp, item, i) => model.label(mp, item, i));
-    apic = comb.apic;
+    apic = comb.apic; lastDefaults = comb.defaults;
     const built = S.buildSheets(comb.apic, model, comb.defaults, { mask: opts.mask !== false, defaultColumns: opts.defaults !== false });
     sheets = built.sheets.concat(S.auxSheets(comb.defaults, comb.other, { mask: opts.mask !== false }, model));
-    checks = K.checkAll(comb.apic, model, comb.events, built.unknown);
+    checks = K.checkAll(comb.apic, model, comb.events, built.unknown, comb.defaults);
     notes = comb.otherKeys.length ? [`apic 以外の最上位キーは Other タブに出しています：${comb.otherKeys.join(", ")}`] : [];
     const total = sheets.reduce((n, s) => n + s.rows.length, 0);
     $("hdrFiles").textContent = `${sources.length} files`;
@@ -372,7 +372,8 @@
   const gd = store.get("guide", { chapter: "access", step: 0, start: "" });
   let gdQuery = "";
   let gdBox = "";
-  function guideApic() { return Array.isArray(apic.tenants) || apic.access_policies || apic.fabric_policies ? { data: apic, sample: false } : { data: sampleData(), sample: true }; }
+  // apic: に何か書かれていれば、読み込んだデータを使う（tenants が無いデータでも）
+  function guideApic() { return Object.keys(apic || {}).length ? { data: apic, sample: false } : { data: sampleData(), sample: true }; }
   function renderGuide() {
     const ch = G.CHAPTERS[gd.chapter] ? gd.chapter : (gd.chapter = "access");
     const def = G.CHAPTERS[ch];
@@ -399,8 +400,8 @@
       <span class="n">${i + 1}</span><span class="h">${esc(s.head)}</span>
       ${i === gd.step ? `<p>${esc(s.text)}</p><code>${esc(s.yaml)}</code>` : ""}</li>`).join("");
     $("gdPos").textContent = `${gd.step + 1} / ${def.steps.length}`;
-    const ctx = { newInterface: data.new_interface_configuration !== undefined ? data.new_interface_configuration === true : !!(model && model.defaultOf("", "new_interface_configuration", null) || {}).v,
-      autoPodProfiles: data.auto_generate_pod_profiles === true };
+    const A = window.OMP.access, ud = sample ? null : lastDefaults;
+    const ctx = { ports: A.portIndex(data, A.interfaceMode(data, model, ud)), autoPodProfiles: A.podProfilesAuto(data, model, ud) };
     const resolved = gd.start ? G.resolve(data, ch, gd.start, ctx) : null;
     $("gdArea").innerHTML = G.renderSvg(ch, gd.step, resolved);
     const of = (st) => (resolved ? Object.entries(resolved).filter(([, r]) => r.status === st).map(([k]) => def.boxes[k].title) : []);
@@ -413,7 +414,8 @@
   function renderGuideInfo(resolved) {
     const def = G.CHAPTERS[gd.chapter];
     const id = gdBox && def.boxes[gdBox] ? gdBox : def.steps[gd.step].show[0];
-    const b = def.boxes[id], r = resolved && resolved[id];
+    const r = resolved && resolved[id];
+    const b = Object.assign({}, def.boxes[id], (resolved && resolved[id + "_box"]) || {});
     const label = { ok: "データにあり", missing: "参照しているが定義が見つからない", ng: "定義はあるが条件を満たさない", unloaded: "参照先のデータを読み込んでいない（別ファイルの可能性）", absent: "設定なし", na: "この起点では関係しない", auto: "NaC が自動で作成" };
     const sheet = b.sheet && sheets.find((x) => x.id === b.sheet);
     $("gdInfo").innerHTML = `<table>

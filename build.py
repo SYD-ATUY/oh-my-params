@@ -13,7 +13,7 @@ from pathlib import Path
 import yaml
 
 ROOT = Path(__file__).resolve().parent
-SCRIPTS = ["src/nac.js", "src/model.js", "src/sheets.js", "src/checks.js", "src/diagram.js", "src/guide.js", "src/xlsx.js", "src/app.js"]
+SCRIPTS = ["src/nac.js", "src/model.js", "src/sheets.js", "src/access.js", "src/checks.js", "src/diagram.js", "src/guide.js", "src/xlsx.js", "src/app.js"]
 VENDOR = ["vendor/js-yaml.min.js", "vendor/exceljs.min.js"]
 
 

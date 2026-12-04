@@ -73,6 +73,7 @@ dist/oh-my-params-nac-aci.html    viewer: one sheet per list, parent keys as lea
 ```sh
 python3 -m pip install pyyaml
 node tests/run.js                 # tests (no npm packages needed)
+node tests/smoke.js DIR...        # smoke test on real NaC data (CI: the official nac-aci examples)
 python3 tests/check_public.py     # no site data in tracked files
 python3 build.py                  # -> dist/oh-my-params-nac-aci.html
 ```
@@ -118,8 +119,10 @@ ln -s ../../scripts/pre-commit .git/hooks/pre-commit
   `catalog/overrides.yaml`, or improve `catalog/extract.py`.
 - `name_suffix` is shown as an extra *name (APIC)* column for the object itself; references are not suffixed.
 - Defaults are shown for every row; a few defaults apply only under conditions the viewer does not model.
-- Guide: APIC GUI locations assume APIC 6.0 and have not all been checked on a live APIC. Interfaces configured
-  the old way (`new_interface_configuration: false`, leaf interface profiles) are not traced yet.
+- Guide: APIC GUI locations assume APIC 6.0 and have not all been checked on a live APIC.
+- Where port settings live depends on `new_interface_configuration` / `auto_generate_*` (interface_policies)
+  or neither (access_policies.leaf_switch_profiles + leaf_interface_profiles); both are read. Spine interface
+  profiles and FEX profiles are not traced in the guide.
 - The diagram covers application EPGs. uSeg EPGs, ESGs, service graphs and L4-L7 devices are not drawn yet.
   Contracts used by more than 8 EPGs are written inside the EPG boxes instead of drawn as lines.
 

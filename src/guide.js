@@ -38,8 +38,8 @@
       },
       edges: [["node", "intf"], ["intf", "pg"], ["pg", "pol"], ["vpc", "node"], ["pg", "aaep"], ["aaep", "dom"], ["dom", "pool"], ["epg", "dom"], ["epg", "sp"], ["sp", "intf", "ref"]],
       steps: [
-        { show: ["node"], head: "Leaf", yaml: "node_policies.nodes", text: "ID・名前・Pod を書きます。スイッチプロファイルは NaC が自動で作ります。" },
-        { show: ["intf"], head: "インターフェース", yaml: "interface_policies.nodes[].interfaces[]", text: "ポート番号と、使う Policy Group を書きます。" },
+        { show: ["node"], head: "Leaf", yaml: "node_policies.nodes", text: "ID・名前・Pod を書きます。" },
+        { show: ["intf"], head: "インターフェース", yaml: "interface_policies.nodes[].interfaces[]", text: "ポート番号と Policy Group を書きます。new_interface_configuration か auto_generate_* が false なら、leaf_switch_profiles と leaf_interface_profiles に書きます。" },
         { show: ["pg", "pol"], head: "Policy Group", yaml: "access_policies.leaf_interface_policy_groups", text: "LLDP・CDP・LACP などのポート設定を束ねます。vPC は type: vpc。" },
         { show: ["vpc"], head: "vPC 保護グループ", yaml: "node_policies.vpc_groups", text: "vPC を組む 2 台の Leaf。vPC の Static Port に必須です。" },
         { show: ["pool"], head: "VLAN Pool", yaml: "access_policies.vlan_pools", text: "使ってよい VLAN の範囲です。" },
@@ -126,7 +126,8 @@
   const R = (status, items, note) => ({ status, items: items || [], note: note || "" });
   // 参照先の一覧がデータに 1 件も無いときは「未読込」（別ファイルで管理していて読み込んでいないだけのことが多い。確認事項と同じ扱い）
   const missOr = (apic, ...paths) => (paths.some((p) => list(apic, p).length) ? "missing" : "unloaded");
-  const item = (label, lines) => ({ label: str(label), lines: (lines || []).filter((x) => x !== "" && x !== undefined) });
+  // 値の無い行（「tep_pool: 」など）は出さない
+  const item = (label, lines) => ({ label: str(label), lines: (lines || []).filter((x) => x !== "" && x !== undefined && !/:\s*$/.test(String(x))) });
 
   function findEpg(apic, tn, apn, en) {
     const t = byName(apic, "tenants", tn), ap = t && byName(t, "application_profiles", apn), e = ap && byName(ap, "endpoint_groups", en);
@@ -150,18 +151,16 @@
       out.vpc = g ? R("ok", [item(g.name, [`id: ${str(g.id)}`, `${g.switch_1} - ${g.switch_2}`])]) : R(missOr(apic, "node_policies.vpc_groups.groups"), [item(`Node ${nodes.join(" - ")}`, ["vpc_groups に組が無い"])]);
     } else out.vpc = R("na", [], "vPC ではないので不要");
     const mod = sp.module !== undefined ? sp.module : 1;
-    const ifs = [];
-    for (const n of list(apic, "interface_policies.nodes")) {
-      for (const i of list(n, "interfaces")) {
-        const hit = sp.channel !== undefined ? nodes.includes(str(n.id)) && str(i.policy_group) === str(sp.channel)
-          : str(n.id) === nodes[0] && str(i.port) === str(sp.port) && str(i.module !== undefined ? i.module : 1) === str(mod);
-        if (hit) ifs.push({ n, i });
-      }
-    }
-    const newIf = ctx.newInterface;
-    out.intf = ifs.length ? R("ok", ifs.map(({ n, i }) => item(`Node ${n.id} eth${i.module !== undefined ? i.module : 1}/${i.port}`, [`policy_group: ${str(i.policy_group)}`, str(i.description)])))
-      : R(newIf ? missOr(apic, "interface_policies.nodes") : "absent", [], newIf ? (sp.channel !== undefined ? `PG ${sp.channel} を使うインターフェースが interface_policies に無い` : "このポートが interface_policies に無い") : "new_interface_configuration が false：leaf_interface_profiles 側の設定（ガイドは未対応）");
-    const pgName = sp.channel !== undefined ? str(sp.channel) : ifs.length ? str(ifs[0].i.policy_group) : "";
+    // ポートと PG の対応は、NaC の書き方（new / auto / manual）で書く場所が違う（access.js）
+    const ports = ctx.ports;
+    const ifs = sp.channel !== undefined ? ports.byPg(sp.channel, nodes) : nodes.flatMap((n) => ports.lookup(n, mod, sp.port));
+    const manual = ports.mode === "manual";
+    if (manual) out.intf_box = { title: "Interface Profile / Selector", yaml: "access_policies.leaf_switch_profiles → leaf_interface_profiles", sheet: "access_policies.leaf_interface_profiles.selectors",
+      gui: "Fabric > Access Policies > Switches > Leaf Switches > Profiles ／ Interfaces > Leaf Interfaces > Profiles" };
+    const src = manual ? "access_policies.leaf_interface_profiles" : "interface_policies.nodes";
+    out.intf = ifs.length ? R("ok", ifs.map((e) => item(`Node ${e.node} eth${e.module}/${e.port}`, [`policy_group: ${e.pg}`, e.where])))
+      : R(missOr(apic, manual ? "access_policies.leaf_interface_profiles" : "interface_policies.nodes"), [], sp.channel !== undefined ? `PG ${sp.channel} を使うポートが ${src} に無い` : `このポートが ${src} に無い`);
+    const pgName = sp.channel !== undefined ? str(sp.channel) : ifs.length ? ifs[0].pg : "";
     const pg = pgName && (byName(apic, "access_policies.leaf_interface_policy_groups", pgName) || byName(apic, "access_policies.spine_interface_policy_groups", pgName));
     out.pg = pg ? R("ok", [item(pg.name, [`type: ${str(pg.type || "access")}`, `aaep: ${str(pg.aaep)}`])]) : pgName ? R(missOr(apic, "access_policies.leaf_interface_policy_groups", "access_policies.spine_interface_policy_groups"), [item(pgName, ["policy group が無い"])]) : R("absent");
     const pols = pg ? ["link_level_policy", "cdp_policy", "lldp_policy", "port_channel_policy", "spanning_tree_policy", "mcp_policy"].filter((k) => pg[k] !== undefined).map((k) => item(`${k.replace(/_policy$/, "")}: ${pg[k]}`)) : [];
@@ -225,10 +224,14 @@
       const inBlock = list(s, "pod_blocks").some((b) => Number(podId) >= Number(b.from) && Number(podId) <= Number(b.to !== undefined ? b.to : b.from));
       if (!sel && (all || inBlock)) { sel = s; prof = p; }
     }
+    // auto_generate_(switch_)pod_profiles のときは、NaC が Pod ごとにプロファイルを作り、pods[].policy の Policy Group を当てる
+    const auto = ctx.autoPodProfiles && pod;
+    const pgRef = sel ? sel.policy : auto ? pod.policy : undefined;
     out.prof = sel ? R("ok", [item(`${prof.name} / ${sel.name}`, [`type: ${str(sel.type || "range")}`, `policy: ${str(sel.policy)}`])])
-      : ctx.autoPodProfiles ? R("auto", [], "auto_generate_pod_profiles：NaC が自動で作る") : R("absent", [], "この Pod に当たるセレクタが無い");
-    const pg = sel && sel.policy !== undefined ? byName(apic, "fabric_policies.pod_policy_groups", sel.policy) : null;
-    out.podpg = pg ? R("ok", [item(pg.name, [pg.date_time_policy ? `date_time: ${pg.date_time_policy}` : "", pg.snmp_policy ? `snmp: ${pg.snmp_policy}` : ""])]) : sel && sel.policy !== undefined ? R("missing", [item(sel.policy, ["pod_policy_groups に無い"])]) : R("absent");
+      : auto ? R("auto", [item(`Pod ${pod.id} 用（自動作成）`, [`policy: ${str(pod.policy)}（pods[].policy）`])], "auto_generate_pod_profiles または auto_generate_switch_pod_profiles")
+      : R("absent", [], "この Pod に当たるセレクタが無い");
+    const pg = pgRef !== undefined ? byName(apic, "fabric_policies.pod_policy_groups", pgRef) : null;
+    out.podpg = pg ? R("ok", [item(pg.name, [pg.date_time_policy ? `date_time: ${pg.date_time_policy}` : "", pg.snmp_policy ? `snmp: ${pg.snmp_policy}` : ""])]) : pgRef !== undefined ? R(missOr(apic, "fabric_policies.pod_policy_groups"), [item(pgRef, ["pod_policy_groups に無い"])]) : R("absent");
     const dt = pg && pg.date_time_policy !== undefined ? byName(apic, "fabric_policies.pod_policies.date_time_policies", pg.date_time_policy) : null;
     out.ntp = dt ? R("ok", [item(dt.name, list(dt, "ntp_servers").slice(0, 3).map((s) => `${str(s.hostname_ip)}${s.preferred ? " (preferred)" : ""}`))]) : pg && pg.date_time_policy !== undefined ? R("missing", [item(pg.date_time_policy, ["date_time_policies に無い"])]) : R("absent");
     const sn = pg && pg.snmp_policy !== undefined ? byName(apic, "fabric_policies.pod_policies.snmp_policies", pg.snmp_policy) : null;
@@ -278,14 +281,17 @@
       else d = `M${A.x + A.w / 2},${B.y > A.y ? A.y + A.h : A.y} L${A.x + A.w / 2},${B.y + B.h / 2} L${B.x > A.x ? B.x - 2 : B.x + B.w + 2},${B.y + B.h / 2}`;
       out.push(`<path d="${d}" fill="none" stroke="#7b8794" stroke-width="1.3"${kind === "ref" ? ` stroke-dasharray="4 3"` : ""} marker-end="url(#ga)"/>`);
     }
-    for (const [id, b] of Object.entries(ch.boxes)) {
+    for (let [id, b] of Object.entries(ch.boxes)) {
       if (!shown.has(id)) continue;
-      const p = pos(b), c = LAYER[b.layer];
       const r = resolved ? resolved[id] : null;
+      if (resolved && resolved[id + "_box"]) b = Object.assign({}, b, resolved[id + "_box"]);
+      const p = pos(b), c = LAYER[b.layer];
       const st = r ? r.status : "ok";
       const dashed = st !== "ok";
       const bad = st === "missing" || st === "ng";
-      const stroke = bad ? "#c92a2a" : c.stroke;
+      // 未設定・対象外・未読込は灰色（エラーと見間違えないように）
+      const quiet = st === "absent" || st === "na" || st === "unloaded";
+      const stroke = bad ? "#c92a2a" : quiet ? "#9aa5b1" : c.stroke;
       const fill = st === "na" || st === "absent" || st === "unloaded" ? "#f7f7f5" : c.fill;
       out.push(`<g class="gbox" data-box="${id}"><title>${esc(b.title)}\n${esc(b.yaml)}</title>`);
       out.push(`<rect x="${p.x}" y="${p.y}" width="${p.w}" height="${p.h}" rx="5" fill="${fill}" stroke="${stroke}" stroke-width="${fresh.has(id) ? 2.4 : 1}"${dashed ? ` stroke-dasharray="5 3"` : ""}/>`);
@@ -294,7 +300,7 @@
       if (r) {
         for (const it of r.items.slice(0, 2)) { lines.push([it.label, 12.5, true]); for (const l of it.lines.slice(0, it === r.items[0] && r.items.length === 1 ? 3 : 1)) lines.push([l, 10.5, false]); }
         if (r.items.length > 2) lines.push([`ほか ${r.items.length - 2} 件`, 10.5, false]);
-        if (!r.items.length) lines.push([{ missing: "定義が見つからない", ng: "問題あり", unloaded: "データ未読込", absent: "未設定", na: "対象外", auto: "NaC が自動作成" }[st] || "", 12, true]);
+        if (!r.items.length) lines.push([{ missing: "定義が見つからない", ng: "問題あり", unloaded: "データ未読込", auto: "NaC が自動作成", absent: "未設定", na: "対象外", auto: "NaC が自動作成" }[st] || "", 12, true]);
         if (r.note && !r.items.length) lines.push([r.note, 10, false]);
       }
       let y = p.y + 36;
@@ -309,7 +315,14 @@
     return out.join("\n");
   }
 
-  const api = { CHAPTERS, starts, renderSvg, resolve: (apic, chapterId, key, ctx) => CHAPTERS[chapterId].resolve(apic, key, ctx || {}) };
+  // ctx: { ports: access.portIndex(...), autoPodProfiles }。ports が無ければ new_interface_configuration として扱う
+  const A = typeof require !== "undefined" && typeof module !== "undefined" ? require("./access.js") : root.OMP.access;
+  function resolve(apic, chapterId, key, ctx) {
+    ctx = Object.assign({}, ctx || {});
+    if (!ctx.ports) ctx.ports = A.portIndex(apic, ctx.newInterface ? "new" : A.interfaceMode(apic, null, null));
+    return CHAPTERS[chapterId].resolve(apic, key, ctx);
+  }
+  const api = { CHAPTERS, starts, renderSvg, resolve };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else (root.OMP = root.OMP || {}).guide = api;
 })(typeof window !== "undefined" ? window : globalThis);
