@@ -23,6 +23,18 @@ parameter sheet (Excel), and review it in the browser.
   APIC GUI location, the YAML path and the sheet. Pick a static port, EPG, L3Out interface or pod and the chain is traced in
   your data; broken links (VLAN outside the pool, domain not in the AAEP, missing objects) are marked.
   Without data, an invented sample is used.
+- **Review a change before `terraform apply`.** Load the data before the change (e.g. the `main` branch) next
+  to the data after it. Sheets mark added / changed / removed rows (changed cells keep the old value), with a
+  "changes only" filter; checks show what the change breaks and what it fixes; the diagram outlines changed
+  objects; Excel gets a change list.
+- **Understand one value.** Click a cell to see the file and line it came from, and which file overrode
+  which. Click a row number to see what the row refers to and everything that refers to it
+  (e.g. a VLAN pool → domains → AAEPs → policy groups → ports → EPGs), i.e. what a change would affect.
+- **APIC class names.** Each sheet shows the APIC class its rows become (`fvBD`, `fvRsPathAtt`, ...),
+  for matching with the APIC object browser, moquery and API docs.
+- **Search everything.** One box searches all sheets for an IP, VLAN, node or name.
+- **Command line and CI.** `bin/omp.js` builds the Excel, runs the checks or writes a change report
+  (Markdown / HTML with diagrams) — e.g. as a pull request comment ([example](examples/pr-review.yml)).
 - **Keeps secrets out.** Passwords, keys and SNMP communities are masked by default.
   `!env` / `!vault` tags are shown as written, never resolved. YAML is never stored by the browser.
 
@@ -39,6 +51,25 @@ The UI is in Japanese for now.
 
 The sheet shows the *intent* in the YAML. It matches the fabric only when
 `terraform plan` reports no changes.
+
+### Review a change
+
+Tick **変更前と比べる** under the input and drop the "before" data (for example a checkout of `main`) in the
+second box. The sheet list then shows `+added ~changed −removed` per sheet.
+
+### Command line
+
+Node.js 18 or later, no `npm install` needed:
+
+```sh
+node bin/omp.js build data/ -o params.xlsx            # Excel, as the page exports it (without diagrams)
+node bin/omp.js check data/ --fail-on error           # exit 1 when there are errors
+node bin/omp.js diff data/ --before-ref main -o review.md --svg-dir diagrams --fail-on-new error
+node bin/omp.js diff new/ --before old/ -o review.html  # one HTML file with the changed diagrams
+```
+
+`diff --before-ref` reads the same paths from another git revision. Exit codes: 0 ok, 1 findings
+(`--fail-on`) or new findings (`--fail-on-new`), 2 usage or YAML errors.
 
 ## How it works
 
@@ -124,6 +155,10 @@ ln -s ../../scripts/pre-commit .git/hooks/pre-commit
   `fexes[]` for FEX ports) or neither (leaf/spine switch and interface profiles, FEX via the selector's `fex_id` /
   `fex_profile` and `fex_interface_profiles`); leaf and spine are decided separately. All of these are read.
   FEX support follows the nac-aci 2.1.0 source and has not been checked against a fabric with FEX.
+- APIC classes: 267 of 383 lists are mapped automatically. Where several modules read one list, the first
+  class may not be the object itself; known cases are corrected in `apic_classes`.
+- References and impact follow the reference table in `overrides.yaml`; relations not listed there are not shown.
+- Provenance is not available for values that come in through YAML merge keys (`<<`).
 - The diagram covers application EPGs. uSeg EPGs, ESGs, service graphs and L4-L7 devices are not drawn yet.
   Contracts used by more than 8 EPGs are written inside the EPG boxes instead of drawn as lines.
 
@@ -146,5 +181,11 @@ NaC（Network as Code）の ACI 用 YAML から、パラメータシート（Exc
 - テナントの論理構成図（VRF → BD → EPG、Contract、L3Out / External EPG）を、列を固定した配置で描きます。画面では SVG、Excel には画像で入ります。図は YAML から生成するもので、手で直すものではありません。
 - ガイド：Access Policy・Tenant・L3Out・Fabric 共通設定の 4 章で、オブジェクトの連鎖を 1 段ずつ組み上げ、各オブジェクトの「APIC GUI の場所・YAML のパス・シート」を示します。Static Port・EPG・L3Out インターフェース・Pod を選ぶと、読み込んだ YAML で連鎖をたどり、切れている箇所（VLAN Pool の範囲外、AAEP にドメインが無い、定義が無い）を示します。YAML を読み込む前は架空の見本データで表示します。
 - パスワード・鍵・SNMP コミュニティは既定で伏せ字にします。`!env` / `!vault` は解決せず、そのまま表示します。YAML はブラウザに保存しません。
+
+- 変更のレビュー：変更前のデータ（例：main ブランチ）を並べて読み込むと、行の追加・変更・削除（変更したセルには変更前の値）、この変更で増えた・解消した確認事項、論理構成図の変わる箇所を示し、Excel に「変更一覧」を加えます。
+- セルを押すと、その値を書いたファイルと行（上書きがあればその順）を示します。行番号を押すと、その行が参照しているものと、その行を参照しているもの（影響範囲。VLAN Pool → ドメイン → AAEP → PG → ポート → EPG のように段をたどります）を示します。
+- 各シートに、行が APIC で何のクラスになるか（`fvBD`・`fvRsPathAtt` など）を示します。
+- 全シート検索：IP・VLAN・ノード・名前で全シートの行を探せます。
+- コマンドライン（`bin/omp.js`）：Excel の作成、確認事項（CI で失敗させる）、変更レポート（Markdown／図入り HTML。プルリクエストへのコメント例は `examples/pr-review.yml`）。
 
 シートが示すのは YAML に書いた意図です。実機と一致するのは `terraform plan` で差分が無いときです。

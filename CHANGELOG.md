@@ -28,6 +28,12 @@ Rewrite. The viewer is generated from a catalog of the nac-aci data model instea
 - More references (VMM domains, static port channel → PG, profiles, pod policy groups) and APIC built-ins (overlay-1, inb, oob)
 - Duplicate keys found when a key attribute is omitted (its default is used)
 - Smoke test on the official nac-aci examples in CI
+- Review mode: compare with the data before the change (sheets, checks, diagram, Excel change list)
+- Provenance: file and line of each value, with the override history
+- Impact view: what a row refers to and what refers to it, followed several levels
+- APIC class per sheet, extracted from the module (`apic` in the catalog, `apic_classes` in overrides)
+- Search across all sheets
+- Command line `bin/omp.js` (build / check / diff with Markdown or HTML report) and a pull request example
 - Excel: numbers as numbers, table of contents grouped by tab, data-model path on each sheet, tool and catalog version on the cover
 - Logical diagram per tenant (VRF → BD → EPG, contracts, L3Out / External EPG): fixed columns, SVG in the browser,
   PNG sheet per tenant in Excel, click a box to jump to its row; contracts used by many EPGs shown as text instead of lines
