@@ -172,7 +172,8 @@
     const doms = [...new Set(arr(e.physical_domains).map(str))];
     const domItems = doms.map((d) => { const def = byName(apic, "access_policies.physical_domains", d); return { d, def, inAaep: aaepDoms.has(d) }; });
     out.dom = doms.length ? R(domItems.some((x) => x.def && (!aaep || x.inAaep)) ? "ok" : domItems.some((x) => x.def) ? "ng" : missOr(apic, "access_policies.physical_domains"),
-      domItems.map((x) => item(x.d, [x.def ? `vlan_pool: ${str(x.def.vlan_pool)}` : "physical_domains に無い", aaep ? (x.inAaep ? "AAEP に含まれる" : "AAEP に含まれない") : ""]))) : R("missing", [], "EPG に physical_domains が無い");
+      domItems.map((x) => item(x.d, [x.def ? `vlan_pool: ${str(x.def.vlan_pool)}` : "physical_domains に無い", aaep ? (x.inAaep ? "AAEP に含まれる" : "AAEP に含まれない") : ""])))
+      : arr(e.vmware_vmm_domains).length ? R("na", [], "VMM ドメインのみ（ガイドは Physical Domain をたどる）") : R("missing", [], "EPG に physical_domains が無い");
     const vlan = Number(sp.vlan);
     const poolItems = domItems.filter((x) => x.def && x.def.vlan_pool !== undefined).map((x) => {
       const p = byName(apic, "access_policies.vlan_pools", x.def.vlan_pool);

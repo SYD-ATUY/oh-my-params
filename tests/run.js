@@ -48,7 +48,7 @@ for (const catalog of catalogs) {
   // ---------- overrides.yaml がカタログと食い違っていないか（nac-aci の版上げで壊れたら気付けるように） ----------
   test("overrides: keys / ignore_attrs / default_not_applicable refer to existing lists", () => {
     const bad = [];
-    for (const sec of ["keys", "ignore_attrs", "default_not_applicable", "builtin_objects"]) for (const p of Object.keys(overrides[sec] || {})) if (!model.node(p)) bad.push(`${sec}: ${p}`);
+    for (const sec of ["keys", "ignore_attrs", "default_not_applicable", "builtin_objects", "extra_attrs"]) for (const p of Object.keys(overrides[sec] || {})) if (!model.node(p)) bad.push(`${sec}: ${p}`);
     assert.deepStrictEqual(bad, []);
   });
   test("overrides: references point to existing attributes and lists", () => {
@@ -298,6 +298,69 @@ for (const catalog of catalogs) {
   const expectIds = ["dup-scalar", "dup-key", "ref:tenants.bridge_domains.vrf", "ref:tenants.application_profiles.endpoint_groups.bridge_domain",
     "ref:interface_policies.nodes.interfaces.policy_group", "sp-dup", "sp-path-vlan", "sp-pool", "sp-aaep", "sp-leaf-vlan", "unknown-attr"];
   for (const id of expectIds) test(`issues: ${id} is detected`, () => assert.ok(ids.has(id), [...ids].join(", ")));
+  // Access Policy との突き合わせ（VMM・L3Out・Static Endpoint・ポート単位の VLAN スコープ）
+  const base = () => ({
+    node_policies: { nodes: [{ id: 101, pod: 1 }, { id: 102, pod: 1 }] },
+    access_policies: {
+      vlan_pools: [{ name: "P-PHY", ranges: [{ from: 100, to: 199 }] }, { name: "P-VMM", ranges: [{ from: 1000, to: 1099 }] }, { name: "P-L3", ranges: [{ from: 3000, to: 3009 }] }],
+      physical_domains: [{ name: "PD", vlan_pool: "P-PHY" }], routed_domains: [{ name: "RD", vlan_pool: "P-L3" }],
+      aaeps: [{ name: "A-SRV", physical_domains: ["PD"], vmware_vmm_domains: ["VMM"] }, { name: "A-WAN", routed_domains: ["RD"] }],
+      interface_policies: { l2_policies: [{ name: "L2-LOCAL", vlan_scope: "portlocal" }] },
+      leaf_interface_policy_groups: [{ name: "PG-SRV", aaep: "A-SRV" }, { name: "PG-WAN", aaep: "A-WAN" }, { name: "PG-LOCAL", aaep: "A-SRV", l2_policy: "L2-LOCAL" }],
+    },
+    fabric_policies: { vmware_vmm_domains: [{ name: "VMM", vlan_pool: "P-VMM" }] },
+    interface_policies: { nodes: [{ id: 101, interfaces: [{ port: 1, policy_group: "PG-SRV" }, { port: 2, policy_group: "PG-LOCAL" }, { port: 3, policy_group: "PG-LOCAL" }, { port: 48, policy_group: "PG-WAN" }] },
+      { id: 102, interfaces: [{ port: 1, policy_group: "PG-SRV" }] }] },
+    tenants: [{ name: "T", application_profiles: [{ name: "AP", endpoint_groups: [] }], l3outs: [] }],
+  });
+  const run = (apic) => C.checkAll(apic, model, { conflicts: [], duplicates: [], scalarDuplicates: [], shapes: [] }, []);
+  const detail = (r, id) => (r.find((c) => c.id === id) || { detail: [] }).detail;
+  test("checks: VLAN in the pool of the EPG's VMM domain is accepted", () => {
+    const a = base(); a.tenants[0].application_profiles[0].endpoint_groups.push({ name: "E", vmware_vmm_domains: [{ name: "VMM" }], static_ports: [{ node_id: 101, port: 1, vlan: 1001 }] });
+    assert.deepStrictEqual(detail(run(a), "sp-pool"), []);
+  });
+  test("checks: only domains that are on the port's AAEP make a VLAN valid", () => {
+    const a = base(); a.tenants[0].application_profiles[0].endpoint_groups.push({ name: "E", physical_domains: ["PD"], static_ports: [{ node_id: 101, port: 48, vlan: 3001 }] });
+    const r = run(a);
+    assert.strictEqual(detail(r, "sp-aaep").length, 1);
+  });
+  test("checks: L3Out interface VLAN outside the routed domain's pool is reported", () => {
+    const a = base(); a.tenants[0].l3outs.push({ name: "L", domain: "RD", node_profiles: [{ name: "NP", interface_profiles: [{ name: "IP", interfaces: [{ node_id: 101, port: 48, vlan: 3050, svi: true }, { node_id: 101, port: 48, vlan: 3005 }] }] }] });
+    const d = detail(run(a), "sp-pool");
+    assert.strictEqual(d.length, 1); assert.ok(d[0].startsWith("L3Out") && d[0].includes("VLAN 3050"));
+  });
+  test("checks: L3Out on a port whose AAEP lacks the routed domain is reported", () => {
+    const a = base(); a.tenants[0].l3outs.push({ name: "L", domain: "RD", node_profiles: [{ name: "NP", interface_profiles: [{ name: "IP", interfaces: [{ node_id: 101, port: 1, vlan: 3001 }] }] }] });
+    assert.ok(detail(run(a), "sp-aaep")[0].startsWith("L3Out"));
+  });
+  test("checks: static endpoints are checked against the pool", () => {
+    const a = base(); a.tenants[0].application_profiles[0].endpoint_groups.push({ name: "E", physical_domains: ["PD"], static_endpoints: [{ name: "H", mac: "00:00:5E:00:53:01", node_id: 101, port: 1, vlan: 250 }] });
+    assert.ok(detail(run(a), "sp-pool")[0].startsWith("Static Endpoint"));
+  });
+  test("checks: same VLAN on a leaf is not reported for ports with port-local VLAN scope", () => {
+    const a = base(); a.tenants[0].application_profiles[0].endpoint_groups.push(
+      { name: "E1", physical_domains: ["PD"], static_ports: [{ node_id: 101, port: 2, vlan: 150 }] },
+      { name: "E2", physical_domains: ["PD"], static_ports: [{ node_id: 101, port: 3, vlan: 150 }] });
+    assert.deepStrictEqual(detail(run(a), "sp-leaf-vlan"), []);
+  });
+  test("checks: leaf VLAN reuse already explained by one path conflict is not repeated (3 EPGs)", () => {
+    const a = base(); const sp = [{ node_id: 101, port: 1, vlan: 150 }];
+    a.tenants[0].application_profiles[0].endpoint_groups.push(...["E1", "E2", "E3"].map((n) => ({ name: n, physical_domains: ["PD"], static_ports: sp })));
+    const r = run(a);
+    assert.strictEqual(detail(r, "sp-path-vlan").length, 1);
+    assert.deepStrictEqual(detail(r, "sp-leaf-vlan"), []);
+  });
+  test("checks: single port PG is found on the second node too", () => {
+    const a = base(); a.interface_policies.nodes[0].interfaces = [];
+    a.tenants[0].application_profiles[0].endpoint_groups.push({ name: "E", physical_domains: ["PD"], static_ports: [{ node_id: 102, port: 1, vlan: 150 }] });
+    assert.deepStrictEqual(detail(run(a), "sp-aaep"), []);
+  });
+  test("model: extra_attrs in overrides stop an attribute from being reported as unknown", () => {
+    const m2 = new Model(catalog, Object.assign({}, overrides, { extra_attrs: { "tenants.application_profiles.endpoint_groups": ["typo_attribute"] } }));
+    const built = S.buildSheets(issues.comb.apic, m2, issues.comb.defaults, {});
+    assert.ok(!built.unknown.some((u) => u.attr === "typo_attribute"));
+    assert.ok(issues.unknown.some((u) => u.attr === "typo_attribute"));
+  });
   test("issues: vPC with reversed node order is the same path", () => {
     const c = issues.checks.find((x) => x.id === "sp-dup");
     assert.ok(c.detail.some((d) => d.includes("Node101-102")));

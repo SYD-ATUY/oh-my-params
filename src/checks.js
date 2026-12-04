@@ -112,21 +112,33 @@
     return out;
   }
 
+  /*
+   * EPG の Static Port・Static Endpoint と、L3Out のインターフェースを、Access Policy と突き合わせる。
+   * VLAN が使えるのは「EPG（L3Out）のドメイン」かつ「ポートの AAEP にあるドメイン」の VLAN Pool の範囲。
+   * データに無い部分（ドメイン・Pool・PG・AAEP）がある組は判定しない（別ファイルの可能性があるため）。
+   */
   function checkStaticPorts(apic, model) {
     const out = [];
     const add = (level, id, title, detail) => { if (detail.length) out.push({ level, id, title: `${title}（${detail.length} 件）`, detail }); };
-    // node_id → pod（node_policies から。static_port で pod_id を省くと NaC はここから補う）
+    // node_id → pod（node_policies から。pod_id を省くと NaC はここから補う）
     const podOf = new Map();
     each(apic, "node_policies.nodes", (n) => { if (isMap(n) && n.id !== undefined) podOf.set(String(n.id), n.pod !== undefined ? String(n.pod) : "1"); });
-    // VLAN Pool・ドメイン・AAEP・PG・インターフェース
     const pools = new Map();
     each(apic, "access_policies.vlan_pools", (p) => { if (isMap(p)) pools.set(String(p.name), arr(p.ranges).filter(isMap).map((r) => [Number(r.from), Number(r.to !== undefined ? r.to : r.from)])); });
+    // ドメイン名 → VLAN Pool（物理・L3・VMware VMM）
     const domPool = new Map();
-    for (const t of ["physical_domains", "routed_domains"]) each(apic, `access_policies.${t}`, (d) => { if (isMap(d)) domPool.set(String(d.name), d.vlan_pool !== undefined ? String(d.vlan_pool) : null); });
+    for (const t of ["access_policies.physical_domains", "access_policies.routed_domains", "fabric_policies.vmware_vmm_domains"]) {
+      each(apic, t, (d) => { if (isMap(d)) domPool.set(String(d.name), d.vlan_pool !== undefined ? String(d.vlan_pool) : null); });
+    }
     const aaepDoms = new Map();
-    each(apic, "access_policies.aaeps", (a) => { if (isMap(a)) aaepDoms.set(String(a.name), new Set(arr(a.physical_domains).concat(arr(a.routed_domains)).map(String))); });
-    const pgAaep = new Map();
-    for (const t of ["leaf_interface_policy_groups", "spine_interface_policy_groups"]) each(apic, `access_policies.${t}`, (g) => { if (isMap(g)) pgAaep.set(String(g.name), g.aaep !== undefined ? String(g.aaep) : null); });
+    each(apic, "access_policies.aaeps", (a) => {
+      if (isMap(a)) aaepDoms.set(String(a.name), new Set(arr(a.physical_domains).concat(arr(a.routed_domains), arr(a.vmware_vmm_domains).map((x) => (isMap(x) ? x.name : x))).map(String)));
+    });
+    const pgDef = new Map();
+    for (const t of ["leaf_interface_policy_groups", "spine_interface_policy_groups"]) each(apic, `access_policies.${t}`, (g) => { if (isMap(g)) pgDef.set(String(g.name), g); });
+    // VLAN スコープがポート単位（portlocal）の L2 ポリシー
+    const portLocal = new Set();
+    each(apic, "access_policies.interface_policies.l2_policies", (l) => { if (isMap(l) && String(l.vlan_scope) === "portlocal") portLocal.add(String(l.name)); });
     const portPg = new Map();
     each(apic, "interface_policies.nodes", (n) => {
       if (!isMap(n)) return;
@@ -134,52 +146,89 @@
     });
     const inPool = (vlan, pool) => (pools.get(pool) || []).some(([a, b]) => vlan >= a && vlan <= b);
 
-    const dupInEpg = [], pathVlan = new Map(), leafVlan = new Map(), outOfPool = [], aaepMiss = [];
+    // パスの正規化：vPC のノード順をそろえ、pod_id を補う
+    const pathOf = (p) => {
+      const nodes = [p.node_id, p.node2_id].filter((x) => x !== undefined).map(String).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+      const pod = p.pod_id !== undefined ? String(p.pod_id) : podOf.get(nodes[0]) || "1";
+      const fex = [p.fex_id, p.fex2_id].filter((x) => x !== undefined).join("-");
+      const mod = p.module !== undefined ? p.module : 1;
+      const intf = p.channel !== undefined ? `PG ${p.channel}` : `eth${mod}/${p.port}${p.sub_port !== undefined ? "/" + p.sub_port : ""}`;
+      // ポートの PG：vPC・PC は channel がそのまま PG 名。単ポートは各ノードの interface_policies から（どれか 1 台で見つかれば使う）
+      const pgs = p.channel !== undefined ? [String(p.channel)] : [...new Set(nodes.map((n) => portPg.get(`${n}|${mod}|${p.port}`)).filter(Boolean))];
+      return { nodes, pod, key: [pod, nodes.join("-"), fex, intf].join("|"), label: `Pod${pod} Node${nodes.join("-")}${fex ? " FEX" + fex : ""} ${intf}`, pgs };
+    };
+
+    // VLAN と AAEP の判定（Static Port・Static Endpoint・L3Out インターフェースで共通）
+    const outOfPool = [], aaepMiss = [];
+    function checkBinding(where, kind, path, vlanRaw, doms) {
+      doms = [...new Set(doms.map(String))];
+      if (!doms.length) return;
+      const aaeps = path.pgs.map((g) => pgDef.get(g)).filter((g) => g && g.aaep !== undefined).map((g) => String(g.aaep)).filter((a) => aaepDoms.has(a));
+      if (aaeps.length && !doms.some((d) => aaeps.some((a) => aaepDoms.get(a).has(d)))) {
+        aaepMiss.push(`${kind} ${where}：${path.label}（PG ${path.pgs.join("、")} → AAEP ${aaeps.join("、")} に ${doms.join("、")} がありません）`);
+      }
+      if (vlanRaw === undefined || vlanRaw === null) return;
+      // 使えるドメイン：AAEP が分かっていれば AAEP にあるものだけ
+      const usable = aaeps.length ? doms.filter((d) => aaeps.some((a) => aaepDoms.get(a).has(d))) : doms;
+      if (!usable.length || !usable.every((d) => pools.has(domPool.get(d)))) return;
+      const vlan = Number(vlanRaw);
+      const ps = [...new Set(usable.map((d) => domPool.get(d)))];
+      if (!ps.some((pl) => inPool(vlan, pl))) outOfPool.push(`${kind} ${where}：${path.label} VLAN ${vlanRaw}（${usable.join("、")} → ${ps.join("、")}）`);
+    }
+
+    const dupInEpg = [], pathVlan = new Map(), leafVlan = new Map();
     each(apic, "tenants.application_profiles.endpoint_groups", (e, ctx) => {
       if (!isMap(e)) return;
-      const doms = [...new Set(arr(e.physical_domains).map(String))];
+      const doms = arr(e.physical_domains).concat(arr(e.vmware_vmm_domains).map((x) => (isMap(x) ? x.name : x)));
       const seen = new Map();
       for (const p of arr(e.static_ports).filter(isMap)) {
-        const nodes = [p.node_id, p.node2_id].filter((x) => x !== undefined).map(String).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
-        const pod = p.pod_id !== undefined ? String(p.pod_id) : podOf.get(nodes[0]) || "1";
-        const fex = [p.fex_id, p.fex2_id].filter((x) => x !== undefined).join("-");
-        const intf = p.channel !== undefined ? `PG ${p.channel}` : `eth${p.module !== undefined ? p.module : 1}/${p.port}${p.sub_port !== undefined ? "/" + p.sub_port : ""}`;
-        const key = [pod, nodes.join("-"), fex, intf].join("|");
-        const label = `Pod${pod} Node${nodes.join("-")}${fex ? " FEX" + fex : ""} ${intf}`;
+        const path = pathOf(p);
         // APIC では 1 つの EPG に同じパスを 1 回しか結び付けられない（fvRsPathAtt はパス単位）
-        if (seen.has(key)) dupInEpg.push(`${ctx.where}：${label}（VLAN ${seen.get(key)} と ${p.vlan}）`);
-        else seen.set(key, p.vlan);
-        const kv = `${key}|${p.vlan}`;
-        if (!pathVlan.has(kv)) pathVlan.set(kv, { label: `${label} VLAN ${p.vlan}`, epgs: new Set() });
+        if (seen.has(path.key)) dupInEpg.push(`${ctx.where}：${path.label}（VLAN ${seen.get(path.key)} と ${p.vlan}）`);
+        else seen.set(path.key, p.vlan);
+        const kv = `${path.key}|${p.vlan}`;
+        if (!pathVlan.has(kv)) pathVlan.set(kv, { label: `${path.label} VLAN ${p.vlan}`, epgs: new Set() });
         pathVlan.get(kv).epgs.add(ctx.where);
-        for (const n of nodes) {
-          const lk = `${pod}|${n}|${p.vlan}`;
-          if (!leafVlan.has(lk)) leafVlan.set(lk, { label: `Pod${pod} Node${n} VLAN ${p.vlan}`, epgs: new Set() });
+        // ポート単位の VLAN スコープのポートは、リーフ全体での重複の対象外
+        const local = path.pgs.some((g) => pgDef.has(g) && portLocal.has(String(pgDef.get(g).l2_policy)));
+        if (!local) for (const n of path.nodes) {
+          const lk = `${path.pod}|${n}|${p.vlan}`;
+          if (!leafVlan.has(lk)) leafVlan.set(lk, { label: `Pod${path.pod} Node${n} VLAN ${p.vlan}`, epgs: new Set(), pathSets: [] });
           leafVlan.get(lk).epgs.add(ctx.where);
         }
-        // VLAN が EPG のドメインの VLAN Pool に入っているか（ドメインと Pool がデータにあるときだけ）
-        const vlan = Number(p.vlan);
-        const poolsOfEpg = [...new Set(doms.map((d) => domPool.get(d)).filter((x) => x && pools.has(x)))];
-        if (p.vlan !== undefined && poolsOfEpg.length && doms.every((d) => pools.has(domPool.get(d))) && !poolsOfEpg.some((pl) => inPool(vlan, pl))) {
-          outOfPool.push(`${ctx.where}：${label} VLAN ${p.vlan}（${doms.join("、")} → ${poolsOfEpg.join("、")}）`);
-        }
-        // ポートの PG の AAEP に、EPG のドメインが含まれているか
-        const pg = p.channel !== undefined ? String(p.channel) : portPg.get(`${nodes[0]}|${p.module !== undefined ? p.module : 1}|${p.port}`);
-        const aaep = pg !== undefined ? pgAaep.get(pg) : undefined;
-        if (aaep && aaepDoms.has(aaep) && doms.length && !doms.some((d) => aaepDoms.get(aaep).has(d))) {
-          aaepMiss.push(`${ctx.where}：${label}（PG ${pg} → AAEP ${aaep} に ${doms.join("、")} がありません）`);
-        }
+        checkBinding(ctx.where, "Static Port", path, p.vlan, doms);
+      }
+      for (const p of arr(e.static_endpoints).filter(isMap)) {
+        if (p.node_id === undefined) continue;
+        checkBinding(`${ctx.where}${p.mac ? ` (${p.mac})` : ""}`, "Static Endpoint", pathOf(p), p.vlan, doms);
       }
     }, model);
+    // L3Out のインターフェース（SVI・サブインターフェースの VLAN と、ポートの AAEP）
+    each(apic, "tenants.l3outs", (l, ctx) => {
+      if (!isMap(l) || l.domain === undefined) return;
+      for (const np of arr(l.node_profiles).filter(isMap)) for (const ip of arr(np.interface_profiles).filter(isMap)) for (const i of arr(ip.interfaces).filter(isMap)) {
+        if (i.node_id === undefined) continue;
+        checkBinding(`${ctx.where} / ${np.name} / ${ip.name}`, "L3Out", pathOf(i), i.vlan, [l.domain]);
+      }
+    }, model);
+
     const multi = (m) => [...m.values()].filter((x) => x.epgs.size > 1).map((x) => `${x.label}：${[...x.epgs].join("、")}`);
     add("error", "sp-dup", "同一 EPG 内で同じパスが複数回定義されています", dupInEpg);
     add("error", "sp-path-vlan", "同じパス・同じ VLAN が複数の EPG で使われています", multi(pathVlan));
-    add("error", "sp-pool", "Static Port の VLAN が、EPG のドメインの VLAN Pool の範囲外です", outOfPool);
-    add("warn", "sp-aaep", "Static Port のポートの AAEP に、EPG のドメインが含まれていません", aaepMiss);
-    // パス単位の重複として既に出したものは除く
-    const reported = new Set();
-    for (const [kv, x] of pathVlan) if (x.epgs.size > 1) { const [pod, nodes, , , vlan] = kv.split("|"); for (const n of nodes.split("-")) reported.add(`${pod}|${n}|${vlan}`); }
-    for (const k of reported) if (leafVlan.has(k) && leafVlan.get(k).epgs.size <= 2) leafVlan.delete(k);
+    add("error", "sp-pool", "VLAN が、使えるドメイン（EPG・L3Out のドメインのうちポートの AAEP にあるもの）の VLAN Pool の範囲外です", outOfPool);
+    add("warn", "sp-aaep", "ポートの AAEP に、EPG・L3Out のドメインが含まれていません", aaepMiss);
+    // パス単位の重複（sp-path-vlan）で説明が付くものは除く：
+    // そのリーフ・VLAN を使う EPG がすべて、同じパスの重複のどれか 1 つに収まる場合
+    const pathGroups = new Map(); // pod|node|vlan -> [Set(epg)]
+    for (const [kv, x] of pathVlan) {
+      if (x.epgs.size < 2) continue;
+      const parts = kv.split("|"), vlan = parts[parts.length - 1];
+      for (const n of parts[1].split("-")) { const k = `${parts[0]}|${n}|${vlan}`; if (!pathGroups.has(k)) pathGroups.set(k, []); pathGroups.get(k).push(x.epgs); }
+    }
+    for (const [k, x] of leafVlan) {
+      const groups = pathGroups.get(k) || [];
+      if (groups.some((g) => [...x.epgs].every((e) => g.has(e)))) leafVlan.delete(k);
+    }
     add("warn", "sp-leaf-vlan", "同じリーフの同じ VLAN を複数の EPG で使っています（ポート単位の VLAN スコープでない場合は競合します）", multi(leafVlan));
     return out;
   }

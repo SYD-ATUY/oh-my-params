@@ -10,7 +10,17 @@
   class Model {
     constructor(catalog, overrides) {
       this.catalog = catalog;
+      // カタログの抽出漏れを overrides.yaml の extra_attrs で補う（「モデル一覧に無い属性」の誤指摘を消すため）
       this.nodes = catalog.nodes;
+      const extra = (overrides && overrides.extra_attrs) || {};
+      if (Object.keys(extra).length) {
+        this.nodes = Object.assign({}, catalog.nodes);
+        for (const [p, attrs] of Object.entries(extra)) {
+          const n = this.nodes[p] ? { ...this.nodes[p], attrs: { ...this.nodes[p].attrs } } : { kind: "map", attrs: {} };
+          for (const a of attrs) if (!(a in n.attrs)) n.attrs[a] = {};
+          this.nodes[p] = n;
+        }
+      }
       this.ov = overrides || {};
       this.version = (catalog.source && catalog.source.version) || "?";
       this.secretRes = ((this.ov.secrets && this.ov.secrets.attr_patterns) || []).map((p) => new RegExp(p, "i"));

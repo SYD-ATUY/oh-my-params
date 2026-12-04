@@ -14,6 +14,9 @@ Rewrite. The viewer is generated from a catalog of the nac-aci data model instea
 - New checks: duplicate keys, references (VRF, BD, L3Out, contracts, filters, domains, VLAN pools, AAEPs, policy groups),
   static port VLAN outside the domain's VLAN pool, AAEP missing the EPG's domain, same VLAN on a leaf in several EPGs,
   attributes unknown to the data model; vPC node order and omitted `pod_id` normalised
+- Binding checks cover static endpoints and L3Out interfaces, VMware VMM domains, only domains on the port's
+  AAEP make a VLAN valid, port-local VLAN scope is honoured, PG lookup on every node of a single port, leaf VLAN
+  reuse explained by one path conflict is not repeated; `extra_attrs` in overrides for catalog gaps
 - Excel: numbers as numbers, table of contents grouped by tab, data-model path on each sheet, tool and catalog version on the cover
 - Logical diagram per tenant (VRF → BD → EPG, contracts, L3Out / External EPG): fixed columns, SVG in the browser,
   PNG sheet per tenant in Excel, click a box to jump to its row; contracts used by many EPGs shown as text instead of lines

@@ -10,8 +10,10 @@ parameter sheet (Excel), and review it in the browser.
 - **Shows defaults.** Values you left out are filled with the NaC default (or your
   `defaults.nac.yaml`) and shown in grey italics, so the sheet says what the fabric will get.
 - **Merges like NaC.** Several files are merged with the same rules as the module's `yaml_merge`.
-- **Checks.** Duplicate keys, broken references, static port conflicts, VLANs outside the domain's
-  VLAN pool, AAEP/domain mismatches, and attributes unknown to the data model.
+- **Checks.** Duplicate keys, broken references, static port conflicts, VLANs outside the VLAN pool of
+  the usable domains (EPG or L3Out domains that are on the port's AAEP; physical, routed and VMware VMM),
+  AAEP/domain mismatches for static ports, static endpoints and L3Out interfaces, the same VLAN on a leaf
+  in several EPGs (ports with port-local VLAN scope excluded), and attributes unknown to the data model.
 - **Draws the logical view.** Per tenant: VRF → Bridge Domain → EPG, contracts (provider / consumer)
   and L3Out / External EPGs, in fixed columns so the same YAML always gives the same picture.
   Shown in the browser (SVG) and added to the Excel file as an image. It is generated, not edited:
@@ -112,8 +114,8 @@ ln -s ../../scripts/pre-commit .git/hooks/pre-commit
 ## Limitations
 
 - The catalog is derived from the module source, not from an official schema. Some attributes may
-  be missing (they still show, but are flagged as unknown). Fix with `catalog/overrides.yaml` or
-  improve `catalog/extract.py`.
+  be missing (they still show, but are flagged as unknown). Register them in `extra_attrs` of
+  `catalog/overrides.yaml`, or improve `catalog/extract.py`.
 - `name_suffix` is shown as an extra *name (APIC)* column for the object itself; references are not suffixed.
 - Defaults are shown for every row; a few defaults apply only under conditions the viewer does not model.
 - Guide: APIC GUI locations assume APIC 6.0 and have not all been checked on a live APIC. Interfaces configured

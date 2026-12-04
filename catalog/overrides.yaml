@@ -76,6 +76,12 @@ keys:
   tenants.l3outs.node_profiles.nodes: [node_id]
   tenants.l3outs.node_profiles.interface_profiles.interfaces: [node_id, node2_id, module, port, sub_port, channel, vlan]
 
+# Attributes the generated catalog misses (the extractor did not see them in the module).
+# They are then no longer reported as "unknown". Add a path and the attribute names, e.g.
+#   tenants.bridge_domains: [some_attribute]
+# Prefer improving catalog/extract.py when many attributes of one module are missing.
+extra_attrs: {}
+
 # Attributes read by the module from a re-shaped list, not from the data model.
 ignore_attrs:
   interface_policies.nodes: [name, role]
