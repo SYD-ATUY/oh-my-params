@@ -1,0 +1,74 @@
+apic:
+  tenants:
+    - name: TENANT-A
+      vrfs:
+        - name: VRF-1
+      bridge_domains:
+        - name: BD-WEB
+          vrf: VRF-1
+          subnets:
+            - { ip: 198.51.100.1/24, public: true }
+          l3outs: [L3OUT-WAN]
+        - name: BD-DB
+          vrf: VRF-1
+          unicast_routing: true
+        - name: BD-APP
+          vrf: VRF-1
+          subnets:
+            - { ip: 198.51.100.129/25 }
+      application_profiles:
+        - name: AP-1
+          endpoint_groups:
+            - name: EPG-WEB
+              bridge_domain: BD-WEB
+              physical_domains: [PHYS-SERVERS]
+              contracts:
+                providers: [CON-WEB]
+              static_ports:
+                - { node_id: 101, node2_id: 102, channel: PG-VPC-HOST1, vlan: 100 }
+            - name: EPG-DB
+              bridge_domain: BD-DB
+              physical_domains: [PHYS-SERVERS]
+              contracts:
+                consumers: [CON-WEB]
+              static_ports:
+                - { node_id: 101, port: 1, vlan: 210, mode: native }
+      filters:
+        - name: FLT-HTTPS
+          entries:
+            - { name: HTTPS, ethertype: ip, protocol: tcp, destination_from_port: 443, destination_to_port: 443 }
+      contracts:
+        - name: CON-WEB
+          subjects:
+            - name: SUBJ-1
+              filters:
+                - filter: FLT-HTTPS
+      l3outs:
+        - name: L3OUT-WAN
+          vrf: VRF-1
+          domain: L3-WAN
+          ospf:
+            area: 0
+            area_type: regular
+          node_profiles:
+            - name: NP-101
+              nodes:
+                - { node_id: 101, router_id: 203.0.113.101 }
+              interface_profiles:
+                - name: IP-101
+                  ospf:
+                    policy: OSPF-P2P
+                    auth_type: md5
+                    auth_key: sample-not-a-real-key
+                  interfaces:
+                    - node_id: 101
+                      port: 48
+                      ip: 203.0.113.1/30
+                      bgp_peers:
+                        - { ip: 203.0.113.2, remote_as: 65010, password: sample-not-a-real-password }
+          external_endpoint_groups:
+            - name: EXT-ALL
+              contracts:
+                consumers: [CON-WEB]
+              subnets:
+                - { prefix: 0.0.0.0/0 }

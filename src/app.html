@@ -28,6 +28,7 @@
   </nav>
   <div class="hdr-right">
     <span class="chip" id="hdrCatalog" title="シートの元にしたデータモデル（nac-aci モジュールの版）"></span>
+    <span class="chip cmp" id="hdrCompare" hidden></span>
     <span class="chip" id="hdrFiles">0 files</span>
     <span class="chip" id="hdrRows">0 rows</span>
     <span class="chip" title="処理はすべてこのブラウザ内で行い、データは外部に送信しません。YAML は保存しません">local only</span>
@@ -46,6 +47,17 @@
         <input type="file" id="file" multiple accept=".yaml,.yml,text/yaml,application/yaml" hidden>
       </label>
       <div class="sources" id="sources"></div>
+      <div class="opts">
+        <label><input type="checkbox" id="optCompare"> 変更前と比べる（レビュー）</label>
+      </div>
+      <div class="base" id="baseBox" hidden>
+        <div class="base-head"><b>変更前（比較元）</b><button class="b" id="clearBase">すべて外す</button></div>
+        <label class="drop" id="dropBase" for="fileBase">
+          変更前の <b>*.nac.yaml</b> またはフォルダをドロップ<br>（例：main ブランチのデータ）
+          <input type="file" id="fileBase" multiple accept=".yaml,.yml,text/yaml,application/yaml" hidden>
+        </label>
+        <div class="sources" id="sourcesBase"></div>
+      </div>
       <div class="opts">
         <label><input type="checkbox" id="optMask" checked> 秘密の値（パスワード・鍵など）を伏せる</label>
         <label><input type="checkbox" id="optDefaults" checked> 既定値だけの列も表示する</label>
@@ -73,6 +85,7 @@
       <div class="sheetbar" id="sheetbar"></div>
     </div>
     <div class="toolrow">
+      <label class="cmp-only" id="changedOnlyBox" hidden><input type="checkbox" id="optChangedOnly"> 変更のみ</label>
       <button class="b" id="toggleSheets" aria-controls="sheetPick" aria-expanded="true" title="グループとシートの一覧を開閉します">▾ シート一覧</button>
       <select id="sheetSelect" aria-label="シート" hidden></select>
       <input type="search" id="filter" placeholder="このシートを絞り込み（部分一致）"><span class="path" id="sheetPath"></span>
@@ -125,6 +138,7 @@
 <section class="tab" id="tabChecks">
   <div class="panel">
     <div class="head"><h2 style="--dot:var(--red)"><b>CHECKS</b> 確認事項</h2><span class="chip">読み込んだデータの範囲で確認</span></div>
+    <div class="cmp-summary" id="checksDiff" hidden></div>
     <div class="body" id="checks"><div class="empty"><b>確認事項はありません</b>YAML を読み込むと、参照切れや Static Port の重複などを確認します。</div></div>
   </div>
 </section>

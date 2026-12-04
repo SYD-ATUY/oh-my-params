@@ -1,7 +1,7 @@
 /* 画面の処理。変換・確認・Excel 出力の本体は nac.js / sheets.js / checks.js / xlsx.js にある。 */
 (function () {
   "use strict";
-  const { nac: N, model: M, sheets: S, checks: K, xlsx: X, diagram: D, guide: G } = window.OMP;
+  const { nac: N, model: M, sheets: S, checks: K, xlsx: X, diagram: D, guide: G, diff: Df } = window.OMP;
   const CATALOGS = window.OMP_CATALOGS || [];
   const OVERRIDES = window.OMP_OVERRIDES || {};
   const VERSION = window.OMP_VERSION || "dev";
@@ -49,6 +49,7 @@
   // ---------- 入力ソース（ファイル・フォルダ・貼り付け） ----------
   // YAML 本文はブラウザに保存しない（顧客の設定値を端末に残さないため）
   let sources = [];   // { id, name, text, docs, error, role, paste }  並び順＝結合順
+  let baseSources = []; // 比較元（変更前）。sources と同じ形
   let seq = 0;
 
   function parseSource(src) {
@@ -64,16 +65,18 @@
 
   const isYaml = (n) => /\.ya?ml$/i.test(n);
   // items: [{ name, file }]。読み込みの終わる順ではなく、渡された順で並べる（結合順が結果を左右するため）
-  async function addFiles(items) {
+  // side: "after"（通常の入力＝変更後）か "before"（比較元＝変更前）
+  async function addFiles(items, side) {
     items = items.filter((x) => isYaml(x.name));
     if (!items.length) return toast("YAML ファイルがありませんでした");
+    const list = side === "before" ? baseSources : sources;
     const read = await Promise.all(items.map((x) => x.file.text().then((text) => ({ name: x.name, text }), () => ({ name: x.name, error: true }))));
     for (const r of read) {
       if (r.error) { toast(`${r.name} を読み込めませんでした`); continue; }
       const src = { id: ++seq, name: r.name, text: r.text };
       parseSource(src);
-      const i = sources.findIndex((s) => !s.paste && s.name === r.name);
-      if (i >= 0) sources[i] = src; else sources.push(src); // 同じパスは差し替え（位置は保つ）
+      const i = list.findIndex((s) => !s.paste && s.name === r.name);
+      if (i >= 0) list[i] = src; else list.push(src); // 同じパスは差し替え（位置は保つ）
     }
     rebuild();
   }
@@ -93,16 +96,16 @@
     for (const e of entries) await walk(e);
     return out;
   }
-  async function onDrop(e) {
+  async function onDrop(e, side) {
     e.preventDefault();
     const dt = e.dataTransfer;
     const entries = dt.items ? [...dt.items].map((i) => i.webkitGetAsEntry && i.webkitGetAsEntry()).filter(Boolean) : [];
     if (entries.some((x) => x.isDirectory)) {
       const files = await entriesToFiles(entries);
       files.sort((a, b) => a.name.localeCompare(b.name));
-      return addFiles(files);
+      return addFiles(files, side);
     }
-    addFiles([...dt.files].map((f) => ({ name: f.name, file: f })));
+    addFiles([...dt.files].map((f) => ({ name: f.name, file: f })), side);
   }
   $("file").addEventListener("change", (e) => {
     addFiles([...e.target.files].map((f) => ({ name: f.webkitRelativePath || f.name, file: f })).sort((a, b) => a.name.localeCompare(b.name)));
@@ -113,7 +116,25 @@
   ["dragleave", "drop"].forEach((ev) => drop.addEventListener(ev, () => drop.classList.remove("over")));
   drop.addEventListener("drop", onDrop);
   document.addEventListener("dragover", (e) => e.preventDefault());
-  document.addEventListener("drop", (e) => { if (!drop.contains(e.target)) onDrop(e); });
+  document.addEventListener("drop", (e) => { if (!drop.contains(e.target) && !$("dropBase").contains(e.target)) onDrop(e); });
+  // 変更前（比較元）
+  const dropBase = $("dropBase");
+  ["dragenter", "dragover"].forEach((ev) => dropBase.addEventListener(ev, (e) => { e.preventDefault(); dropBase.classList.add("over"); }));
+  ["dragleave", "drop"].forEach((ev) => dropBase.addEventListener(ev, () => dropBase.classList.remove("over")));
+  dropBase.addEventListener("drop", (e) => { e.stopPropagation(); onDrop(e, "before"); });
+  $("fileBase").addEventListener("change", (e) => {
+    addFiles([...e.target.files].map((f) => ({ name: f.webkitRelativePath || f.name, file: f })).sort((a, b) => a.name.localeCompare(b.name)), "before");
+    e.target.value = "";
+  });
+  $("clearBase").addEventListener("click", () => { baseSources = []; rebuild(); });
+  const cmp = store.get("compare", false);
+  $("optCompare").checked = !!cmp;
+  $("optCompare").addEventListener("change", (e) => { store.set("compare", e.target.checked); rebuild(); });
+  $("sourcesBase").addEventListener("click", (e) => {
+    const up = e.target.closest("[data-up]"), rm = e.target.closest("[data-rm]");
+    if (up) { const i = baseSources.findIndex((x) => x.id === +up.dataset.up); if (i > 0) [baseSources[i - 1], baseSources[i]] = [baseSources[i], baseSources[i - 1]]; return rebuild(); }
+    if (rm) { baseSources = baseSources.filter((x) => x.id !== +rm.dataset.rm); rebuild(); }
+  });
 
   let pasteTimer;
   $("paste").addEventListener("input", () => {
@@ -131,8 +152,13 @@
   $("clearAll").addEventListener("click", () => { sources = []; $("paste").value = ""; rebuild(); });
 
   function renderSources() {
+    $("sources").innerHTML = sourceList(sources);
+    $("baseBox").hidden = !$("optCompare").checked;
+    $("sourcesBase").innerHTML = sourceList(baseSources);
+  }
+  function sourceList(list) {
     const roleLabel = { data: "data", defaults: "defaults", "data+defaults": "data+defaults", unknown: "対象外", error: "エラー" };
-    $("sources").innerHTML = sources.map((s, i) => `
+    return list.map((s, i) => `
       <div class="src ${s.role === "defaults" ? "defaults" : ""} ${s.error ? "error" : ""}">
         <span class="dot"></span><span class="ord">${i + 1}</span><span class="name" title="${esc(s.name)}">${esc(s.name)}</span>
         <span class="chip">${roleLabel[s.role]}</span>
@@ -151,6 +177,9 @@
 
   // ---------- 変換 ----------
   let sheets = [], checks = [], notes = [], apic = {}, lastDefaults = {};
+  // 比較モード：display は画面に出すシート（比較中は変更の印付き）、sheets は変更後そのもの（Excel・ガイド用）
+  let display = [], diffRes = null, checksDiff = null, baseApic = null;
+  const comparing = () => $("optCompare").checked && baseSources.some((x) => !x.error);
   const view = store.get("view", { tab: "tenant", group: "", sheet: "" });
   let filterText = "";
 
@@ -164,6 +193,22 @@
     sheets = built.sheets.concat(S.auxSheets(comb.defaults, comb.other, { mask: opts.mask !== false }, model));
     checks = K.checkAll(comb.apic, model, comb.events, built.unknown, comb.defaults);
     notes = comb.otherKeys.length ? [`apic 以外の最上位キーは Other タブに出しています：${comb.otherKeys.join(", ")}`] : [];
+    // 比較：変更前のデータでも同じ処理を行い、シートと確認事項を比べる
+    diffRes = null; checksDiff = null; baseApic = null;
+    if (comparing()) {
+      const bdocs = baseSources.filter((s) => !s.error).flatMap((s) => s.docs.map((doc) => ({ doc, source: s.name })));
+      const bc = N.combine(bdocs, (mp, item, i) => model.label(mp, item, i));
+      baseApic = bc.apic;
+      const bb = S.buildSheets(bc.apic, model, bc.defaults, { mask: opts.mask !== false, defaultColumns: opts.defaults !== false });
+      const bSheets = bb.sheets.concat(S.auxSheets(bc.defaults, bc.other, { mask: opts.mask !== false }, model));
+      diffRes = Df.diffSheets(bSheets, sheets);
+      checksDiff = Df.diffChecks(K.checkAll(bc.apic, model, bc.events, bb.unknown, bc.defaults), checks);
+    }
+    display = diffRes ? diffRes.sheets : sheets;
+    const nChanges = diffRes ? diffRes.changes.length : 0;
+    $("hdrCompare").hidden = !diffRes;
+    if (diffRes) $("hdrCompare").textContent = `比較中：変更 ${Object.values(diffRes.summary).reduce((n, x) => n + x.add + x.chg + x.del, 0)} 行`;
+    $("changedOnlyBox").hidden = !diffRes;
     const total = sheets.reduce((n, s) => n + s.rows.length, 0);
     $("hdrFiles").textContent = `${sources.length} files`;
     $("hdrRows").textContent = `${total} rows`;
@@ -176,10 +221,14 @@
     if ($("tabGuide").classList.contains("on")) renderGuide();
   }
 
-  // タブ → グループ → シート
+  // タブ → グループ → シート（比較中に「変更のみ」なら、変更のあるシートだけ）
+  const changedOnly = () => !!diffRes && $("optChangedOnly").checked;
+  const dsum = (s) => (s.diff ? s.diff.add + s.diff.chg + s.diff.del : 0);
+  const navSheets = () => (changedOnly() ? display.filter((s) => dsum(s) > 0) : display);
+  const dfx = (s) => (s.diff && dsum(s) ? `<span class="dfx">${s.diff.add ? `<span class="a">+${s.diff.add}</span>` : ""}${s.diff.chg ? `<span class="c">~${s.diff.chg}</span>` : ""}${s.diff.del ? `<span class="r">−${s.diff.del}</span>` : ""}</span>` : "");
   function tabsOf() {
     const m = new Map();
-    for (const s of sheets) {
+    for (const s of navSheets()) {
       if (!m.has(s.tab)) m.set(s.tab, { id: s.tab, label: s.tabLabel, groups: new Map(), n: 0 });
       const t = m.get(s.tab); t.n++;
       if (!t.groups.has(s.group)) t.groups.set(s.group, { id: s.group, label: s.groupLabel, n: 0 });
@@ -193,7 +242,7 @@
     if (!tabs.has(view.tab)) view.tab = (order.find((t) => tabs.has(t.id)) || { id: "tenant" }).id;
     const t = tabs.get(view.tab);
     if (t && view.group && !t.groups.has(view.group)) view.group = "";
-    const visible = sheets.filter((s) => s.tab === view.tab && (!view.group || s.group === view.group));
+    const visible = navSheets().filter((s) => s.tab === view.tab && (!view.group || s.group === view.group));
     if (!visible.some((s) => s.id === view.sheet)) view.sheet = visible.length ? visible[0].id : "";
     store.set("view", view);
     $("tabsbar").innerHTML = order.filter((o) => o.id !== "other" || tabs.has("other")).map((o) =>
@@ -201,13 +250,13 @@
     $("groupbar").innerHTML = t ? [`<button data-group="" class="${view.group ? "" : "on"}">すべて<b>${t.n}</b></button>`]
       .concat([...t.groups.values()].map((g) => `<button data-group="${esc(g.id)}" class="${g.id === view.group ? "on" : ""}">${esc(g.label)}<b>${g.n}</b></button>`)).join("") : "";
     // 閉じているときの選択欄：タブ内の全シートを、グループごとにまとめる
-    const inTab = sheets.filter((s) => s.tab === view.tab);
+    const inTab = navSheets().filter((s) => s.tab === view.tab);
     const groups = [...new Set(inTab.map((s) => s.groupLabel))];
     $("sheetSelect").innerHTML = groups.map((g) => `<optgroup label="${esc(g)}">` + inTab.filter((s) => s.groupLabel === g).map((s) =>
-      `<option value="${esc(s.id)}"${s.id === view.sheet ? " selected" : ""}>${esc(s.title)}（${s.rows.length}）</option>`).join("") + "</optgroup>").join("");
+      `<option value="${esc(s.id)}"${s.id === view.sheet ? " selected" : ""}>${esc(s.title)}（${s.rows.length}）${dsum(s) ? " *" : ""}</option>`).join("") + "</optgroup>").join("");
     applySheetPick();
     $("sheetbar").innerHTML = visible.map((s) =>
-      `<button class="st${s.id === view.sheet ? " on" : ""}" data-sheet="${esc(s.id)}" title="${esc(s.path ? "apic." + s.path : s.title)}">${esc(s.title)} <b>${s.rows.length}</b></button>`).join("");
+      `<button class="st${s.id === view.sheet ? " on" : ""}" data-sheet="${esc(s.id)}" title="${esc(s.path ? "apic." + s.path : s.title)}">${esc(s.title)} <b>${s.rows.length}</b>${dfx(s)}</button>`).join("");
   }
   $("tabsbar").addEventListener("click", (e) => { const b = e.target.closest("[data-tabid]"); if (!b || b.disabled) return; view.tab = b.dataset.tabid; view.group = ""; view.sheet = ""; renderNav(); renderSheet(); });
   $("groupbar").addEventListener("click", (e) => { const b = e.target.closest("[data-group]"); if (!b) return; view.group = b.dataset.group; view.sheet = ""; renderNav(); renderSheet(); });
@@ -218,9 +267,10 @@
     $("toggleSheets").textContent = closed ? "▸ シート一覧" : "▾ シート一覧";
     $("toggleSheets").setAttribute("aria-expanded", String(!closed));
   }
+  $("optChangedOnly").addEventListener("change", () => { renderNav(); renderSheet(); });
   $("toggleSheets").addEventListener("click", () => { view.collapsed = !view.collapsed; store.set("view", view); applySheetPick(); });
   $("sheetSelect").addEventListener("change", (e) => {
-    const s = sheets.find((x) => x.id === e.target.value); if (!s) return;
+    const s = display.find((x) => x.id === e.target.value); if (!s) return;
     view.sheet = s.id; if (view.group && view.group !== s.group) view.group = "";
     $("filter").value = filterText = ""; renderNav(); renderSheet();
   });
@@ -231,7 +281,7 @@
   let renderToken = 0;
   function renderSheet() {
     const st = $("status");
-    const s = sheets.find((x) => x.id === view.sheet);
+    const s = display.find((x) => x.id === view.sheet);
     const errSrc = sources.filter((x) => x.error);
     $("sheetPath").textContent = s && s.path ? `apic.${s.path}` : "";
     if (!sources.length) {
@@ -242,26 +292,31 @@
       $("out").innerHTML = '<div class="empty"><b>シートにできるデータがありません</b><code>apic:</code> 以下の構造か確認してください。</div>';
       return setStatus(st, errSrc.length ? `YAML の構文エラーがあるファイルを除いて処理しました（${errSrc.length} 件）` : "0 行", errSrc.length ? "err" : "warn");
     }
-    const rows = filterText ? s.rows.map((r, i) => [r, i]).filter(([r]) => r.some((c) => c.v.toLowerCase().includes(filterText))) : s.rows.map((r, i) => [r, i]);
+    let rows = s.rows.map((r, i) => [r, i]);
+    if (changedOnly()) rows = rows.filter(([r]) => r.ds);
+    if (filterText) rows = rows.filter(([r]) => r.some((c) => c.v.toLowerCase().includes(filterText)));
     const token = ++renderToken;
     $("out").innerHTML = '<table class="grid"><thead><tr><th class="num">#</th>' + s.columns.map((c) => `<th>${esc(c.h)}</th>`).join("") + "</tr></thead><tbody></tbody></table>";
     $("out").scrollTop = 0;
     const tbody = $("out").querySelector("tbody");
-    const base = `${s.title}：${filterText ? `${rows.length} / ` : ""}${s.rows.length} 行 × ${s.columns.length} 列` +
+    const base = `${s.title}：${filterText || changedOnly() ? `${rows.length} / ` : ""}${s.rows.length} 行 × ${s.columns.length} 列` +
+      (s.diff ? `　変更：追加 ${s.diff.add}・変更 ${s.diff.chg}・削除 ${s.diff.del}${s.onlyBefore ? "（変更後には無いシート）" : ""}` : "") +
       (errSrc.length ? `\n構文エラーのファイルを除外しています（${errSrc.map((x) => x.name).join("、")}）` : "") + (notes.length ? "\n" + notes.join("\n") : "");
     const kind = errSrc.length ? "err" : "ok";
-    const legend = () => st.insertAdjacentHTML("beforeend", '<span class="legend"><i>灰色斜体</i> ＝ 既定値</span>');
+    const legend = () => st.insertAdjacentHTML("beforeend", '<span class="legend"><i>灰色斜体</i> ＝ 既定値' +
+      (s.diff ? '　<span class="la">■ 追加</span> <span class="lc">■ 変更（セルに変更前の値）</span> <span class="lr">■ 削除</span>' : "") + "</span>");
     const td = (c) => {
-      const cls = [c.d ? "d" : "", c.k ? "k" : "", c.s ? "s" : "", c.t ? "t" : ""].filter(Boolean).join(" ");
+      const cls = [c.d ? "d" : "", c.k ? "k" : "", c.s ? "s" : "", c.t ? "t" : "", c.prev !== undefined ? "chg" : ""].filter(Boolean).join(" ");
       const v = c.child ? `<a class="child" data-child="${esc(c.child)}">${esc(c.v)}</a>` : esc(c.v);
-      return `<td${cls ? ` class="${cls}"` : ""}>${v}</td>`;
+      const tip = c.prev !== undefined ? ` title="${esc(`変更前：${c.prev === "" ? "（なし）" : c.prev}`)}"` : "";
+      return `<td${cls ? ` class="${cls}"` : ""}${tip}>${v}</td>`;
     };
     let i = 0;
     const step = () => {
       if (token !== renderToken) return; // 別のシートに切り替わったら中止
       const end = Math.min(i + CHUNK_ROWS, rows.length);
       let html = "";
-      for (; i < end; i++) html += `<tr data-row="${rows[i][1]}"><td class="num">${rows[i][1] + 1}</td>` + rows[i][0].map(td).join("") + "</tr>";
+      for (; i < end; i++) html += `<tr data-row="${rows[i][1]}"${rows[i][0].ds ? ` class="ds-${rows[i][0].ds}"` : ""}><td class="num">${rows[i][1] + 1}</td>` + rows[i][0].map(td).join("") + "</tr>";
       tbody.insertAdjacentHTML("beforeend", html);
       if (i < rows.length) { setStatus(st, `${base}\n表示中… ${i} / ${rows.length} 行`, kind); legend(); requestAnimationFrame(step); }
       else { setStatus(st, base, kind); legend(); }
@@ -271,7 +326,7 @@
   // 件数のセルから子のシートへ移る（親の見出しで絞り込む）
   $("out").addEventListener("click", (e) => {
     const a = e.target.closest("[data-child]"); if (!a) return;
-    const s = sheets.find((x) => x.id === view.sheet), child = sheets.find((x) => x.id === a.dataset.child);
+    const s = display.find((x) => x.id === view.sheet), child = display.find((x) => x.id === a.dataset.child);
     if (!s || !child) return;
     const row = s.rows[+a.closest("tr").dataset.row];
     const keyCell = row.find((c, j) => !s.columns[j].ctx && c.v !== "");
@@ -281,7 +336,7 @@
   });
 
   $("copyTsv").addEventListener("click", async () => {
-    const s = sheets.find((x) => x.id === view.sheet);
+    const s = display.find((x) => x.id === view.sheet);
     if (!s || !s.rows.length) return toast("コピーするシートがありません");
     const t = S.toTsv(s);
     try { await navigator.clipboard.writeText(t); toast(`${s.title} をコピーしました（${s.rows.length} 行）`); }
@@ -311,10 +366,12 @@
     const area = $("dgOutArea"), st = $("dgStatus");
     if (!dg.tenant) { area.innerHTML = ""; return setStatus(st, "テナントのデータがありません。"); }
     dgLayout = D.layoutTenant(apic, dg.tenant, { vrf: dg.vrf });
-    area.innerHTML = D.renderSvg(dgLayout, themePalette());
+    const mk = diffRes ? Df.diagramMarks(diffRes, dg.tenant) : null;
+    area.innerHTML = D.renderSvg(dgLayout, themePalette(), { marks: mk ? mk.marks : null });
     applyZoom();
     const n = (k) => dgLayout.nodes.filter((x) => x.kind === k).length;
-    setStatus(st, `Tenant ${dg.tenant}${dg.vrf ? ` / VRF ${dg.vrf}` : ""}：VRF ${n("vrf")}・BD ${n("bd")}・EPG ${n("epg")}・Contract ${n("contract")}・L3Out ${n("l3out")}　箱をクリックするとシートの該当行へ移ります`, "ok");
+    setStatus(st, `Tenant ${dg.tenant}${dg.vrf ? ` / VRF ${dg.vrf}` : ""}：VRF ${n("vrf")}・BD ${n("bd")}・EPG ${n("epg")}・Contract ${n("contract")}・L3Out ${n("l3out")}　箱をクリックするとシートの該当行へ移ります` +
+      (mk ? `\n比較：緑の枠＝追加、橙の枠＝変更${mk.removed.length ? `／削除：${mk.removed.slice(0, 8).join("、")}${mk.removed.length > 8 ? ` ほか ${mk.removed.length - 8} 件` : ""}` : ""}` : ""), "ok");
     store.set("diagram", dg);
   }
   function applyZoom() {
@@ -450,12 +507,22 @@
     const ce = checks.filter((c) => c.level === "error").length, cw = checks.filter((c) => c.level === "warn").length;
     b.textContent = ce + cw; b.className = "badge" + (ce ? " err" : cw ? " warn" : "");
     const lv = { error: "要修正", warn: "要確認", info: "情報" };
-    $("checks").innerHTML = checks.length ? checks.map((c) => `
-      <details class="check ${c.level}" ${c.level === "error" ? "open" : ""}>
-        <summary><span class="lv">${lv[c.level]}</span>${esc(c.title)}</summary>
-        ${c.detail.length ? "<ul>" + c.detail.slice(0, 1000).map((d) => `<li>${esc(d)}</li>`).join("") + (c.detail.length > 1000 ? `<li>…ほか ${c.detail.length - 1000} 件</li>` : "") + "</ul>" : ""}
-      </details>`).join("")
-      : `<div class="empty"><b>${sources.length ? "指摘はありません" : "確認事項はありません"}</b>${sources.length ? "結合・キーの重複・参照切れ・Static Port（重複、VLAN Pool、AAEP）を確認しました。" : "YAML を読み込むと、参照切れや Static Port の重複などを確認します。"}</div>`;
+    // 比較中：変更で増えた明細に「新規」を付け、増えた指摘を先に開く。解消したものは最後にまとめる
+    const cd = checksDiff;
+    $("checksDiff").hidden = !cd;
+    if (cd) $("checksDiff").innerHTML = `この変更で <b>増えた指摘 ${cd.added} 件</b>・<b>解消した指摘 ${cd.removedCount} 件</b>（変更前と比べて）`;
+    const list = cd ? cd.checks : checks;
+    const newSet = (c) => new Set(c.newDetail || []);
+    const body = list.map((c) => {
+      const ns = newSet(c);
+      const items = c.detail.slice(0, 1000).map((d) => `<li${ns.has(d) ? ' class="new"' : ""}>${esc(d)}</li>`).join("");
+      const open = c.level === "error" || ns.size ? "open" : "";
+      return `<details class="check ${c.level}" ${open}>
+        <summary><span class="lv">${lv[c.level]}</span>${esc(c.title)}${ns.size ? `（うち新規 ${ns.size} 件）` : ""}</summary>
+        ${c.detail.length ? "<ul>" + items + (c.detail.length > 1000 ? `<li>…ほか ${c.detail.length - 1000} 件</li>` : "") + "</ul>" : ""}
+      </details>`;
+    }).join("") + (cd && cd.resolved.length ? cd.resolved.map((r) => `<details class="check info resolved"><summary><span class="lv">解消</span>${esc(r.title)}（${r.detail.length} 件）</summary><ul>${r.detail.slice(0, 1000).map((d) => `<li>${esc(d)}</li>`).join("")}</ul></details>`).join("") : "");
+    $("checks").innerHTML = body || `<div class="empty"><b>${sources.length ? "指摘はありません" : "確認事項はありません"}</b>${sources.length ? "結合・キーの重複・参照切れ・Static Port（重複、VLAN Pool、AAEP）を確認しました。" : "YAML を読み込むと、参照切れや Static Port の重複などを確認します。"}</div>`;
   }
 
   // ---------- 表紙・出力 ----------
@@ -506,7 +573,7 @@
         const png = await svgToPng(D.renderSvg(L, D.LIGHT), L.width, L.height);
         diagrams.push({ tenant: t, ...png });
       }
-      const wb = X.buildWorkbook(ExcelJS, { doc: book.doc, revisions: book.revisions, sheets: out, checks, includeChecks: book.includeChecks, legend: LEGEND, diagrams,
+      const wb = X.buildWorkbook(ExcelJS, { doc: book.doc, revisions: book.revisions, sheets: out, checks, includeChecks: book.includeChecks, legend: LEGEND, diagrams, changes: diffRes ? diffRes.changes : null,
         meta: { tool: `Oh My Params for NaC-ACI ${VERSION}`, catalog: model.version } });
       const buf = await wb.xlsx.writeBuffer();
       const d = book.doc;

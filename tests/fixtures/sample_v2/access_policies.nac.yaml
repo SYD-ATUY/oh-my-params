@@ -1,0 +1,29 @@
+apic:
+  access_policies:
+    infra_vlan: 3967
+    vlan_pools:
+      - name: POOL-PHYS
+        allocation: static
+        ranges:
+          - { from: 100, to: 199 }
+      - name: POOL-L3
+        ranges:
+          - { from: 3000, to: 3009 }
+    physical_domains:
+      - { name: PHYS-SERVERS, vlan_pool: POOL-PHYS }
+    routed_domains:
+      - { name: L3-WAN, vlan_pool: POOL-L3 }
+    aaeps:
+      - { name: AAEP-SERVERS, physical_domains: [PHYS-SERVERS] }
+      - { name: AAEP-WAN, routed_domains: [L3-WAN] }
+    interface_policies:
+      cdp_policies:
+        - { name: CDP-ON, admin_state: true }
+      lldp_policies:
+        - { name: LLDP-ON, admin_rx_state: true, admin_tx_state: true }
+      port_channel_policies:
+        - { name: LACP-ACTIVE, mode: active }
+    leaf_interface_policy_groups:
+      - { name: PG-SERVER, type: access, aaep: AAEP-SERVERS, cdp_policy: CDP-ON }
+      - { name: PG-WAN, type: access, aaep: AAEP-WAN }
+      - { name: PG-VPC-HOST1, type: vpc, aaep: AAEP-SERVERS, lldp_policy: LLDP-ON, port_channel_policy: LACP-ACTIVE }

@@ -72,7 +72,8 @@ keys:
   interface_policies.nodes.fexes: [id]
   node_policies.nodes: [id]
   pod_policies.pods: [id]
-  tenants.application_profiles.endpoint_groups.static_ports: [pod_id, node_id, node2_id, fex_id, fex2_id, module, port, sub_port, channel, vlan]
+  # vlan は含めない（同じパスは 1 つの EPG に 1 回だけ。VLAN の変更を「変更」として比べられるように）
+  tenants.application_profiles.endpoint_groups.static_ports: [pod_id, node_id, node2_id, fex_id, fex2_id, module, port, sub_port, channel]
   tenants.l3outs.node_profiles.nodes: [node_id]
   tenants.l3outs.node_profiles.interface_profiles.interfaces: [node_id, node2_id, module, port, sub_port, channel, vlan]
 

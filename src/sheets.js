@@ -128,7 +128,8 @@
       const suffix = model.nameSuffix(path, userDefaults);
       list.forEach((item, i) => {
         const row = new Map();
-        if (!isMap(item)) { put(s, row, "value", cellOf(path, "value", item, false)); s.rows.push({ ctx: ctx.map((c) => c.v), row }); return; }
+        // rid：行の識別子（親のキー＋要素のキー）。変更前後の比較で行を対応付けるのに使う
+        if (!isMap(item)) { put(s, row, "value", cellOf(path, "value", item, false)); s.rows.push({ ctx: ctx.map((c) => c.v), row, rid: ctx.map((c) => c.v).concat([String(item)]).join("\u001f") }); return; }
         const label = model.label(path, item, i);
         const here = `${where}[${label}]`;
         const childCtx = ctx.concat([{ h: ctxHeader(path), v: label }]);
@@ -136,7 +137,7 @@
         for (const k of (model.keyOf(path) || []).concat(["name"])) if (item[k] !== undefined && item[k] !== null) put(s, row, k, cellOf(path, k, item[k], false));
         if (suffix && item.name !== undefined) put(s, row, "name (APIC)", { v: String(item.name) + suffix, d: false });
         flattenItem(item, path, row, s, childCtx, here);
-        s.rows.push({ ctx: ctx.map((c) => c.v), row });
+        s.rows.push({ ctx: ctx.map((c) => c.v), row, rid: ctx.map((c) => c.v).concat([label]).join("\u001f") });
       });
     }
     const flattenItem = (item, path, row, s, ctx, where) => flatten(item, path, "", row, s, ctx, where, item);
@@ -165,7 +166,7 @@
       s.ctx = ["path"];
       const row = new Map([["value", cell]]);
       if (!s.explicit.includes("value")) s.explicit.push("value");
-      s.rows.push({ ctx: [full], row });
+      s.rows.push({ ctx: [full], row, rid: full });
     }
 
     walkMap(isMap(apic) ? apic : {}, "", "", false);
@@ -175,7 +176,11 @@
     for (const s of sheets.values()) {
       const cols = s.explicit.concat(opts.defaultColumns ? s.dflt : []);
       s.columns = s.ctx.map((h) => ({ h, ctx: true })).concat(cols.map((h) => ({ h })));
-      s.rows = s.rows.map((r) => r.ctx.map((v) => ({ v: String(v), d: false, k: true })).concat(cols.map((c) => r.row.get(c) || { v: "", d: false })));
+      s.rows = s.rows.map((r) => {
+        const a = r.ctx.map((v) => ({ v: String(v), d: false, k: true })).concat(cols.map((c) => r.row.get(c) || { v: "", d: false }));
+        a.rid = r.rid;
+        return a;
+      });
       delete s.explicit; delete s.dflt;
       out.push(s);
     }
@@ -213,7 +218,9 @@
       leafRows(obj, prefix, (p, v) => {
         const attr = p.split(".").pop();
         const masked = opts && opts.mask && model && model.isSecret("", attr.replace(/\[.*$/, "")) && v !== "" && !isTag(v);
-        rows.push([{ v: p, d: false, k: true }, masked ? { v: MASK, d: false, s: true } : { v: show(v), d: false, n: isNum(v) }]);
+        const r = [{ v: p, d: false, k: true }, masked ? { v: MASK, d: false, s: true } : { v: show(v), d: false, n: isNum(v) }];
+        r.rid = p;
+        rows.push(r);
       });
       if (rows.length) out.push({ id, path: "", kind: "aux", tab: "other", tabLabel: "Other", group: id, groupLabel: title, title, columns: [{ h: "path", ctx: true }, { h: "value" }], rows });
     };

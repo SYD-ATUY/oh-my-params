@@ -16,6 +16,7 @@ const C = require(path.join(ROOT, "src/checks.js"));
 const X = require(path.join(ROOT, "src/xlsx.js"));
 const D = require(path.join(ROOT, "src/diagram.js"));
 const G = require(path.join(ROOT, "src/guide.js"));
+const Df = require(path.join(ROOT, "src/diff.js"));
 
 const overrides = yaml.load(fs.readFileSync(path.join(ROOT, "catalog/overrides.yaml"), "utf8"));
 const catalogs = fs.readdirSync(path.join(ROOT, "catalog")).filter((f) => /^nac-aci-.*\.json$/.test(f))
@@ -295,6 +296,46 @@ for (const catalog of catalogs) {
     assert.ok(svg0.includes('data-box="pod"') && !svg0.includes('data-box="ntp"'));
     assert.ok(svgAll.includes('data-box="dns"') && svgAll.includes("NTP-POLICY"));
     assert.ok(!svgAll.includes("SAMPLE_SNMP_COMMUNITY"), "SNMP community must not be shown");
+  });
+
+  // ---------- 比較（レビュー） ----------
+  const v2 = load(path.join(__dirname, "fixtures/sample_v2"), model);
+  const dr = Df.diffSheets(sample.sheets, v2.sheets);
+  test("diff: added, changed and removed rows are found by key", () => {
+    const bd = dr.sheets.find((s) => s.id === "tenants.bridge_domains");
+    assert.deepStrictEqual(bd.diff, { add: 1, chg: 1, del: 0 });
+    const chg = bd.rows.find((r) => r.ds === "chg");
+    const i = bd.columns.findIndex((c) => c.h === "unicast_routing");
+    assert.strictEqual(chg[i].prev, "false"); assert.strictEqual(chg[i].v, "true");
+    const sp = dr.sheets.find((s) => s.id === "tenants.application_profiles.endpoint_groups.static_ports");
+    assert.deepStrictEqual(sp.diff, { add: 0, chg: 1, del: 1 });   // VLAN の変更は「変更」、ポートを外したのは「削除」
+  });
+  test("diff: unchanged sheets have no changes, and the change list has before/after values", () => {
+    assert.deepStrictEqual(dr.sheets.find((s) => s.id === "tenants.vrfs").diff, { add: 0, chg: 0, del: 0 });
+    assert.ok(dr.changes.some((c) => c.kind === "chg" && c.col === "vlan" && c.before === "110" && c.after === "210"));
+  });
+  test("diff: identical data gives no changes", () => {
+    const same = Df.diffSheets(sample.sheets, load(path.join(__dirname, "fixtures/sample"), model).sheets);
+    assert.strictEqual(same.changes.length, 0);
+  });
+  test("diff: checks that the change introduced are marked new", () => {
+    const cd = Df.diffChecks(sample.checks, v2.checks);
+    assert.ok(cd.added >= 1);
+    const pool = cd.checks.find((c) => c.id === "sp-pool");
+    assert.ok(pool && pool.newDetail.some((d) => d.includes("VLAN 210")));
+    assert.strictEqual(Df.diffChecks(v2.checks, sample.checks).removedCount, cd.added);
+  });
+  test("diff: diagram marks show added and changed boxes, removed objects listed", () => {
+    const m = Df.diagramMarks(dr, "TENANT-A");
+    assert.strictEqual(m.marks["bd:BD-APP"], "add"); assert.strictEqual(m.marks["bd:BD-DB"], "chg");
+    assert.strictEqual(m.marks["epg:AP-1/EPG-WEB"], "chg");   // Static Port を外した
+    const back = Df.diagramMarks(Df.diffSheets(v2.sheets, sample.sheets), "TENANT-A");
+    assert.ok(back.removed.some((x) => x.includes("BD-APP")));
+  });
+  test("diff: the workbook gets a change list sheet", () => {
+    const ExcelJS = { Workbook: class { constructor() { this.ws = []; } addWorksheet(n) { const w = { name: n, cells: {}, columns: [], getCell: () => ({}), getRow: () => ({ getCell: () => ({}), values: [] }), addImage() {}, mergeCells() {} }; this.ws.push(w); return w; } addImage() { return 0; } } };
+    const wb = X.buildWorkbook(ExcelJS, { doc: {}, revisions: [], sheets: v2.sheets, checks: [], changes: dr.changes, meta: {} });
+    assert.ok(wb.ws.some((w) => w.name === "変更一覧"));
   });
 
   // ---------- 確認事項（意図的に問題を入れたデータ） ----------

@@ -283,12 +283,15 @@
       out.push(`<text x="${lxp}" y="${lyp}" font-size="9.5" font-weight="700" fill="${pal[e.kind]}" text-anchor="${anchor}">${e.kind === "provider" ? "P" : e.kind === "consumer" ? "C" : "IC"}</text>`);
     }
     // 箱
+    const marks = opts.marks || {};
     for (const n of L.nodes) {
       const dashed = n.flag ? ` stroke-dasharray="4 3"` : "";
-      const stroke = n.flag === "missing" ? pal.missing : pal.border;
+      // 比較の印：追加は緑、変更は橙の太枠
+      const mark = marks[n.id];
+      const stroke = mark === "add" ? "#2b8a3e" : mark === "chg" ? "#e8590c" : n.flag === "missing" ? pal.missing : pal.border;
       const ref = n.ref ? ` data-path="${esc(n.ref.path)}" data-key="${esc(n.ref.key)}"` : "";
       out.push(`<g class="node ${n.kind}"${ref}><title>${esc(n.title)}${n.lines.length ? "\n" + n.lines.map(esc).join("\n") : ""}${n.flag ? `\n(${n.flag})` : ""}</title>`);
-      out.push(`<rect x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}" rx="4" fill="${pal[n.kind]}" stroke="${stroke}" stroke-width="1"${dashed}/>`);
+      out.push(`<rect x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}" rx="4" fill="${pal[n.kind]}" stroke="${stroke}" stroke-width="${mark ? 2.6 : 1}"${dashed}/>`);
       const tx = n.x + 9;
       let ty = n.y + 17;
       out.push(`<text x="${tx}" y="${ty}" font-size="${FONT}" font-weight="600" fill="${n.flag === "missing" ? pal.missing : pal.ink}">${esc(fit(n.title + (n.flag && n.flag !== "none" ? ` (${n.flag})` : ""), FONT, n.w - 16))}</text>`);

@@ -1,0 +1,27 @@
+apic:
+  fabric_policies:
+    fabric_bgp_as: 65001
+    fabric_bgp_rr: [201]
+    date_time_format:
+      display_format: utc
+    pod_policies:
+      date_time_policies:
+        - name: NTP-POLICY
+          ntp_servers:
+            - { hostname_ip: 192.0.2.10, preferred: true, mgmt_epg: oob }
+      snmp_policies:
+        - name: SNMP-POLICY
+          communities:
+            - !env SAMPLE_SNMP_COMMUNITY
+    pod_policy_groups:
+      - { name: POD-PG, date_time_policy: NTP-POLICY, snmp_policy: SNMP-POLICY }
+    pod_profiles:
+      - name: POD-PROFILE
+        selectors:
+          - { name: ALL, policy: POD-PG, type: all }
+    dns_policies:
+      - name: DNS-OOB
+        providers:
+          - { ip: 192.0.2.53, preferred: true }
+    banners:
+      apic_cli_banner: Authorized use only
