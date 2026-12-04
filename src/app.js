@@ -200,11 +200,30 @@
       `<button data-tabid="${o.id}" class="${o.id === view.tab ? "on" : ""}" ${tabs.has(o.id) ? "" : "disabled"}>${esc(o.label)}<b>${tabs.has(o.id) ? tabs.get(o.id).n : 0}</b></button>`).join("");
     $("groupbar").innerHTML = t ? [`<button data-group="" class="${view.group ? "" : "on"}">すべて<b>${t.n}</b></button>`]
       .concat([...t.groups.values()].map((g) => `<button data-group="${esc(g.id)}" class="${g.id === view.group ? "on" : ""}">${esc(g.label)}<b>${g.n}</b></button>`)).join("") : "";
+    // 閉じているときの選択欄：タブ内の全シートを、グループごとにまとめる
+    const inTab = sheets.filter((s) => s.tab === view.tab);
+    const groups = [...new Set(inTab.map((s) => s.groupLabel))];
+    $("sheetSelect").innerHTML = groups.map((g) => `<optgroup label="${esc(g)}">` + inTab.filter((s) => s.groupLabel === g).map((s) =>
+      `<option value="${esc(s.id)}"${s.id === view.sheet ? " selected" : ""}>${esc(s.title)}（${s.rows.length}）</option>`).join("") + "</optgroup>").join("");
+    applySheetPick();
     $("sheetbar").innerHTML = visible.map((s) =>
       `<button class="st${s.id === view.sheet ? " on" : ""}" data-sheet="${esc(s.id)}" title="${esc(s.path ? "apic." + s.path : s.title)}">${esc(s.title)} <b>${s.rows.length}</b></button>`).join("");
   }
   $("tabsbar").addEventListener("click", (e) => { const b = e.target.closest("[data-tabid]"); if (!b || b.disabled) return; view.tab = b.dataset.tabid; view.group = ""; view.sheet = ""; renderNav(); renderSheet(); });
   $("groupbar").addEventListener("click", (e) => { const b = e.target.closest("[data-group]"); if (!b) return; view.group = b.dataset.group; view.sheet = ""; renderNav(); renderSheet(); });
+  function applySheetPick() {
+    const closed = !!view.collapsed;
+    $("sheetPick").classList.toggle("closed", closed);
+    $("sheetSelect").hidden = !closed;
+    $("toggleSheets").textContent = closed ? "▸ シート一覧" : "▾ シート一覧";
+    $("toggleSheets").setAttribute("aria-expanded", String(!closed));
+  }
+  $("toggleSheets").addEventListener("click", () => { view.collapsed = !view.collapsed; store.set("view", view); applySheetPick(); });
+  $("sheetSelect").addEventListener("change", (e) => {
+    const s = sheets.find((x) => x.id === e.target.value); if (!s) return;
+    view.sheet = s.id; if (view.group && view.group !== s.group) view.group = "";
+    $("filter").value = filterText = ""; renderNav(); renderSheet();
+  });
   $("sheetbar").addEventListener("click", (e) => { const b = e.target.closest("[data-sheet]"); if (!b) return; view.sheet = b.dataset.sheet; $("filter").value = filterText = ""; renderNav(); renderSheet(); });
   let filterTimer;
   $("filter").addEventListener("input", (e) => { clearTimeout(filterTimer); filterTimer = setTimeout(() => { filterText = e.target.value.trim().toLowerCase(); renderSheet(); }, 150); });
