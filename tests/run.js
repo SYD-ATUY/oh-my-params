@@ -374,7 +374,7 @@ for (const catalog of catalogs) {
     const body = html.slice(html.indexOf("<body>")).replace(/<option[^>]*>[^<]*<\/option>/g, "").replace(/<[^>]*data-no-i18n[^>]*>[^<]*</g, "<");
     for (const m of body.matchAll(/<span data-i18n>([\s\S]*?)<\/span>(?=<br>|\s*<input|\s*<\/div>)/g)) if (!(m[1].trim() in I.EN)) missing.push(`app.html: ${m[1].trim()}`);
     const plain = body.replace(/<span data-i18n>[\s\S]*?<\/span>(?=<br>|\s*<input|\s*<\/div>)/g, "");
-    for (const m of plain.matchAll(/>([^<>]+)</g)) { const x = m[1].trim(); if (/[\u3040-\u30ff\u4e00-\u9fff]/.test(x) && x !== "日本語" && !(x in I.EN)) missing.push(`app.html: ${x}`); }
+    for (const m of plain.matchAll(/>([^<>]+)</g)) { const x = m[1].trim(); if (/[\u3040-\u30ff\u4e00-\u9fff]/.test(x) && !(x in I.EN)) missing.push(`app.html: ${x}`); }
     for (const m of plain.matchAll(/(?:placeholder|title|aria-label)="([^"]+)"/g)) if (/[\u3040-\u30ff\u4e00-\u9fff]/.test(m[1]) && !(m[1] in I.EN)) missing.push(`app.html: ${m[1]}`);
     assert.deepStrictEqual(missing, []);
     assert.deepStrictEqual(badPh, []);
