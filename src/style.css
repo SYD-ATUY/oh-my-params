@@ -274,3 +274,16 @@ table.grid tr.ds-del td.num { box-shadow: inset 3px 0 0 #c92a2a; }
 .check li.new::before { content: "新規"; font-family: var(--mono); font-size: 10px; color: #fff; background: #e8590c; border-radius: 3px; padding: 0 5px; margin-right: 6px; }
 .check.resolved { opacity: .75; }
 .legend .la { color: #2b8a3e; } .legend .lc { color: #e8590c; } .legend .lr { color: #c92a2a; }
+
+/* ---- 行の詳細（出どころ・参照先・影響範囲） ---- */
+table.grid td.num { cursor: pointer; }
+table.grid td.num:hover { color: var(--accent); text-decoration: underline; }
+table.grid tr.sel td { box-shadow: inset 0 1px 0 var(--accent-line), inset 0 -1px 0 var(--accent-line); }
+.refpanel { border-bottom: 1px solid var(--line); padding: 10px 14px; font-size: 12.5px; max-height: 38vh; overflow: auto; background: var(--panel-2); }
+.refpanel h3 { margin: 0 0 6px; font-size: 13px; font-weight: 600; display: flex; gap: 8px; align-items: center; }
+.refpanel h3 .x { margin-left: auto; }
+.refpanel h4 { margin: 10px 0 4px; font-size: 12px; font-weight: 600; color: var(--muted); }
+.refpanel ul { margin: 0; padding-left: 18px; line-height: 1.8; }
+.refpanel a { color: var(--value); cursor: pointer; text-decoration: underline dotted; }
+.refpanel .attr { font-family: var(--mono); font-size: 11px; color: var(--dim); margin-left: 6px; }
+.refpanel .none { color: var(--dim); }

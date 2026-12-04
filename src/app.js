@@ -1,7 +1,7 @@
 /* 画面の処理。変換・確認・Excel 出力の本体は nac.js / sheets.js / checks.js / xlsx.js にある。 */
 (function () {
   "use strict";
-  const { nac: N, model: M, sheets: S, checks: K, xlsx: X, diagram: D, guide: G, diff: Df } = window.OMP;
+  const { nac: N, model: M, sheets: S, checks: K, xlsx: X, diagram: D, guide: G, diff: Df, refs: Rf } = window.OMP;
   const CATALOGS = window.OMP_CATALOGS || [];
   const OVERRIDES = window.OMP_OVERRIDES || {};
   const VERSION = window.OMP_VERSION || "dev";
@@ -216,7 +216,7 @@
     const errs = sources.filter((s) => s.error).length;
     const ce = checks.filter((c) => c.level === "error").length, cw = checks.filter((c) => c.level === "warn").length;
     if (errs) setState("err", "YAML ERROR"); else if (ce) setState("err", `${ce} ISSUES`); else if (cw) setState("warn", `${cw} WARN`); else setState("", total ? "OK" : "READY");
-    renderNav(); renderSheet(); renderChecks(); renderOutTable(); renderDiagramControls();
+    renderNav(); renderSheet(); renderChecks(); renderOutTable(); renderDiagramControls(); renderRefPanel();
     if ($("tabDiagram").classList.contains("on")) renderDiagram();
     if ($("tabGuide").classList.contains("on")) renderGuide();
   }
@@ -274,7 +274,7 @@
     view.sheet = s.id; if (view.group && view.group !== s.group) view.group = "";
     $("filter").value = filterText = ""; renderNav(); renderSheet();
   });
-  $("sheetbar").addEventListener("click", (e) => { const b = e.target.closest("[data-sheet]"); if (!b) return; view.sheet = b.dataset.sheet; $("filter").value = filterText = ""; renderNav(); renderSheet(); });
+  $("sheetbar").addEventListener("click", (e) => { const b = e.target.closest("[data-sheet]"); if (!b) return; view.sheet = b.dataset.sheet; refSel = null; renderRefPanel(); $("filter").value = filterText = ""; renderNav(); renderSheet(); });
   let filterTimer;
   $("filter").addEventListener("input", (e) => { clearTimeout(filterTimer); filterTimer = setTimeout(() => { filterText = e.target.value.trim().toLowerCase(); renderSheet(); }, 150); });
 
@@ -323,8 +323,45 @@
     };
     step();
   }
-  // 件数のセルから子のシートへ移る（親の見出しで絞り込む）
+  // ---------- 行の詳細：参照先と影響範囲（この行を参照しているもの） ----------
+  let refSel = null; // { sheet, row }
+  function rowObject(s, r) {
+    const parts = String(r.rid || "").split("\u001f");
+    return { path: s.path, name: parts[parts.length - 1], tenant: s.path.startsWith("tenants") ? parts[0] : "" };
+  }
+  function renderRefPanel() {
+    const p = $("refPanel");
+    const s = display.find((x) => x.id === (refSel && refSel.sheet));
+    if (!refSel || !s || s.kind !== "list" || !s.rows[refSel.row]) { p.hidden = true; return; }
+    const r = s.rows[refSel.row], o = rowObject(s, r);
+    const link = (path, name, tenant, text) => `<a data-goto="${esc(path)}" data-name="${esc(name)}" data-tenant="${esc(tenant || "")}">${esc(text || name)}</a>`;
+    const tree = (nodes) => nodes.length ? "<ul>" + nodes.map((n) => `<li>${link(n.path, n.name, n.tenant, `${S.titleOf(n.path)}：${n.tenant && n.path !== "tenants" ? n.tenant + " / " : ""}${n.name}`)}<span class="attr">${esc(n.attr)}</span>${tree(n.children)}</li>`).join("") + "</ul>" : "";
+    const outs = Rf.referents(apic, model, o.path, o.name, o.tenant);
+    const imp = Rf.impact(apic, model, o.path, o.name, o.tenant, 4);
+    p.hidden = false;
+    p.innerHTML = `<h3>${esc(s.title)}：${esc(o.tenant && o.path !== "tenants" ? o.tenant + " / " : "")}${esc(o.name)}<button class="b icon x" data-close title="閉じる">✕</button></h3>
+      <h4>参照先（この行が指しているもの）</h4>${outs.length ? "<ul>" + outs.map((x) => `<li>${esc(x.attr)}：${link(x.to[0], x.name, o.tenant, x.name)}</li>`).join("") + "</ul>" : '<div class="none">なし（参照の表にある関係の範囲）</div>'}
+      <h4>影響範囲（この行を参照しているもの・${Rf.count(imp)} 件）</h4>${imp.length ? tree(imp) : '<div class="none">なし（参照の表にある関係の範囲）</div>'}`;
+  }
+  $("refPanel").addEventListener("click", (e) => {
+    if (e.target.closest("[data-close]")) { refSel = null; renderRefPanel(); renderSheetSel(); return; }
+    const a = e.target.closest("[data-goto]"); if (!a) return;
+    const s = display.find((x) => x.id === a.dataset.goto); if (!s) return toast("そのシートは表示中のデータにありません");
+    // 移動先の行を探して選択する（見出しが一致する行）
+    const idx = s.rows.findIndex((r) => { const o = rowObject(s, r); return o.name === a.dataset.name && (!a.dataset.tenant || o.tenant === a.dataset.tenant || s.path === "tenants"); });
+    view.tab = s.tab; view.group = ""; view.sheet = s.id; $("filter").value = filterText = "";
+    refSel = idx >= 0 ? { sheet: s.id, row: idx } : null;
+    renderNav(); renderSheet(); renderRefPanel();
+    if (idx >= 0) setTimeout(() => { const tr = $("out").querySelector(`tr[data-row="${idx}"]`); if (tr) tr.scrollIntoView({ block: "center" }); renderSheetSel(); }, 60);
+  });
+  function renderSheetSel() {
+    $("out").querySelectorAll("tr.sel").forEach((x) => x.classList.remove("sel"));
+    if (refSel && refSel.sheet === view.sheet) { const tr = $("out").querySelector(`tr[data-row="${refSel.row}"]`); if (tr) tr.classList.add("sel"); }
+  }
+  // 件数のセルから子のシートへ移る（親の見出しで絞り込む）／行番号で詳細を開く
   $("out").addEventListener("click", (e) => {
+    const num = e.target.closest("td.num");
+    if (num) { refSel = { sheet: view.sheet, row: +num.closest("tr").dataset.row }; renderRefPanel(); renderSheetSel(); return; }
     const a = e.target.closest("[data-child]"); if (!a) return;
     const s = display.find((x) => x.id === view.sheet), child = display.find((x) => x.id === a.dataset.child);
     if (!s || !child) return;

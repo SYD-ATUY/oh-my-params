@@ -17,6 +17,7 @@ const X = require(path.join(ROOT, "src/xlsx.js"));
 const D = require(path.join(ROOT, "src/diagram.js"));
 const G = require(path.join(ROOT, "src/guide.js"));
 const Df = require(path.join(ROOT, "src/diff.js"));
+const Rf = require(path.join(ROOT, "src/refs.js"));
 
 const overrides = yaml.load(fs.readFileSync(path.join(ROOT, "catalog/overrides.yaml"), "utf8"));
 const catalogs = fs.readdirSync(path.join(ROOT, "catalog")).filter((f) => /^nac-aci-.*\.json$/.test(f))
@@ -336,6 +337,26 @@ for (const catalog of catalogs) {
     const ExcelJS = { Workbook: class { constructor() { this.ws = []; } addWorksheet(n) { const w = { name: n, cells: {}, columns: [], getCell: () => ({}), getRow: () => ({ getCell: () => ({}), values: [] }), addImage() {}, mergeCells() {} }; this.ws.push(w); return w; } addImage() { return 0; } } };
     const wb = X.buildWorkbook(ExcelJS, { doc: {}, revisions: [], sheets: v2.sheets, checks: [], changes: dr.changes, meta: {} });
     assert.ok(wb.ws.some((w) => w.name === "変更一覧"));
+  });
+
+  // ---------- 参照の逆引き（影響範囲） ----------
+  test("refs: who uses a contract (EPG providers/consumers and external EPGs)", () => {
+    const r = Rf.referrers(sample.comb.apic, model, "tenants.contracts", "CON-WEB", "TENANT-A").map((x) => `${x.path.split(".").pop()}:${x.name}:${x.attr}`).sort();
+    assert.deepStrictEqual(r, ["endpoint_groups:EPG-DB:contracts.consumers", "endpoint_groups:EPG-WEB:contracts.providers", "external_endpoint_groups:EXT-ALL:contracts.consumers"]);
+  });
+  test("refs: what a bridge domain points to", () => {
+    const r = Rf.referents(sample.comb.apic, model, "tenants.bridge_domains", "BD-WEB", "TENANT-A").map((x) => `${x.attr}:${x.name}`);
+    assert.deepStrictEqual(r, ["vrf:VRF-1", "l3outs:L3OUT-WAN"]);
+  });
+  test("refs: impact of a VLAN pool reaches domains, AAEPs, policy groups, ports and EPGs", () => {
+    const tree = Rf.impact(sample.comb.apic, model, "access_policies.vlan_pools", "POOL-PHYS", "", 4);
+    const flat = []; const walk = (ns) => ns.forEach((n) => { flat.push(`${n.path.split(".").pop()}:${n.name}`); walk(n.children); }); walk(tree);
+    for (const x of ["physical_domains:PHYS-SERVERS", "aaeps:AAEP-SERVERS", "endpoint_groups:EPG-WEB", "leaf_interface_policy_groups:PG-SERVER", "interfaces:1"]) assert.ok(flat.includes(x), `${x} not in ${flat}`);
+  });
+  test("refs: objects in tenant common are used from other tenants; other tenants' objects are not", () => {
+    const a = { tenants: [{ name: "common", vrfs: [{ name: "SHARED" }] }, { name: "T1", bridge_domains: [{ name: "B1", vrf: "SHARED" }] }, { name: "T2", vrfs: [{ name: "SHARED" }], bridge_domains: [{ name: "B2", vrf: "SHARED" }] }] };
+    assert.deepStrictEqual(Rf.referrers(a, model, "tenants.vrfs", "SHARED", "common").map((x) => x.name).sort(), ["B1", "B2"]);
+    assert.deepStrictEqual(Rf.referrers(a, model, "tenants.vrfs", "SHARED", "T2").map((x) => x.name), ["B2"]);
   });
 
   // ---------- 確認事項（意図的に問題を入れたデータ） ----------
