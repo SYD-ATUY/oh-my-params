@@ -5,5 +5,11 @@
   "scripts": {
     "test": "node tests/run.js && python3 tests/check_public.py",
     "build": "python3 build.py"
+  },
+  "bin": {
+    "omp": "bin/omp.js"
+  },
+  "engines": {
+    "node": ">=18"
   }
 }

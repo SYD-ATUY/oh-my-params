@@ -339,6 +339,22 @@ for (const catalog of catalogs) {
     assert.ok(wb.ws.some((w) => w.name === "変更一覧"));
   });
 
+  // ---------- コマンドライン ----------
+  test("cli: diff reports changes and new findings; --fail-on-new sets the exit code", () => {
+    const cp = require("child_process");
+    const run = (args) => cp.spawnSync(process.execPath, [path.join(ROOT, "bin/omp.js"), ...args], { encoding: "utf8" });
+    const r = run(["diff", path.join(ROOT, "tests/fixtures/sample_v2"), "--before", path.join(ROOT, "tests/fixtures/sample"), "--fail-on-new", "error"]);
+    assert.strictEqual(r.status, 1, r.stderr);
+    assert.ok(r.stdout.includes("| 変更 | Bridge Domain | TENANT-A / BD-DB | unicast_routing | false | true |"));
+    assert.ok(r.stdout.includes("| Bridge Domain | 1 | 1 | 0 |"));
+    assert.ok(r.stdout.includes("増えた指摘 1 件"));
+    const same = run(["diff", path.join(ROOT, "tests/fixtures/sample"), "--before", path.join(ROOT, "tests/fixtures/sample"), "--fail-on-new", "error"]);
+    assert.strictEqual(same.status, 0); assert.ok(same.stdout.includes("変更はありません"));
+    const chk = run(["check", path.join(ROOT, "tests/fixtures/issues")]);
+    assert.strictEqual(chk.status, 1);
+    assert.strictEqual(run(["nonsense"]).status, 2);
+  });
+
   // ---------- APIC クラス ----------
   test("apic classes: catalog maps data-model lists to APIC classes", () => {
     assert.strictEqual(model.apicClasses("tenants.bridge_domains")[0], "fvBD");
