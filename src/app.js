@@ -1,7 +1,8 @@
 /* 画面の処理。変換・確認・Excel 出力の本体は nac.js / sheets.js / checks.js / xlsx.js にある。 */
 (function () {
   "use strict";
-  const { nac: N, model: M, sheets: S, checks: K, xlsx: X, diagram: D, guide: G, diff: Df, refs: Rf } = window.OMP;
+  const { nac: N, model: M, sheets: S, checks: K, xlsx: X, diagram: D, guide: G, diff: Df, refs: Rf, i18n: I } = window.OMP;
+  const T = I.t; // 翻訳（t は局所変数に使っている箇所があるため T）
   const CATALOGS = window.OMP_CATALOGS || [];
   const OVERRIDES = window.OMP_OVERRIDES || {};
   const VERSION = window.OMP_VERSION || "dev";
@@ -9,7 +10,7 @@
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   // 全行を表示する。数千行を一度に描くと画面が固まるため、一定行ずつ次のフレームで描き足す。
   const CHUNK_ROWS = 400;
-  const LEGEND = "YAML で省略された項目。NaC の既定値（defaults.nac.yaml を読み込んだ場合はその値）を表示しています。";
+  const LEGEND = () => T("YAML で省略された項目。NaC の既定値（defaults.nac.yaml を読み込んだ場合はその値）を表示しています。");
 
   const store = {
     get(k, f) { try { const v = localStorage.getItem("nacs-" + k); return v === null ? f : JSON.parse(v); } catch (e) { return f; } },
@@ -21,6 +22,35 @@
   const setState = (kind, label) => { const h = $("hdrState"); h.textContent = label; h.className = "state" + (kind ? " " + kind : ""); };
 
   $("toolVersion").textContent = VERSION;
+
+  // ---------- 言語（日本語 / English）----------
+  // 静的な文言：最初に日本語の原文を控え、言語を変えるたびに訳を当てる。
+  //   data-i18n の要素は中の HTML ごと、それ以外は文字列のノードと placeholder・title・aria-label を訳す。
+  //   option（フォント名などの値）と data-no-i18n の要素は訳さない。
+  const JA = /[\u3040-\u30ff\u4e00-\u9fff]/;
+  const staticText = [];
+  (function collect() {
+    document.querySelectorAll("[data-i18n]").forEach((el) => staticText.push({ el, html: el.innerHTML.trim() }));
+    const skip = (n) => n.closest && n.closest("[data-i18n], option, [data-no-i18n], script, style");
+    const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let n = w.nextNode(); n; n = w.nextNode()) if (JA.test(n.nodeValue) && !skip(n.parentElement)) staticText.push({ node: n, text: n.nodeValue });
+    document.querySelectorAll("[placeholder], [title], [aria-label]").forEach((el) => {
+      if (skip(el)) return;
+      for (const a of ["placeholder", "title", "aria-label"]) if (el.hasAttribute(a) && JA.test(el.getAttribute(a))) staticText.push({ el, attr: a, text: el.getAttribute(a) });
+    });
+  })();
+  function applyStatic() {
+    for (const x of staticText) {
+      if (x.html !== undefined) x.el.innerHTML = T(x.html);
+      else if (x.attr) x.el.setAttribute(x.attr, T(x.text));
+      else { const m = x.text.match(/^(\s*)([\s\S]*?)(\s*)$/); x.node.nodeValue = m[1] + T(m[2]) + m[3]; }
+    }
+    document.documentElement.lang = I.getLang();
+    document.title = T("Oh My Params for NaC-ACI｜Network as Code（ACI）YAML からパラメータシート作成");
+    document.querySelectorAll("[data-lang-set]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.langSet === I.getLang())));
+  }
+  I.setLang(store.get("lang", null) || I.detect(navigator.language));
+  applyStatic();
   const showTab = (id) => {
     document.querySelectorAll("nav button").forEach((x) => x.classList.toggle("on", x.dataset.tab === id));
     document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("on", t.id === id));
@@ -59,20 +89,22 @@
       src.role = hasData && hasDef ? "data+defaults" : hasDef ? "defaults" : hasData ? "data" : "unknown";
     } catch (e) {
       src.docs = []; src.role = "error";
-      src.error = "YAML の構文エラー：" + e.message + (e.where ? `（${e.where.line} 行目 ${e.where.column} 文字目）` : "");
+      src.error = T("YAML の構文エラー：{msg}", { msg: e.message }) + (e.where ? T("（{line} 行目 {col} 文字目）", { line: e.where.line, col: e.where.column }) : "");
     }
   }
 
+  // 言語を変えたとき、構文エラーの文言を作り直すため読み直す（本文は手元にあるので速い）
+  const parseAll = () => sources.concat(planSources).forEach(parseSource);
   const isYaml = (n) => /\.ya?ml$/i.test(n);
   // items: [{ name, file }]。読み込みの終わる順ではなく、渡された順で並べる（結合順が結果を左右するため）
   // side: "current"（通常の入力＝現在）か "plan"（変更想定＝変更後）
   async function addFiles(items, side) {
     items = items.filter((x) => isYaml(x.name));
-    if (!items.length) return toast("YAML ファイルがありませんでした");
+    if (!items.length) return toast(T("YAML ファイルがありませんでした"));
     const list = side === "plan" ? planSources : sources;
     const read = await Promise.all(items.map((x) => x.file.text().then((text) => ({ name: x.name, text }), () => ({ name: x.name, error: true }))));
     for (const r of read) {
-      if (r.error) { toast(`${r.name} を読み込めませんでした`); continue; }
+      if (r.error) { toast(T("{name} を読み込めませんでした", { name: r.name })); continue; }
       const src = { id: ++seq, name: r.name, text: r.text };
       parseSource(src);
       const i = list.findIndex((s) => !s.paste && s.name === r.name);
@@ -143,7 +175,7 @@
       const text = $("paste").value;
       const i = sources.findIndex((s) => s.paste);
       if (!text.trim()) { if (i >= 0) sources.splice(i, 1); return rebuild(); }
-      const src = { id: ++seq, name: "（貼り付け）", text, paste: true };
+      const src = { id: ++seq, name: T("（貼り付け）"), text, paste: true };
       parseSource(src);
       if (i >= 0) sources[i] = src; else sources.push(src);
       rebuild();
@@ -157,13 +189,13 @@
     $("sourcesBase").innerHTML = sourceList(planSources);
   }
   function sourceList(list) {
-    const roleLabel = { data: "data", defaults: "defaults", "data+defaults": "data+defaults", unknown: "対象外", error: "エラー" };
+    const roleLabel = { data: "data", defaults: "defaults", "data+defaults": "data+defaults", unknown: T("対象外"), error: T("エラー") };
     return list.map((s, i) => `
       <div class="src ${s.role === "defaults" ? "defaults" : ""} ${s.error ? "error" : ""}">
         <span class="dot"></span><span class="ord">${i + 1}</span><span class="name" title="${esc(s.name)}">${esc(s.name)}</span>
         <span class="chip">${roleLabel[s.role]}</span>
-        <span><button class="b icon" data-up="${s.id}" title="結合順を上げる" ${i ? "" : "disabled"}>▲</button><button class="b icon" data-rm="${s.id}" title="外す">✕</button></span>
-        ${s.error ? `<span class="err">${esc(s.error)}</span>` : s.role === "unknown" ? `<span class="err">apic: も defaults: も含まれていません</span>` : ""}
+        <span><button class="b icon" data-up="${s.id}" title="${T("結合順を上げる")}" ${i ? "" : "disabled"}>▲</button><button class="b icon" data-rm="${s.id}" title="${T("外す")}">✕</button></span>
+        ${s.error ? `<span class="err">${esc(s.error)}</span>` : s.role === "unknown" ? `<span class="err">${T("apic: も defaults: も含まれていません")}</span>` : ""}
       </div>`).join("");
   }
   $("sources").addEventListener("click", (e) => {
@@ -194,7 +226,7 @@
     const built = S.buildSheets(comb.apic, model, comb.defaults, { mask: opts.mask !== false, defaultColumns: opts.defaults !== false });
     sheets = built.sheets.concat(S.auxSheets(comb.defaults, comb.other, { mask: opts.mask !== false }, model));
     checks = K.checkAll(comb.apic, model, comb.events, built.unknown, comb.defaults);
-    notes = comb.otherKeys.length ? [`apic 以外の最上位キーは Other タブに出しています：${comb.otherKeys.join(", ")}`] : [];
+    notes = comb.otherKeys.length ? [T("apic 以外の最上位キーは Other タブに出しています：{keys}", { keys: comb.otherKeys.join(", ") })] : [];
     // 比較：現在（変更前）のデータでも同じ処理を行い、シートと確認事項を比べる
     diffRes = null; checksDiff = null; baseApic = null;
     if (comparing()) {
@@ -209,7 +241,7 @@
     display = diffRes ? diffRes.sheets : sheets;
     const nChanges = diffRes ? diffRes.changes.length : 0;
     $("hdrCompare").hidden = !diffRes;
-    if (diffRes) $("hdrCompare").textContent = `比較中：変更 ${Object.values(diffRes.summary).reduce((n, x) => n + x.add + x.chg + x.del, 0)} 行`;
+    if (diffRes) $("hdrCompare").textContent = T("比較中：変更 {n} 行", { n: Object.values(diffRes.summary).reduce((n, x) => n + x.add + x.chg + x.del, 0) });
     $("changedOnlyBox").hidden = !diffRes;
     const total = sheets.reduce((n, s) => n + s.rows.length, 0);
     $("hdrFiles").textContent = `${afterSrc.length} files`;
@@ -249,7 +281,7 @@
     store.set("view", view);
     $("tabsbar").innerHTML = order.filter((o) => o.id !== "other" || tabs.has("other")).map((o) =>
       `<button data-tabid="${o.id}" class="${o.id === view.tab ? "on" : ""}" ${tabs.has(o.id) ? "" : "disabled"}>${esc(o.label)}<b>${tabs.has(o.id) ? tabs.get(o.id).n : 0}</b></button>`).join("");
-    $("groupbar").innerHTML = t ? [`<button data-group="" class="${view.group ? "" : "on"}">すべて<b>${t.n}</b></button>`]
+    $("groupbar").innerHTML = t ? [`<button data-group="" class="${view.group ? "" : "on"}">${T("すべて")}<b>${t.n}</b></button>`]
       .concat([...t.groups.values()].map((g) => `<button data-group="${esc(g.id)}" class="${g.id === view.group ? "on" : ""}">${esc(g.label)}<b>${g.n}</b></button>`)).join("") : "";
     // 閉じているときの選択欄：タブ内の全シートを、グループごとにまとめる
     const inTab = navSheets().filter((s) => s.tab === view.tab);
@@ -266,7 +298,7 @@
     const closed = !!view.collapsed;
     $("sheetPick").classList.toggle("closed", closed);
     $("sheetSelect").hidden = !closed;
-    $("toggleSheets").textContent = closed ? "▸ シート一覧" : "▾ シート一覧";
+    $("toggleSheets").textContent = (closed ? "▸ " : "▾ ") + T("シート一覧");
     $("toggleSheets").setAttribute("aria-expanded", String(!closed));
   }
   $("optChangedOnly").addEventListener("change", () => { renderNav(); renderSheet(); });
@@ -285,15 +317,15 @@
     const st = $("status");
     const s = display.find((x) => x.id === view.sheet);
     const errSrc = (comparing() ? sources.concat(planSources) : sources).filter((x) => x.error);
-    $("sheetPath").textContent = s && s.path ? `apic.${s.path}${s.apic && s.apic.length ? `　APIC: ${s.apic[0]}` : ""}` : "";
-    $("sheetPath").title = s && s.apic && s.apic.length > 1 ? `APIC クラス：${s.apic.join(", ")}（先頭が本体）` : "";
+    $("sheetPath").textContent = s && s.path ? `apic.${s.path}${s.apic && s.apic.length ? `   APIC: ${s.apic[0]}` : ""}` : "";
+    $("sheetPath").title = s && s.apic && s.apic.length > 1 ? T("APIC クラス：{c}（先頭が本体）", { c: s.apic.join(", ") }) : "";
     if (!sources.length) {
-      $("out").innerHTML = '<div class="empty"><b>NaC の YAML を読み込むと、ここにシートが表示されます</b>左のエリアにファイルやフォルダをドロップするか、内容を貼り付けてください。</div>';
-      return setStatus(st, "YAML を読み込んでください。");
+      $("out").innerHTML = `<div class="empty"><b>${T("NaC の YAML を読み込むと、ここにシートが表示されます")}</b>${T("左のエリアにファイルやフォルダをドロップするか、内容を貼り付けてください。")}</div>`;
+      return setStatus(st, T("YAML を読み込んでください。"));
     }
     if (!s) {
-      $("out").innerHTML = '<div class="empty"><b>シートにできるデータがありません</b><code>apic:</code> 以下の構造か確認してください。</div>';
-      return setStatus(st, errSrc.length ? `YAML の構文エラーがあるファイルを除いて処理しました（${errSrc.length} 件）` : "0 行", errSrc.length ? "err" : "warn");
+      $("out").innerHTML = `<div class="empty"><b>${T("シートにできるデータがありません")}</b>${T("apic: 以下の構造か確認してください。")}</div>`;
+      return setStatus(st, errSrc.length ? T("YAML の構文エラーがあるファイルを除いて処理しました（{n} 件）", { n: errSrc.length }) : T("{n} 行", { n: 0 }), errSrc.length ? "err" : "warn");
     }
     let rows = s.rows.map((r, i) => [r, i]);
     if (changedOnly()) rows = rows.filter(([r]) => r.ds);
@@ -302,18 +334,18 @@
     $("out").innerHTML = '<table class="grid"><thead><tr><th class="num">#</th>' + s.columns.map((c) => `<th>${esc(c.h)}</th>`).join("") + "</tr></thead><tbody></tbody></table>";
     $("out").scrollTop = 0;
     const tbody = $("out").querySelector("tbody");
-    const base = `${s.title}：${filterText || changedOnly() ? `${rows.length} / ` : ""}${s.rows.length} 行 × ${s.columns.length} 列` +
-      (s.diff ? `　変更：追加 ${s.diff.add}・変更 ${s.diff.chg}・削除 ${s.diff.del}${s.onlyBefore ? "（変更後には無いシート）" : ""}` : "") +
-      (errSrc.length ? `\n構文エラーのファイルを除外しています（${errSrc.map((x) => x.name).join("、")}）` : "") + (notes.length ? "\n" + notes.join("\n") : "");
+    const base = T("{title}：{shown}{rows} 行 × {cols} 列", { title: s.title, shown: filterText || changedOnly() ? `${rows.length} / ` : "", rows: s.rows.length, cols: s.columns.length }) +
+      (s.diff ? "   " + T("変更：追加 {a}・変更 {c}・削除 {d}", { a: s.diff.add, c: s.diff.chg, d: s.diff.del }) + (s.onlyBefore ? T("（変更後には無いシート）") : "") : "") +
+      (errSrc.length ? "\n" + T("構文エラーのファイルを除外しています（{files}）", { files: I.list(errSrc.map((x) => x.name)) }) : "") + (notes.length ? "\n" + notes.join("\n") : "");
     const kind = errSrc.length ? "err" : "ok";
-    const legend = () => st.insertAdjacentHTML("beforeend", '<span class="legend"><i>灰色斜体</i> ＝ 既定値' +
-      (s.diff ? '　<span class="la">■ 追加</span> <span class="lc">■ 変更（上：変更前・下：変更後）</span> <span class="lr">■ 削除</span>' : "") + "</span>");
+    const legend = () => st.insertAdjacentHTML("beforeend", `<span class="legend"><i>${T("灰色斜体")}</i> ＝ ${T("既定値")}` +
+      (s.diff ? `   <span class="la">■ ${T("追加")}</span> <span class="lc">■ ${T("変更（上：変更前・下：変更後）")}</span> <span class="lr">■ ${T("削除")}</span>` : "") + "</span>");
     const td = (c) => {
       const cls = [c.d ? "d" : "", c.k ? "k" : "", c.s ? "s" : "", c.t ? "t" : "", c.prev !== undefined ? "chg" : ""].filter(Boolean).join(" ");
       let v = c.child ? `<a class="child" data-child="${esc(c.child)}">${esc(c.v)}</a>` : esc(c.v);
       // 変更したセル：変更前（取り消し線）と変更後を並べる
-      if (c.prev !== undefined) v = `<span class="was">${c.prev === "" ? "（なし）" : esc(c.prev)}</span><span class="now">${c.v === "" ? "（なし）" : v}</span>`;
-      const tip = c.prev !== undefined ? ` title="${esc(`変更前：${c.prev === "" ? "（なし）" : c.prev}\n変更後：${c.v === "" ? "（なし）" : c.v}`)}"` : "";
+      if (c.prev !== undefined) v = `<span class="was">${c.prev === "" ? T("（なし）") : esc(c.prev)}</span><span class="now">${c.v === "" ? T("（なし）") : v}</span>`;
+      const tip = c.prev !== undefined ? ` title="${esc(T("変更前：{a}\n変更後：{b}", { a: c.prev === "" ? T("（なし）") : c.prev, b: c.v === "" ? T("（なし）") : c.v }))}"` : "";
       return `<td${cls ? ` class="${cls}"` : ""}${tip}>${v}</td>`;
     };
     let i = 0;
@@ -323,7 +355,7 @@
       let html = "";
       for (; i < end; i++) html += `<tr data-row="${rows[i][1]}"${rows[i][0].ds ? ` class="ds-${rows[i][0].ds}"` : ""}><td class="num">${rows[i][1] + 1}</td>` + rows[i][0].map(td).join("") + "</tr>";
       tbody.insertAdjacentHTML("beforeend", html);
-      if (i < rows.length) { setStatus(st, `${base}\n表示中… ${i} / ${rows.length} 行`, kind); legend(); requestAnimationFrame(step); }
+      if (i < rows.length) { setStatus(st, `${base}\n` + T("表示中… {i} / {n} 行", { i, n: rows.length }), kind); legend(); requestAnimationFrame(step); }
       else { setStatus(st, base, kind); legend(); }
     };
     step();
@@ -353,8 +385,8 @@
     const { hits, total } = globalSearch(q);
     gsHits = hits; gsOn = 0;
     box.hidden = false;
-    box.innerHTML = `<div class="hd">${total ? `${total} 行${total > GS_MAX ? `（先頭 ${GS_MAX} 行を表示）` : ""}　Enter で先頭へ／Esc で閉じる` : "見つかりませんでした（既定値の列は対象外です）"}</div>` +
-      hits.map((h, i) => `<a data-i="${i}"${i ? "" : ' class="on"'}><span class="sh">${esc(h.title)}</span><span class="rw">${mark(h.label, q)}</span><span class="cv">${h.colName ? `${esc(h.colName)} = ${mark(h.value, q)}` : "（行の名前に一致）"}</span></a>`).join("");
+    box.innerHTML = `<div class="hd">${total ? T("{n} 行", { n: total }) + (total > GS_MAX ? T("（先頭 {m} 行を表示）", { m: GS_MAX }) : "") + "   " + T("Enter で先頭へ／Esc で閉じる") : T("見つかりませんでした（既定値の列は対象外です）")}</div>` +
+      hits.map((h, i) => `<a data-i="${i}"${i ? "" : ' class="on"'}><span class="sh">${esc(h.title)}</span><span class="rw">${mark(h.label, q)}</span><span class="cv">${h.colName ? `${esc(h.colName)} = ${mark(h.value, q)}` : T("（行の名前に一致）")}</span></a>`).join("");
   }
   function gotoHit(h) {
     if (!h) return;
@@ -397,33 +429,35 @@
     const prov = refSel.col !== undefined ? provenanceHtml(s, r, refSel.col) : "";
     if (s.kind !== "list") {
       p.hidden = false;
-      p.innerHTML = `<h3>${esc(s.title)}：${esc(r.rid || "")}<button class="b icon x" data-close title="閉じる">✕</button></h3>${prov}`;
+      p.innerHTML = `<h3>${esc(T("{where}：{attr}", { where: s.title, attr: r.rid || "" }))}<button class="b icon x" data-close title="${T("閉じる")}">✕</button></h3>${prov}`;
       return;
     }
     const link = (path, name, tenant, text) => `<a data-goto="${esc(path)}" data-name="${esc(name)}" data-tenant="${esc(tenant || "")}">${esc(text || name)}</a>`;
-    const tree = (nodes) => nodes.length ? "<ul>" + nodes.map((n) => `<li>${link(n.path, n.name, n.tenant, `${S.titleOf(n.path)}：${n.tenant && n.path !== "tenants" ? n.tenant + " / " : ""}${n.name}`)}<span class="attr">${esc(n.attr)}</span>${tree(n.children)}</li>`).join("") + "</ul>" : "";
+    const tree = (nodes) => nodes.length ? "<ul>" + nodes.map((n) => `<li>${link(n.path, n.name, n.tenant, T("{where}：{attr}", { where: S.titleOf(n.path), attr: `${n.tenant && n.path !== "tenants" ? n.tenant + " / " : ""}${n.name}` }))}<span class="attr">${esc(n.attr)}</span>${tree(n.children)}</li>`).join("") + "</ul>" : "";
     const outs = Rf.referents(apic, model, o.path, o.name, o.tenant);
     const imp = Rf.impact(apic, model, o.path, o.name, o.tenant, 4);
     p.hidden = false;
-    p.innerHTML = `<h3>${esc(s.title)}：${esc(o.tenant && o.path !== "tenants" ? o.tenant + " / " : "")}${esc(o.name)}<button class="b icon x" data-close title="閉じる">✕</button></h3>${prov}
-      <h4>参照先（この行が指しているもの）</h4>${outs.length ? "<ul>" + outs.map((x) => `<li>${esc(x.attr)}：${link(x.to[0], x.name, o.tenant, x.name)}</li>`).join("") + "</ul>" : '<div class="none">なし（参照の表にある関係の範囲）</div>'}
-      <h4>影響範囲（この行を参照しているもの・${Rf.count(imp)} 件）</h4>${imp.length ? tree(imp) : '<div class="none">なし（参照の表にある関係の範囲）</div>'}`;
+    const none = `<div class="none">${T("なし（参照の表にある関係の範囲）")}</div>`;
+    p.innerHTML = `<h3>${esc(T("{where}：{attr}", { where: s.title, attr: (o.tenant && o.path !== "tenants" ? o.tenant + " / " : "") + o.name }))}<button class="b icon x" data-close title="${T("閉じる")}">✕</button></h3>${prov}
+      <h4>${T("参照先（この行が指しているもの）")}</h4>${outs.length ? "<ul>" + outs.map((x) => `<li>${esc(x.attr)}: ${link(x.to[0], x.name, o.tenant, x.name)}</li>`).join("") + "</ul>" : none}
+      <h4>${T("影響範囲（この行を参照しているもの・{n} 件）", { n: Rf.count(imp) })}</h4>${imp.length ? tree(imp) : none}`;
   }
   // 出どころ：その値を書いたファイルと行（複数あるときは上書きの順。最後が採用された値）
   function provenanceHtml(s, r, col) {
     const c = s.columns[col]; if (!c) return "";
     const cell = r[col] || {};
-    const head = `<h4>出どころ：${esc(c.h)} = ${esc(cell.v === "" ? "（空）" : cell.v)}</h4>`;
-    if (c.ctx) return head + '<div class="none">親の見出しの列です。親のシートの行で確認できます。</div>';
-    if (r.ds === "del") return head + '<div class="none">変更前のデータにだけある行です。</div>';
-    if (cell.d) return head + '<div class="none">YAML に書かれていないため、既定値を表示しています（defaults.nac.yaml またはデータモデルの既定値）。</div>';
+    const head = `<h4>${esc(T("出どころ：{col} = {v}", { col: c.h, v: cell.v === "" ? T("（空）") : cell.v }))}</h4>`;
+    const note = (s) => `<div class="none">${s}</div>`;
+    if (c.ctx) return head + note(T("親の見出しの列です。親のシートの行で確認できます。"));
+    if (r.ds === "del") return head + note(T("変更前のデータにだけある行です。"));
+    if (cell.d) return head + note(T("YAML に書かれていないため、既定値を表示しています（defaults.nac.yaml またはデータモデルの既定値）。"));
     // 比較中は表示用の行が作り直されているので、変更後のシートの同じ行から引く
     const after = (sheets.find((x) => x.id === s.id) || { rows: [] }).rows.find((x) => x.rid === r.rid) || r;
     const list = S.originOfCell(after, c.h);
     const listHtml = (lst, srcList) => {
-      if (!lst.length) return '<div class="none">出どころを特定できませんでした（件数の列・マージキー（&lt;&lt;）で入った値など）。</div>';
+      if (!lst.length) return `<div class="none">${esc(T("出どころを特定できませんでした（件数の列・マージキー（<<）で入った値など）。"))}</div>`;
       const lineText = (src, line) => { const f = srcList.find((x) => x.name === src); const t = f && line ? String(f.text).split(/\r?\n/)[line - 1] : ""; return t ? `<code>${esc(t.trim().slice(0, 120))}</code>` : ""; };
-      return "<ul>" + lst.map((x, i) => `<li>${esc(x.source)}${x.line ? `：${x.line} 行目` : ""} ${lineText(x.source, x.line)}${lst.length > 1 ? (i === lst.length - 1 ? ' <b>（採用）</b>' : ' <span class="attr">上書きされた</span>') : ""}</li>`).join("") + "</ul>";
+      return "<ul>" + lst.map((x, i) => `<li>${esc(x.source)}${x.line ? esc(T("：{n} 行目", { n: x.line })) : ""} ${lineText(x.source, x.line)}${lst.length > 1 ? (i === lst.length - 1 ? ` <b>${T("（採用）")}</b>` : ` <span class="attr">${T("上書きされた")}</span>`) : ""}</li>`).join("") + "</ul>";
     };
     if (cell.prev === undefined) return head + listHtml(list, comparing() ? planSources : sources);
     // 変更したセル：変更前（現在のデータ）と変更後（変更想定）を、それぞれの出どころと一緒に
@@ -431,16 +465,17 @@
     const bIdx = bs ? bs.columns.findIndex((x) => x.h === c.h) : -1;
     const bCell = br && bIdx >= 0 ? br[bIdx] : null;
     const bList = br ? S.originOfCell(br, c.h) : [];
-    const show = (v) => (v === "" || v === undefined ? "（なし）" : v);
-    return `<h4>変更：${esc(c.h)}</h4><table class="cmpv">
-      <tr><th>変更前（現在）</th><td class="was">${esc(show(cell.prev))}</td><td>${bCell && bCell.d ? '<div class="none">既定値（YAML に書かれていない）</div>' : listHtml(bList, sources)}</td></tr>
-      <tr><th>変更後（変更想定）</th><td class="now">${esc(show(cell.v))}</td><td>${cell.d ? '<div class="none">既定値（YAML に書かれていない）</div>' : listHtml(list, planSources)}</td></tr>
+    const show = (v) => (v === "" || v === undefined ? T("（なし）") : v);
+    const dflt = `<div class="none">${T("既定値（YAML に書かれていない）")}</div>`;
+    return `<h4>${esc(T("変更：{col}", { col: c.h }))}</h4><table class="cmpv">
+      <tr><th>${T("変更前（現在）")}</th><td class="was">${esc(show(cell.prev))}</td><td>${bCell && bCell.d ? dflt : listHtml(bList, sources)}</td></tr>
+      <tr><th>${T("変更後（変更想定）")}</th><td class="now">${esc(show(cell.v))}</td><td>${cell.d ? dflt : listHtml(list, planSources)}</td></tr>
     </table>`;
   }
   $("refPanel").addEventListener("click", (e) => {
     if (e.target.closest("[data-close]")) { refSel = null; renderRefPanel(); renderSheetSel(); return; }
     const a = e.target.closest("[data-goto]"); if (!a) return;
-    const s = display.find((x) => x.id === a.dataset.goto); if (!s) return toast("そのシートは表示中のデータにありません");
+    const s = display.find((x) => x.id === a.dataset.goto); if (!s) return toast(T("そのシートは表示中のデータにありません"));
     // 移動先の行を探して選択する（見出しが一致する行）
     const idx = s.rows.findIndex((r) => { const o = rowObject(s, r); return o.name === a.dataset.name && (!a.dataset.tenant || o.tenant === a.dataset.tenant || s.path === "tenants"); });
     view.tab = s.tab; view.group = ""; view.sheet = s.id; $("filter").value = filterText = "";
@@ -475,10 +510,10 @@
 
   $("copyTsv").addEventListener("click", async () => {
     const s = display.find((x) => x.id === view.sheet);
-    if (!s || !s.rows.length) return toast("コピーするシートがありません");
+    if (!s || !s.rows.length) return toast(T("コピーするシートがありません"));
     const t = S.toTsv(s);
-    try { await navigator.clipboard.writeText(t); toast(`${s.title} をコピーしました（${s.rows.length} 行）`); }
-    catch (e) { const ta = document.createElement("textarea"); ta.value = t; document.body.appendChild(ta); ta.select(); const ok = document.execCommand("copy"); ta.remove(); toast(ok ? "コピーしました" : "コピーできませんでした"); }
+    try { await navigator.clipboard.writeText(t); toast(T("{title} をコピーしました（{n} 行）", { title: s.title, n: s.rows.length })); }
+    catch (e) { const ta = document.createElement("textarea"); ta.value = t; document.body.appendChild(ta); ta.select(); const ok = document.execCommand("copy"); ta.remove(); toast(ok ? T("コピーしました") : T("コピーできませんでした")); }
   });
 
   // ---------- 論理構成図 ----------
@@ -491,7 +526,7 @@
     const L = dg.tenant ? D.layoutTenant(apic, dg.tenant, {}) : null;
     const vs = L ? L.vrfs : [];
     if (dg.vrf && !vs.includes(dg.vrf)) dg.vrf = "";
-    $("dgVrf").innerHTML = `<option value="">すべて</option>` + vs.map((v) => `<option${v === dg.vrf ? " selected" : ""}>${esc(v)}</option>`).join("");
+    $("dgVrf").innerHTML = `<option value="">${T("すべて")}</option>` + vs.map((v) => `<option${v === dg.vrf ? " selected" : ""}>${esc(v)}</option>`).join("");
   }
   // 画面の配色をテーマから取る（Excel 用は D.LIGHT の白地）
   function themePalette() {
@@ -502,14 +537,14 @@
   let dgLayout = null;
   function renderDiagram() {
     const area = $("dgOutArea"), st = $("dgStatus");
-    if (!dg.tenant) { area.innerHTML = ""; return setStatus(st, "テナントのデータがありません。"); }
+    if (!dg.tenant) { area.innerHTML = ""; return setStatus(st, T("テナントのデータがありません。")); }
     dgLayout = D.layoutTenant(apic, dg.tenant, { vrf: dg.vrf });
     const mk = diffRes ? Df.diagramMarks(diffRes, dg.tenant) : null;
     area.innerHTML = D.renderSvg(dgLayout, themePalette(), { marks: mk ? mk.marks : null });
     applyZoom();
     const n = (k) => dgLayout.nodes.filter((x) => x.kind === k).length;
-    setStatus(st, `Tenant ${dg.tenant}${dg.vrf ? ` / VRF ${dg.vrf}` : ""}：VRF ${n("vrf")}・BD ${n("bd")}・EPG ${n("epg")}・Contract ${n("contract")}・L3Out ${n("l3out")}　箱をクリックするとシートの該当行へ移ります` +
-      (mk ? `\n比較：緑の枠＝追加、橙の枠＝変更${mk.removed.length ? `／削除：${mk.removed.slice(0, 8).join("、")}${mk.removed.length > 8 ? ` ほか ${mk.removed.length - 8} 件` : ""}` : ""}` : ""), "ok");
+    setStatus(st, T("Tenant {t}{v}：VRF {vrf}・BD {bd}・EPG {epg}・Contract {con}・L3Out {l3}　箱をクリックするとシートの該当行へ移ります", { t: dg.tenant, v: dg.vrf ? ` / VRF ${dg.vrf}` : "", vrf: n("vrf"), bd: n("bd"), epg: n("epg"), con: n("contract"), l3: n("l3out") }) +
+      (mk ? "\n" + T("比較：緑の枠＝追加、橙の枠＝変更") + (mk.removed.length ? T("／削除：{list}", { list: I.list(mk.removed.slice(0, 8)) }) + (mk.removed.length > 8 ? " " + T("ほか {n} 件", { n: mk.removed.length - 8 }) : "") : "") : ""), "ok");
     store.set("diagram", dg);
   }
   function applyZoom() {
@@ -525,7 +560,7 @@
   $("dgFit").addEventListener("click", () => { dg.zoom = 0; applyZoom(); store.set("diagram", dg); });
   window.addEventListener("resize", () => { if (!dg.zoom) applyZoom(); });
   $("dgSvg").addEventListener("click", () => {
-    if (!dgLayout) return toast("保存する図がありません");
+    if (!dgLayout) return toast(T("保存する図がありません"));
     const svg = D.renderSvg(dgLayout, D.LIGHT);
     const url = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
     const a = document.createElement("a"); a.href = url; a.download = `logical_${dg.tenant}${dg.vrf ? "_" + dg.vrf : ""}.svg`.replace(/[\\/:*?"<>|]/g, "_");
@@ -549,7 +584,7 @@
         const ctx = c.getContext("2d"); ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, c.width, c.height); ctx.drawImage(img, 0, 0, c.width, c.height);
         resolve({ base64: c.toDataURL("image/png"), width: w, height: h });
       };
-      img.onerror = () => reject(new Error("図を画像にできませんでした"));
+      img.onerror = () => reject(new Error(T("図を画像にできませんでした")));
       img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
     });
   }
@@ -574,7 +609,7 @@
     const def = G.CHAPTERS[ch];
     const { data, sample } = guideApic();
     $("gdChapters").innerHTML = Object.entries(G.CHAPTERS).map(([id, c]) => `<button class="b${id === ch ? " on" : ""}" data-ch="${id}">${esc(c.label)}</button>`).join("");
-    $("gdSrc").innerHTML = sample ? "<b>見本データ</b>で表示中" : "読み込んだ YAML で表示中";
+    $("gdSrc").innerHTML = sample ? T("<b>見本データ</b>で表示中") : T("読み込んだ YAML で表示中");
     const st = G.starts(data, ch);
     // 起点の検索：空白で区切った語をすべて含むもの（大文字小文字を区別しない）。数千件あるので表示は先頭だけ
     const MAX_HITS = 300;
@@ -583,11 +618,11 @@
     if (!hits.some((x) => x.key === gd.start)) gd.start = hits.length ? hits[0].key : st.some((x) => x.key === gd.start) ? gd.start : st.length ? st[0].key : "";
     const shownHits = hits.slice(0, MAX_HITS);
     if (gd.start && !shownHits.some((x) => x.key === gd.start)) { const cur = st.find((x) => x.key === gd.start); if (cur) shownHits.unshift(cur); }
-    $("gdStartLabel").textContent = `起点：${def.start}`;
-    $("gdStart").innerHTML = shownHits.map((x) => `<option value="${esc(x.key)}"${x.key === gd.start ? " selected" : ""}>${esc(x.label)}</option>`).join("") || "<option>（データなし）</option>";
+    $("gdStartLabel").textContent = T("起点：{s}", { s: def.start });
+    $("gdStart").innerHTML = shownHits.map((x) => `<option value="${esc(x.key)}"${x.key === gd.start ? " selected" : ""}>${esc(x.label)}</option>`).join("") || `<option>${T("（データなし）")}</option>`;
     // 検索中は候補を数行見せて、そのまま選べるようにする
     if (terms.length && hits.length > 1) $("gdStart").size = Math.min(8, shownHits.length); else $("gdStart").removeAttribute("size");
-    $("gdHits").textContent = terms.length ? (hits.length ? `${hits.length} 件一致${hits.length > MAX_HITS ? `（先頭 ${MAX_HITS} 件を表示）` : ""}` : "一致なし") : `${st.length} 件`;
+    $("gdHits").textContent = terms.length ? (hits.length ? T("{n} 件一致", { n: hits.length }) + (hits.length > MAX_HITS ? T("（先頭 {m} 件を表示）", { m: MAX_HITS }) : "") : T("一致なし")) : T("{n} 件", { n: st.length });
     gd.step = Math.max(0, Math.min(gd.step, def.steps.length - 1));
     $("gdIntro").textContent = def.intro;
     // 見出しは全段、説明と YAML は選んでいる段だけ（一覧を短く保つため）
@@ -601,8 +636,8 @@
     $("gdArea").innerHTML = G.renderSvg(ch, gd.step, resolved);
     const of = (st) => (resolved ? Object.entries(resolved).filter(([, r]) => r.status === st).map(([k]) => def.boxes[k].title) : []);
     const miss = of("missing"), ng = of("ng");
-    setStatus($("gdStatus"), `${def.label}：${def.steps[gd.step].show.map((k) => def.boxes[k].title).join("、")} を追加` +
-      (miss.length ? `\n定義が見つからない（赤い点線）：${miss.join("、")}` : "") + (ng.length ? `\n条件を満たさない（赤い点線）：${ng.join("、")}` : ""), miss.length || ng.length ? "warn" : "ok");
+    setStatus($("gdStatus"), T("{ch}：{boxes} を追加", { ch: def.label, boxes: I.list(def.steps[gd.step].show.map((k) => def.boxes[k].title)) }) +
+      (miss.length ? "\n" + T("定義が見つからない（赤い点線）：{list}", { list: I.list(miss) }) : "") + (ng.length ? "\n" + T("条件を満たさない（赤い点線）：{list}", { list: I.list(ng) }) : ""), miss.length || ng.length ? "warn" : "ok");
     renderGuideInfo(resolved);
     store.set("guide", gd);
   }
@@ -611,16 +646,16 @@
     const id = gdBox && def.boxes[gdBox] ? gdBox : def.steps[gd.step].show[0];
     const r = resolved && resolved[id];
     const b = Object.assign({}, def.boxes[id], (resolved && resolved[id + "_box"]) || {});
-    const label = { ok: "データにあり", missing: "参照しているが定義が見つからない", ng: "定義はあるが条件を満たさない", unloaded: "参照先のデータを読み込んでいない（別ファイルの可能性）", absent: "設定なし", na: "この起点では関係しない", auto: "NaC が自動で作成" };
+    const label = { ok: T("データにあり"), missing: T("参照しているが定義が見つからない"), ng: T("定義はあるが条件を満たさない"), unloaded: T("参照先のデータを読み込んでいない（別ファイルの可能性）"), absent: T("設定なし"), na: T("この起点では関係しない"), auto: T("NaC が自動で作成") };
     const sheet = b.sheet && sheets.find((x) => x.id === b.sheet);
     $("gdInfo").innerHTML = `<table>
-      <tr><th>オブジェクト</th><td>${esc(b.title)}</td></tr>
+      <tr><th>${T("オブジェクト")}</th><td>${esc(b.title)}</td></tr>
       <tr><th>APIC GUI</th><td>${esc(b.gui)}</td></tr>
       <tr><th>YAML</th><td>${esc(b.yaml)}</td></tr>
-      <tr><th>APIC クラス</th><td>${esc(model.apicClasses(b.sheet || "")[0] || "—")}</td></tr>
-      <tr><th>シート</th><td>${sheet ? `<a href="#" data-gsheet="${esc(sheet.id)}">${esc(sheet.title)}</a>` : b.sheet ? "（データなし）" : "—"}</td></tr>
-      ${r ? `<tr><th>状態</th><td class="${r.status === "missing" || r.status === "ng" ? "miss" : ""}">${esc(label[r.status] || r.status)}${r.note ? `：${esc(r.note)}` : ""}</td></tr>
-      <tr><th>値</th><td>${r.items.map((it) => `${esc(it.label)}${it.lines.length ? `<br><span style="color:var(--muted)">${it.lines.map(esc).join("<br>")}</span>` : ""}`).join("<br>") || "—"}</td></tr>` : ""}
+      <tr><th>${T("APIC クラス")}</th><td>${esc(model.apicClasses(b.sheet || "")[0] || "—")}</td></tr>
+      <tr><th>${T("シート")}</th><td>${sheet ? `<a href="#" data-gsheet="${esc(sheet.id)}">${esc(sheet.title)}</a>` : b.sheet ? T("（データなし）") : "—"}</td></tr>
+      ${r ? `<tr><th>${T("状態")}</th><td class="${r.status === "missing" || r.status === "ng" ? "miss" : ""}">${esc(label[r.status] || r.status)}${r.note ? esc(T("：{v}", { v: r.note })) : ""}</td></tr>
+      <tr><th>${T("値")}</th><td>${r.items.map((it) => `${esc(it.label)}${it.lines.length ? `<br><span style="color:var(--muted)">${it.lines.map(esc).join("<br>")}</span>` : ""}`).join("<br>") || "—"}</td></tr>` : ""}
     </table>`;
   }
   $("gdChapters").addEventListener("click", (e) => { const b = e.target.closest("[data-ch]"); if (!b) return; gd.chapter = b.dataset.ch; gd.step = 0; gd.start = ""; gdBox = ""; gdQuery = $("gdSearch").value = ""; renderGuide(); });
@@ -645,11 +680,11 @@
     const b = $("checkBadge");
     const ce = checks.filter((c) => c.level === "error").length, cw = checks.filter((c) => c.level === "warn").length;
     b.textContent = ce + cw; b.className = "badge" + (ce ? " err" : cw ? " warn" : "");
-    const lv = { error: "要修正", warn: "要確認", info: "情報" };
+    const lv = { error: T("要修正"), warn: T("要確認"), info: T("情報") };
     // 比較中：変更で増えた明細に「新規」を付け、増えた指摘を先に開く。解消したものは最後にまとめる
     const cd = checksDiff;
     $("checksDiff").hidden = !cd;
-    if (cd) $("checksDiff").innerHTML = `この変更で <b>増えた指摘 ${cd.added} 件</b>・<b>解消した指摘 ${cd.removedCount} 件</b>（変更前と比べて）`;
+    if (cd) $("checksDiff").innerHTML = T("この変更で <b>増えた指摘 {a} 件</b>・<b>解消した指摘 {r} 件</b>（変更前と比べて）", { a: cd.added, r: cd.removedCount });
     const list = cd ? cd.checks : checks;
     const newSet = (c) => new Set(c.newDetail || []);
     const body = list.map((c) => {
@@ -657,16 +692,16 @@
       const items = c.detail.slice(0, 1000).map((d) => `<li${ns.has(d) ? ' class="new"' : ""}>${esc(d)}</li>`).join("");
       const open = c.level === "error" || ns.size ? "open" : "";
       return `<details class="check ${c.level}" ${open}>
-        <summary><span class="lv">${lv[c.level]}</span>${esc(c.title)}${ns.size ? `（うち新規 ${ns.size} 件）` : ""}</summary>
-        ${c.detail.length ? "<ul>" + items + (c.detail.length > 1000 ? `<li>…ほか ${c.detail.length - 1000} 件</li>` : "") + "</ul>" : ""}
+        <summary><span class="lv">${lv[c.level]}</span>${esc(c.title)}${ns.size ? T("（うち新規 {n} 件）", { n: ns.size }) : ""}</summary>
+        ${c.detail.length ? "<ul>" + items + (c.detail.length > 1000 ? `<li>…${T("ほか {n} 件", { n: c.detail.length - 1000 })}</li>` : "") + "</ul>" : ""}
       </details>`;
-    }).join("") + (cd && cd.resolved.length ? cd.resolved.map((r) => `<details class="check info resolved"><summary><span class="lv">解消</span>${esc(r.title)}（${r.detail.length} 件）</summary><ul>${r.detail.slice(0, 1000).map((d) => `<li>${esc(d)}</li>`).join("")}</ul></details>`).join("") : "");
-    $("checks").innerHTML = body || `<div class="empty"><b>${sources.length ? "指摘はありません" : "確認事項はありません"}</b>${sources.length ? "結合・キーの重複・参照切れ・Static Port（重複、VLAN Pool、AAEP）を確認しました。" : "YAML を読み込むと、参照切れや Static Port の重複などを確認します。"}</div>`;
+    }).join("") + (cd && cd.resolved.length ? cd.resolved.map((r) => `<details class="check info resolved"><summary><span class="lv">${T("解消")}</span>${esc(I.count(r.title, r.detail.length))}</summary><ul>${r.detail.slice(0, 1000).map((d) => `<li>${esc(d)}</li>`).join("")}</ul></details>`).join("") : "");
+    $("checks").innerHTML = body || `<div class="empty"><b>${sources.length ? T("指摘はありません") : T("確認事項はありません")}</b>${sources.length ? T("結合・キーの重複・参照切れ・Static Port（重複、VLAN Pool、AAEP）を確認しました。") : T("YAML を読み込むと、参照切れや Static Port の重複などを確認します。")}</div>`;
   }
 
   // ---------- 表紙・出力 ----------
   const today = new Date().toISOString().slice(0, 10);
-  const book = store.get("book", null) || { doc: { font: "Meiryo UI", version: "1.0" }, revisions: [["1.0", today, "初版作成", ""]], exclude: [], includeChecks: false };
+  const book = store.get("book", null) || { doc: { font: "Meiryo UI", version: "1.0" }, revisions: [["1.0", today, T("初版作成"), ""]], exclude: [], includeChecks: false };
   const saveBook = () => store.set("book", book);
 
   function renderBook() {
@@ -682,9 +717,9 @@
       const sec = `${s.tabLabel} › ${s.groupLabel}`;
       const head = sec !== last ? `<tr class="outgroup"><td colspan="3">${esc(sec)}</td></tr>` : "";
       last = sec;
-      return head + `<tr><td><input type="checkbox" data-inc="${esc(s.id)}" ${book.exclude.includes(s.id) ? "" : "checked"}></td><td title="${esc(s.path ? "apic." + s.path : "")}">${esc(s.title)}</td><td>${s.rows.length} 行</td></tr>`;
+      return head + `<tr><td><input type="checkbox" data-inc="${esc(s.id)}" ${book.exclude.includes(s.id) ? "" : "checked"}></td><td title="${esc(s.path ? "apic." + s.path : "")}">${esc(s.title)}</td><td>${T("{n} 行", { n: s.rows.length })}</td></tr>`;
     }).join("");
-    $("maskNote").textContent = opts.mask === false ? "⚠ 秘密の値を伏せない設定です。出力した Excel にパスワードや鍵がそのまま入ります。" : "秘密の値（パスワード・鍵・SNMP コミュニティなど）は伏せ字で出力します。";
+    $("maskNote").textContent = opts.mask === false ? T("⚠ 秘密の値を伏せない設定です。出力した Excel にパスワードや鍵がそのまま入ります。") : T("秘密の値（パスワード・鍵・SNMP コミュニティなど）は伏せ字で出力します。");
   }
   document.querySelectorAll("[data-doc]").forEach((el) => el.addEventListener("input", () => { book.doc[el.dataset.doc] = el.value; saveBook(); }));
   $("revTable").addEventListener("input", (e) => { const el = e.target; if (el.dataset.r !== undefined) { book.revisions[+el.dataset.r][+el.dataset.c] = el.value; saveBook(); } });
@@ -702,7 +737,7 @@
   // 元データの識別子：結合順のファイル名と内容から SHA-256 を取り、先頭 12 桁を表紙とページ下部に残す
   async function sourceDigest(list) {
     const ok = list.filter((x) => !x.error);
-    let tag = `${ok.length} ファイル`;
+    let tag = T("{n} ファイル", { n: ok.length });
     try {
       const enc = new TextEncoder();
       const buf = enc.encode(ok.map((x) => `${x.name}\u0000${x.text}\u0000`).join(""));
@@ -716,9 +751,9 @@
   $("exportXlsx").addEventListener("click", async () => {
     const st = $("outStatus");
     const out = sheets.filter((s) => s.rows.length && !book.exclude.includes(s.id));
-    if (!out.length) return setStatus(st, "出力するシートがありません。YAML を読み込み、出力するシートを選んでください。", "err");
+    if (!out.length) return setStatus(st, T("出力するシートがありません。YAML を読み込み、出力するシートを選んでください。"), "err");
     try {
-      setStatus(st, "Excel ファイルを作成しています…");
+      setStatus(st, T("Excel ファイルを作成しています…"));
       await new Promise((r) => setTimeout(r, 30)); // 状態表示を先に描画する
       const diagrams = [];
       if (book.includeDiagrams !== false) for (const t of tenantNames()) {
@@ -727,20 +762,20 @@
         const png = await svgToPng(D.renderSvg(L, D.LIGHT), L.width, L.height);
         diagrams.push({ tenant: t, ...png });
       }
-      const wb = X.buildWorkbook(ExcelJS, { doc: book.doc, revisions: book.revisions, sheets: out, checks, includeChecks: book.includeChecks, legend: LEGEND, diagrams, changes: diffRes ? diffRes.changes : null,
+      const wb = X.buildWorkbook(ExcelJS, { doc: book.doc, revisions: book.revisions, sheets: out, checks, includeChecks: book.includeChecks, legend: LEGEND(), diagrams, changes: diffRes ? diffRes.changes : null,
         protect: book.protect !== false,
         meta: { tool: `Oh My Params for NaC-ACI ${VERSION}`, catalog: model.version, generated: stamp(), source: await sourceDigest(comparing() ? planSources : sources) } });
       const buf = await wb.xlsx.writeBuffer();
       const d = book.doc;
-      const base = [d.docNo || d.title || "ACI_パラメータシート", d.version ? "v" + d.version : ""].filter(Boolean).join("_").replace(/[\\/:*?"<>|]/g, "_");
+      const base = [d.docNo || d.title || T("ACI_パラメータシート"), d.version ? "v" + d.version : ""].filter(Boolean).join("_").replace(/[\\/:*?"<>|]/g, "_");
       const url = URL.createObjectURL(new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
       const a = document.createElement("a"); a.href = url; a.download = base + ".xlsx"; document.body.appendChild(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 10000);
       const tr = wb.ompTruncated || [];
-      setStatus(st, `出力しました：${base}.xlsx（${out.length} シート・${out.reduce((n, s) => n + s.rows.length, 0)} 行）` +
-        (tr.length ? `\nExcel の 1 セルの上限（32,767 文字）を超えたため切り詰めたセルがあります（${tr.length} 件：${tr.slice(0, 5).join("、")}${tr.length > 5 ? " ほか" : ""}）。画面には全文が出ています。` : ""), tr.length ? "warn" : "ok");
+      setStatus(st, T("出力しました：{file}（{s} シート・{n} 行）", { file: `${base}.xlsx`, s: out.length, n: out.reduce((n, s) => n + s.rows.length, 0) }) +
+        (tr.length ? "\n" + T("Excel の 1 セルの上限（32,767 文字）を超えたため切り詰めたセルがあります（{n} 件：{list}）。画面には全文が出ています。", { n: tr.length, list: I.list(tr.slice(0, 5)) + (tr.length > 5 ? "…" : "") }) : ""), tr.length ? "warn" : "ok");
     } catch (e) {
-      setStatus(st, "Excel 出力に失敗しました：" + (e.message || e), "err");
+      setStatus(st, T("Excel 出力に失敗しました：{msg}", { msg: e.message || e }), "err");
     }
   });
 
@@ -753,6 +788,13 @@
   applyTheme(document.documentElement.getAttribute("data-theme") || "dark");
   // テーマを変えたら図の配色も変える
   document.querySelectorAll("[data-theme-set]").forEach((b) => b.addEventListener("click", () => { if ($("tabDiagram").classList.contains("on")) renderDiagram(); }));
+
+  // 言語を変えたら、静的な文言と、作り直す必要のある表示（シート名の一部・確認事項・ガイド・図）を更新する
+  document.querySelectorAll("[data-lang-set]").forEach((b) => b.addEventListener("click", () => {
+    I.setLang(b.dataset.langSet); store.set("lang", I.getLang());
+    applyStatic(); parseAll(); renderBook(); rebuild();
+    if ($("tabDiagram").classList.contains("on")) renderDiagram();
+  }));
 
   renderBook();
   rebuild();

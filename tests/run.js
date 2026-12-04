@@ -354,17 +354,74 @@ for (const catalog of catalogs) {
     assert.ok(mk(false).worksheets.every((ws) => !ws.sheetProtection));
   });
 
+  // ---------- 言語（English） ----------
+  test("i18n: every translated text in src/ has an English entry with the same placeholders", () => {
+    const I = require(path.join(ROOT, "src/i18n.js"));
+    const missing = [], badPh = [];
+    const ph = (x) => [...String(x).matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort().join(",");
+    const files = fs.readdirSync(path.join(ROOT, "src")).filter((f) => f.endsWith(".js") && !f.startsWith("i18n")).map((f) => path.join("src", f)).concat(["bin/omp.js"]);
+    for (const f of files) {
+      const src = fs.readFileSync(path.join(ROOT, f), "utf8");
+      for (const m of src.matchAll(/(?<![\w])(?:I\.t|T|t)\("((?:[^"\\]|\\.)*)"/g)) {
+        const key = JSON.parse(`"${m[1]}"`);
+        if (!/[\u3040-\u30ff\u4e00-\u9fff（）：]/.test(key)) continue;
+        if (!(key in I.EN)) missing.push(`${f}: ${key}`);
+        else if (ph(key) !== ph(I.EN[key])) badPh.push(`${f}: ${key}`);
+      }
+    }
+    // 画面の静的な文言（app.html）
+    const html = fs.readFileSync(path.join(ROOT, "src/app.html"), "utf8");
+    const body = html.slice(html.indexOf("<body>")).replace(/<option[^>]*>[^<]*<\/option>/g, "").replace(/<[^>]*data-no-i18n[^>]*>[^<]*</g, "<");
+    for (const m of body.matchAll(/<span data-i18n>([\s\S]*?)<\/span>(?=<br>|\s*<input|\s*<\/div>)/g)) if (!(m[1].trim() in I.EN)) missing.push(`app.html: ${m[1].trim()}`);
+    const plain = body.replace(/<span data-i18n>[\s\S]*?<\/span>(?=<br>|\s*<input|\s*<\/div>)/g, "");
+    for (const m of plain.matchAll(/>([^<>]+)</g)) { const x = m[1].trim(); if (/[\u3040-\u30ff\u4e00-\u9fff]/.test(x) && x !== "日本語" && !(x in I.EN)) missing.push(`app.html: ${x}`); }
+    for (const m of plain.matchAll(/(?:placeholder|title|aria-label)="([^"]+)"/g)) if (/[\u3040-\u30ff\u4e00-\u9fff]/.test(m[1]) && !(m[1] in I.EN)) missing.push(`app.html: ${m[1]}`);
+    assert.deepStrictEqual(missing, []);
+    assert.deepStrictEqual(badPh, []);
+  });
+  test("i18n: in English, checks, guide and Excel text contain no Japanese", () => {
+    const I = require(path.join(ROOT, "src/i18n.js"));
+    const JP = /[\u3040-\u30ff\u4e00-\u9fff]/;
+    I.setLang("en");
+    try {
+      const iss = load(path.join(__dirname, "fixtures/issues"), model);
+      const all = iss.checks.concat(sample.checks.length ? [] : []);
+      const fresh = C.checkAll(iss.comb.apic, model, iss.comb.events, iss.built ? iss.built.unknown : [], iss.comb.defaults);
+      for (const c of fresh) { assert.ok(!JP.test(c.title), c.title); for (const d of c.detail) assert.ok(!JP.test(d.replace(/TENANT|[A-Z0-9-]+/g, "")), d); }
+      for (const [id, ch] of Object.entries(G.CHAPTERS)) {
+        for (const k of ["label", "start", "intro"]) assert.ok(!JP.test(ch[k]), ch[k]);
+        for (const st of ch.steps) assert.ok(!JP.test(st.head + st.text), st.text);
+        for (const b of Object.values(ch.boxes)) assert.ok(!JP.test(b.title), b.title);
+        for (const s of G.starts(sample.comb.apic, id)) {
+          const r = G.resolve(sample.comb.apic, id, s.key, {});
+          for (const v of Object.values(r)) if (v && v.items) { for (const it of v.items) for (const l of it.lines) assert.ok(!JP.test(l), l); if (v.note) assert.ok(!JP.test(v.note), v.note); }
+          assert.ok(!JP.test(G.renderSvg(id, 99, r).replace(/>[^<]*TENANT[^<]*</g, "><")), id);
+        }
+      }
+      const ExcelJS = require(path.join(ROOT, "vendor/exceljs.min.js"));
+      const wb = X.buildWorkbook(ExcelJS, { doc: {}, revisions: [], sheets: sample.sheets, checks: sample.checks, includeChecks: true, meta: { tool: "t", catalog: "c" } });
+      for (const ws of wb.worksheets) {
+        assert.ok(!JP.test(ws.name), ws.name);
+        assert.ok(!JP.test(ws.headerFooter.oddFooter), ws.name);
+      }
+      assert.strictEqual(wb.worksheets[0].name, "Cover");
+    } finally { I.setLang("ja"); }
+  });
+
   // ---------- コマンドライン ----------
   test("cli: diff reports changes and new findings; --fail-on-new sets the exit code", () => {
     const cp = require("child_process");
     const run = (args) => cp.spawnSync(process.execPath, [path.join(ROOT, "bin/omp.js"), ...args], { encoding: "utf8" });
-    const r = run(["diff", path.join(ROOT, "tests/fixtures/sample_v2"), "--before", path.join(ROOT, "tests/fixtures/sample"), "--fail-on-new", "error"]);
+    const r = run(["diff", path.join(ROOT, "tests/fixtures/sample_v2"), "--before", path.join(ROOT, "tests/fixtures/sample"), "--fail-on-new", "error", "--lang", "ja"]);
     assert.strictEqual(r.status, 1, r.stderr);
     assert.ok(r.stdout.includes("| 変更 | Bridge Domain | TENANT-A / BD-DB | unicast_routing | false | true |"));
     assert.ok(r.stdout.includes("| Bridge Domain | 1 | 1 | 0 |"));
     assert.ok(r.stdout.includes("増えた指摘 1 件"));
-    const same = run(["diff", path.join(ROOT, "tests/fixtures/sample"), "--before", path.join(ROOT, "tests/fixtures/sample"), "--fail-on-new", "error"]);
+    const same = run(["diff", path.join(ROOT, "tests/fixtures/sample"), "--before", path.join(ROOT, "tests/fixtures/sample"), "--fail-on-new", "error", "--lang", "ja"]);
     assert.strictEqual(same.status, 0); assert.ok(same.stdout.includes("変更はありません"));
+    const en = run(["diff", path.join(ROOT, "tests/fixtures/sample_v2"), "--before", path.join(ROOT, "tests/fixtures/sample"), "--lang", "en"]);
+    assert.ok(en.stdout.includes("| Changed | Bridge Domain | TENANT-A / BD-DB | unicast_routing | false | true |"), en.stdout);
+    assert.ok(!/[\u3040-\u30ff\u4e00-\u9fff]/.test(en.stdout), "English report has no Japanese");
     const chk = run(["check", path.join(ROOT, "tests/fixtures/issues")]);
     assert.strictEqual(chk.status, 1);
     assert.strictEqual(run(["nonsense"]).status, 2);

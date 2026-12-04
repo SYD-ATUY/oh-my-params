@@ -21,7 +21,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SKIP_DIRS = ("vendor/", "dist/", ".git/")
-SKIP_FILES = {"tests/check_public.py"}
+SKIP_FILES = {"tests/check_public.py", "THIRD_PARTY_NOTICES.txt", "LICENSE"}  # LICENSE and notices: third-party texts
 ALLOWED_NETS = [ipaddress.ip_network(n) for n in (
     "192.0.2.0/24", "198.51.100.0/24", "203.0.113.0/24",      # RFC 5737 documentation
     "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16",         # RFC 1918

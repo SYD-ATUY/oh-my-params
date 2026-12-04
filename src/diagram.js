@@ -12,6 +12,7 @@
 (function (root) {
   "use strict";
   const N = typeof require !== "undefined" && typeof module !== "undefined" ? require("./nac.js") : root.OMP.nac;
+  const I = typeof require !== "undefined" && typeof module !== "undefined" ? require("./i18n.js") : root.OMP.i18n;
   const { isMap } = N;
   const arr = (v) => (Array.isArray(v) ? v : v === undefined || v === null ? [] : [v]);
   const str = (v) => (v === undefined || v === null ? "" : String(v));
@@ -75,13 +76,13 @@
       const g = { name, def, epgs: [], flag: def ? "" : commonBds.has(name) ? "common" : "missing" };
       bdGroups.set(name, g);
       const vname = def ? str(def.vrf) : "";
-      const vkey = vname || (def ? "(VRF 未指定)" : "(BD の定義なし)");
+      const vkey = vname || (def ? I.t("(VRF 未指定)") : I.t("(BD の定義なし)"));
       if (!vrfGroups.has(vkey)) vrfGroups.set(vkey, { name: vkey, def: null, bds: [], flag: !vname ? "none" : commonVrfs.has(vname) ? "common" : "missing" });
       vrfGroups.get(vkey).bds.push(g);
       return g;
     };
     for (const b of bdDefs) bdGroup(str(b.name));
-    for (const x of epgs) bdGroup(str(x.e.bridge_domain) || "(BD 未指定)").epgs.push(x);
+    for (const x of epgs) bdGroup(str(x.e.bridge_domain) || I.t("(BD 未指定)")).epgs.push(x);
 
     let vrfList = [...vrfGroups.values()];
     if (opts.vrf) vrfList = vrfList.filter((v) => v.name === opts.vrf);
@@ -173,7 +174,7 @@
       if (hub.has(name)) {
         const mine = rels.filter((r) => r.contract === name);
         // 判定は関係の数（＝引くはずだった線の本数）。EPG の数とは別に示す（P と C の両方を使う EPG があるため）
-        lines.push(`線 ${mine.length} 本を省略（EPG ${new Set(mine.map((r) => r.owner)).size}・P ${mine.filter((r) => r.kind === "provider").length}・C ${mine.filter((r) => r.kind !== "provider").length}）`);
+        lines.push(I.t("線 {n} 本を省略（EPG {e}・P {p}・C {c}）", { n: mine.length, e: new Set(mine.map((r) => r.owner)).size, p: mine.filter((r) => r.kind === "provider").length, c: mine.filter((r) => r.kind !== "provider").length }));
       }
       if (def && def.scope) lines.push(`scope: ${def.scope}`);
       const fl = def ? [...new Set(arr(def.subjects).filter(isMap).flatMap((s) => arr(s.filters).map((f) => (isMap(f) ? str(f.filter) : str(f)))))] : [];
@@ -250,7 +251,7 @@
     const font = opts.font || "'Segoe UI', 'Meiryo UI', 'Hiragino Sans', sans-serif";
     const byId = new Map(L.nodes.map((n) => [n.id, n]));
     const out = [];
-    out.push(`<svg xmlns="http://www.w3.org/2000/svg" width="${Math.ceil(L.width)}" height="${Math.ceil(L.height)}" viewBox="0 0 ${Math.ceil(L.width)} ${Math.ceil(L.height)}" font-family="${esc(font)}" role="img" aria-label="${esc(`Tenant ${L.tenant} の論理構成図`)}">`);
+    out.push(`<svg xmlns="http://www.w3.org/2000/svg" width="${Math.ceil(L.width)}" height="${Math.ceil(L.height)}" viewBox="0 0 ${Math.ceil(L.width)} ${Math.ceil(L.height)}" font-family="${esc(font)}" role="img" aria-label="${esc(I.t("Tenant {t} の論理構成図", { t: L.tenant }))}">`);
     out.push(`<rect width="100%" height="100%" fill="${pal.bg}"/>`);
     out.push(`<text x="${PAD}" y="24" font-size="15" font-weight="700" fill="${pal.ink}">Tenant: ${esc(L.tenant)}${L.vrf ? `  /  VRF: ${esc(L.vrf)}` : ""}${L.singleAp ? `  /  AP: ${esc(L.singleAp)}` : ""}</text>`);
     // 凡例
@@ -261,7 +262,7 @@
       out.push(`<text x="${lx + 32}" y="48" font-size="${SUB}" fill="${pal.sub}">${label}</text>`);
       lx += 40 + textW(label, SUB) + 18;
     }
-    out.push(`<text x="${lx}" y="48" font-size="${SUB}" fill="${pal.sub}">点線の箱：このテナントに定義が無い（common / imported / 未定義）</text>`);
+    out.push(`<text x="${lx}" y="48" font-size="${SUB}" fill="${pal.sub}">${esc(I.t("点線の箱：このテナントに定義が無い（common / imported / 未定義）"))}</text>`);
     for (const c of L.columns) if (!c.hide) out.push(`<text x="${c.x}" y="${TOP - 12}" font-size="${SUB}" font-weight="700" fill="${pal.head}" letter-spacing=".04em">${esc(c.label.toUpperCase())}</text>`);
 
     // 線（箱の下に描く）

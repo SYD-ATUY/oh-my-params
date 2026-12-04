@@ -5,6 +5,8 @@
  */
 (function (root) {
   "use strict";
+  const I = typeof require !== "undefined" && typeof module !== "undefined" ? require("./i18n.js") : root.OMP.i18n;
+  const { t } = I;
 
   const HEADER_FILL = { type: "pattern", pattern: "solid", fgColor: { argb: "FFDCE6F1" } };
   const LABEL_FILL = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF2F2F2" } };
@@ -13,7 +15,7 @@
   const BORDER = { top: THIN, left: THIN, bottom: THIN, right: THIN };
   const DEFAULT_COLOR = "FF7F7F7F";
   const EXCEL_MAX_CELL = 32767;
-  const PREFIX = { tenant: "T-", fabric: "F-", other: "O-", diagram: "図-" };
+  const PREFIX = { tenant: "T-", fabric: "F-", other: "O-", get diagram() { return t("図-"); } };
 
   const styleRange = (ws, r1, c1, r2, c2, style) => {
     for (let r = r1; r <= r2; r++) for (let c = c1; c <= c2; c++) Object.assign(ws.getCell(r, c), style);
@@ -34,29 +36,29 @@
     return c;
   }
 
-  const NOTICE_LONG = "この文書は NaC（Network as Code）の YAML から自動で生成した参照用の資料です。この文書を編集しないでください。設定の正は YAML です。変更は YAML に対して行い、この文書は出力し直してください。";
-  const NOTICE_SHORT = "生成物：編集しないでください。設定の正は NaC の YAML です。";
+  const NOTICE_LONG = () => t("この文書は NaC（Network as Code）の YAML から自動で生成した参照用の資料です。この文書を編集しないでください。設定の正は YAML です。変更は YAML に対して行い、この文書は出力し直してください。");
+  const NOTICE_SHORT = () => t("生成物：編集しないでください。設定の正は NaC の YAML です。");
   // ページの下部（印刷・PDF 化しても残るように）。& は Excel の書式記号なので、値の中の & は && にする
   function footerOf(font, meta) {
     const f = `&"${String(font).replace(/"/g, "")},Regular"&8`;
-    const info = [meta.generated ? `生成 ${meta.generated}` : "", meta.source ? `元データ ${meta.source}` : ""].filter(Boolean).join("　").replace(/&/g, "&&");
-    return `&L${f}${NOTICE_SHORT}${info ? "\n" + info : ""}&R${f}&P / &N`;
+    const info = [meta.generated ? t("生成 {v}", { v: meta.generated }) : "", meta.source ? t("元データ {v}", { v: meta.source }) : ""].filter(Boolean).join("   ").replace(/&/g, "&&");
+    return `&L${f}${NOTICE_SHORT()}${info ? "\n" + info : ""}&R${f}&P / &N`;
   }
   // シートの保護：誤って書き換えないためのもの（パスワードなし。校閲 > シート保護の解除で外せる）
   // 読むための操作（選択・コピー・列幅・フィルター）は残す
   const PROTECT = { selectLockedCells: true, selectUnlockedCells: true, formatColumns: true, formatRows: true, autoFilter: true };
 
   function addCover(wb, doc, font, meta) {
-    const ws = wb.addWorksheet("表紙", { views: [{ showGridLines: false }] });
+    const ws = wb.addWorksheet(t("表紙"), { views: [{ showGridLines: false }] });
     ws.columns = [{ width: 4 }, { width: 18 }, { width: 18 }, { width: 18 }, { width: 18 }, { width: 18 }];
     ws.mergeCells("B6:F6");
-    Object.assign(ws.getCell("B6"), { value: doc.title || "ACI パラメータシート", font: { name: font, size: 20, bold: true }, alignment: { horizontal: "center", vertical: "middle" } });
+    Object.assign(ws.getCell("B6"), { value: doc.title || t("ACI パラメータシート"), font: { name: font, size: 20, bold: true }, alignment: { horizontal: "center", vertical: "middle" } });
     ws.getRow(6).height = 40;
     if (doc.project) {
       ws.mergeCells("B8:F8");
       Object.assign(ws.getCell("B8"), { value: doc.project, font: { name: font, size: 14 }, alignment: { horizontal: "center" } });
     }
-    const items = [["顧客名", doc.customer], ["案件名", doc.project], ["文書番号", doc.docNo], ["版数", doc.version], ["作成日", doc.date], ["作成者", doc.author], ["作成会社", doc.company]];
+    const items = [[t("顧客名"), doc.customer], [t("案件名"), doc.project], [t("文書番号"), doc.docNo], [t("版数"), doc.version], [t("作成日"), doc.date], [t("作成者"), doc.author], [t("作成会社"), doc.company]];
     items.forEach(([label, value], i) => {
       const r = 12 + i;
       ws.getCell(r, 2).value = label;
@@ -69,23 +71,23 @@
     // この文書の位置づけ：生成物であり、正は YAML（パラメータシートを運用させないため）
     ws.mergeCells("B20:F22");
     Object.assign(ws.getCell("B20"), {
-      value: NOTICE_LONG,
+      value: NOTICE_LONG(),
       font: { name: font, size: 10, bold: true, color: { argb: "FFC92A2A" } },
       alignment: { wrapText: true, vertical: "middle" },
       border: { top: { style: "medium", color: { argb: "FFC92A2A" } }, left: { style: "medium", color: { argb: "FFC92A2A" } }, bottom: { style: "medium", color: { argb: "FFC92A2A" } }, right: { style: "medium", color: { argb: "FFC92A2A" } } },
     });
     ws.getRow(20).height = 20; ws.getRow(21).height = 20; ws.getRow(22).height = 20;
     // 何から作ったかを残す（設計書と YAML・モジュールの版を突き合わせられるように）
-    Object.assign(ws.getCell("B24"), { value: `${meta.tool}／データモデル：nac-aci ${meta.catalog}`, font: { name: font, size: 9, color: { argb: DEFAULT_COLOR } } });
-    if (meta.generated || meta.source) Object.assign(ws.getCell("B25"), { value: [meta.generated ? `生成日時：${meta.generated}` : "", meta.source ? `元データ：${meta.source}` : ""].filter(Boolean).join("　"), font: { name: font, size: 9, color: { argb: DEFAULT_COLOR } } });
+    Object.assign(ws.getCell("B24"), { value: t("{tool}／データモデル：nac-aci {v}", { tool: meta.tool, v: meta.catalog }), font: { name: font, size: 9, color: { argb: DEFAULT_COLOR } } });
+    if (meta.generated || meta.source) Object.assign(ws.getCell("B25"), { value: [meta.generated ? t("生成日時：{v}", { v: meta.generated }) : "", meta.source ? t("元データ：{v}", { v: meta.source }) : ""].filter(Boolean).join("   "), font: { name: font, size: 9, color: { argb: DEFAULT_COLOR } } });
     ws.pageSetup = { paperSize: 9, orientation: "portrait", fitToPage: true, fitToWidth: 1, fitToHeight: 1 };
   }
 
   function addRevisions(wb, revisions, font) {
-    const ws = wb.addWorksheet("改版履歴", { views: [{ state: "frozen", ySplit: 3 }] });
+    const ws = wb.addWorksheet(t("改版履歴"), { views: [{ state: "frozen", ySplit: 3 }] });
     ws.columns = [{ width: 10 }, { width: 14 }, { width: 60 }, { width: 16 }];
-    Object.assign(ws.getCell("A1"), { value: "改版履歴", font: { name: font, size: 14, bold: true } });
-    ["版数", "改訂日", "改訂内容", "作成者"].forEach((h, i) => { ws.getRow(3).getCell(i + 1).value = h; });
+    Object.assign(ws.getCell("A1"), { value: t("改版履歴"), font: { name: font, size: 14, bold: true } });
+    [t("版数"), t("改訂日"), t("改訂内容"), t("作成者")].forEach((h, i) => { ws.getRow(3).getCell(i + 1).value = h; });
     styleRange(ws, 3, 1, 3, 4, { fill: HEADER_FILL, border: BORDER, font: { name: font, size: 10, bold: true } });
     const rows = (revisions || []).filter((x) => x.some((v) => v)).concat([["", "", "", ""], ["", "", "", ""], ["", "", "", ""]]);
     rows.forEach((rev, i) => {
@@ -95,10 +97,10 @@
   }
 
   function addToc(wb, entries, font, legend) {
-    const ws = wb.addWorksheet("目次", { views: [{ showGridLines: false }] });
+    const ws = wb.addWorksheet(t("目次"), { views: [{ showGridLines: false }] });
     ws.columns = [{ width: 6 }, { width: 30 }, { width: 44 }, { width: 56 }, { width: 16 }, { width: 10 }];
-    Object.assign(ws.getCell("A1"), { value: "目次", font: { name: font, size: 14, bold: true } });
-    ["No.", "シート", "内容", "データモデルのパス", "APIC クラス", "件数"].forEach((h, i) => { ws.getRow(3).getCell(i + 1).value = h; });
+    Object.assign(ws.getCell("A1"), { value: t("目次"), font: { name: font, size: 14, bold: true } });
+    ["No.", t("シート"), t("内容"), t("データモデルのパス"), t("APIC クラス"), t("件数")].forEach((h, i) => { ws.getRow(3).getCell(i + 1).value = h; });
     styleRange(ws, 3, 1, 3, 6, { fill: HEADER_FILL, border: BORDER, font: { name: font, size: 10, bold: true } });
     let r = 4, no = 1, section = "";
     for (const e of entries) {
@@ -123,11 +125,11 @@
       r++;
     }
     r += 2;
-    Object.assign(ws.getCell(r, 2), { value: "凡例", font: { name: font, size: 10, bold: true } });
-    Object.assign(ws.getCell(r + 1, 2), { value: "灰色斜体の値", font: { name: font, size: 10, italic: true, color: { argb: DEFAULT_COLOR } } });
+    Object.assign(ws.getCell(r, 2), { value: t("凡例"), font: { name: font, size: 10, bold: true } });
+    Object.assign(ws.getCell(r + 1, 2), { value: t("灰色斜体の値"), font: { name: font, size: 10, italic: true, color: { argb: DEFAULT_COLOR } } });
     Object.assign(ws.getCell(r + 1, 3), { value: legend, font: { name: font, size: 10 } });
     Object.assign(ws.getCell(r + 2, 2), { value: "********", font: { name: font, size: 10 } });
-    Object.assign(ws.getCell(r + 2, 3), { value: "秘密の値（伏せ字で出力）", font: { name: font, size: 10 } });
+    Object.assign(ws.getCell(r + 2, 3), { value: t("秘密の値（伏せ字で出力）"), font: { name: font, size: 10 } });
   }
 
   function addDataSheet(wb, sheet, name, font, truncated) {
@@ -156,8 +158,8 @@
         if (c.n && c.v !== "" && isFinite(Number(c.v))) x.value = Number(c.v);
         else {
           // Excel の 1 セル上限を超える値は切り詰めるしかないため、件数を数えて出力時に知らせる（画面には全文が出る）
-          if (c.v.length > EXCEL_MAX_CELL) truncated.push(`${sheet.title} ${i + 1} 行目`);
-          x.value = c.v.length > EXCEL_MAX_CELL ? c.v.slice(0, EXCEL_MAX_CELL - 20) + "…（以下省略）" : c.v;
+          if (c.v.length > EXCEL_MAX_CELL) truncated.push(t("{sheet} {n} 行目", { sheet: sheet.title, n: i + 1 }));
+          x.value = c.v.length > EXCEL_MAX_CELL ? c.v.slice(0, EXCEL_MAX_CELL - 20) + t("…（以下省略）") : c.v;
         }
         x.font = c.d ? dflt : c.k ? ctxFont : plain;
         x.border = BORDER;
@@ -172,8 +174,8 @@
   // 論理構成図（画像）。YAML から作り直すもので、手で直すものではないことを明記する
   function addDiagram(wb, d, name, font, meta) {
     const ws = wb.addWorksheet(name, { views: [{ showGridLines: false }] });
-    Object.assign(ws.getCell("A1"), { value: `論理構成図：Tenant ${d.tenant}`, font: { name: font, size: 14, bold: true } });
-    Object.assign(ws.getCell("A2"), { value: `YAML から自動生成（${meta.tool}／nac-aci ${meta.catalog}）。変更は YAML で行い、出力し直してください。`, font: { name: font, size: 9, color: { argb: DEFAULT_COLOR } } });
+    Object.assign(ws.getCell("A1"), { value: t("論理構成図：Tenant {t}", { t: d.tenant }), font: { name: font, size: 14, bold: true } });
+    Object.assign(ws.getCell("A2"), { value: t("YAML から自動生成（{tool}／nac-aci {v}）。変更は YAML で行い、出力し直してください。", { tool: meta.tool, v: meta.catalog }), font: { name: font, size: 9, color: { argb: DEFAULT_COLOR } } });
     const id = wb.addImage({ base64: d.base64, extension: "png" });
     ws.addImage(id, { tl: { col: 0, row: 3 }, ext: { width: d.width, height: d.height } });
     ws.pageSetup = { paperSize: 8, orientation: "landscape", fitToPage: true, fitToWidth: 1, fitToHeight: 0 };
@@ -183,10 +185,10 @@
   function addChanges(wb, changes, font, name) {
     const ws = wb.addWorksheet(name, { views: [{ state: "frozen", ySplit: 3 }] });
     ws.columns = [{ width: 8 }, { width: 34 }, { width: 46 }, { width: 24 }, { width: 30 }, { width: 30 }];
-    Object.assign(ws.getCell("A1"), { value: "変更一覧", font: { name: font, size: 14, bold: true } });
-    ["種別", "シート", "行（キー）", "列", "変更前", "変更後"].forEach((h, i) => { ws.getRow(3).getCell(i + 1).value = h; });
+    Object.assign(ws.getCell("A1"), { value: t("変更一覧"), font: { name: font, size: 14, bold: true } });
+    [t("種別"), t("シート"), t("行（キー）"), t("列"), t("変更前"), t("変更後")].forEach((h, i) => { ws.getRow(3).getCell(i + 1).value = h; });
     styleRange(ws, 3, 1, 3, 6, { fill: HEADER_FILL, border: BORDER, font: { name: font, size: 10, bold: true } });
-    const label = { add: "追加", chg: "変更", del: "削除" };
+    const label = { add: t("追加"), chg: t("変更"), del: t("削除") };
     const fill = { add: "FFE6F4EA", chg: "FFFDEBD9", del: "FFFBE3E3" };
     changes.forEach((c, i) => {
       const r = 4 + i;
@@ -198,12 +200,12 @@
   }
 
   function addChecks(wb, checks, font) {
-    const ws = wb.addWorksheet("確認事項");
+    const ws = wb.addWorksheet(t("確認事項"));
     ws.columns = [{ width: 8 }, { width: 60 }, { width: 90 }];
-    Object.assign(ws.getCell("A1"), { value: "確認事項", font: { name: font, size: 14, bold: true } });
-    ["区分", "内容", "対象"].forEach((h, i) => { ws.getRow(3).getCell(i + 1).value = h; });
+    Object.assign(ws.getCell("A1"), { value: t("確認事項"), font: { name: font, size: 14, bold: true } });
+    [t("区分"), t("内容"), t("対象")].forEach((h, i) => { ws.getRow(3).getCell(i + 1).value = h; });
     styleRange(ws, 3, 1, 3, 3, { fill: HEADER_FILL, border: BORDER, font: { name: font, size: 10, bold: true } });
-    const label = { error: "要修正", warn: "要確認", info: "情報" };
+    const label = { error: t("要修正"), warn: t("要確認"), info: t("情報") };
     let r = 4;
     for (const c of checks) {
       for (const d of (c.detail.length ? c.detail : [""])) {
@@ -217,22 +219,22 @@
   // book: { doc, revisions, sheets, checks, includeChecks, legend, protect, meta: { tool, catalog, generated, source } }
   function buildWorkbook(ExcelJS, book) {
     const sheets = book.sheets.filter((s) => s.rows.length);
-    if (!sheets.length) throw new Error("出力するデータがありません。");
+    if (!sheets.length) throw new Error(t("出力するデータがありません。"));
     const truncated = [];
     const font = (book.doc && book.doc.font) || "Meiryo UI";
     const wb = new ExcelJS.Workbook();
     wb.creator = (book.doc && book.doc.author) || "";
     wb.created = new Date();
-    const used = new Set(["表紙", "改版履歴", "目次", "確認事項", "変更一覧"]);
+    const used = new Set([t("表紙"), t("改版履歴"), t("目次"), t("確認事項"), t("変更一覧")]);
     const changes = book.changes || null;
     const diagrams = (book.diagrams || []).map((d) => ({ d, n: sheetName({ tab: "diagram", title: d.tenant }, used) }));
     const named = sheets.map((s) => ({ s, n: sheetName(s, used) }));
     addCover(wb, book.doc || {}, font, book.meta || {});
     addRevisions(wb, book.revisions, font);
-    addToc(wb, (changes ? [{ sheetName: "変更一覧", title: "変更前との差分", path: "", count: changes.length, tabLabel: "Review", groupLabel: "変更一覧" }] : [])
-      .concat(diagrams.map((x) => ({ sheetName: x.n, title: `論理構成図（Tenant ${x.d.tenant}）`, path: "", count: "", tabLabel: "Diagram", groupLabel: "論理構成図" })))
+    addToc(wb, (changes ? [{ sheetName: t("変更一覧"), title: t("変更前との差分"), path: "", count: changes.length, tabLabel: "Review", groupLabel: t("変更一覧") }] : [])
+      .concat(diagrams.map((x) => ({ sheetName: x.n, title: t("論理構成図（Tenant {t}）", { t: x.d.tenant }), path: "", count: "", tabLabel: "Diagram", groupLabel: t("論理構成図") })))
       .concat(named.map((x) => ({ sheetName: x.n, title: x.s.title, path: x.s.path ? `apic.${x.s.path}` : "", count: x.s.rows.length, apic: (x.s.apic || [])[0] || "", tabLabel: x.s.tabLabel, groupLabel: x.s.groupLabel }))), font, book.legend || "");
-    if (changes) addChanges(wb, changes, font, "変更一覧");
+    if (changes) addChanges(wb, changes, font, t("変更一覧"));
     diagrams.forEach((x) => addDiagram(wb, x.d, x.n, font, book.meta || {}));
     named.forEach((x) => addDataSheet(wb, x.s, x.n, font, truncated));
     if (book.includeChecks && book.checks && book.checks.length) addChecks(wb, book.checks, font);

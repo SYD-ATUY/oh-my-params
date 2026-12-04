@@ -1,4 +1,7 @@
 Oh My Params for NaC-ACI
+Copyright 2026 The Oh My Params authors
+
+Licensed under the Apache License, Version 2.0 (see LICENSE).
 
 This repository bundles or derives from the following third-party works.
 
@@ -9,9 +12,11 @@ js-yaml 4.1.0 (vendor/js-yaml.min.js)
 ExcelJS 4.4.0 (vendor/exceljs.min.js)
   Copyright (c) 2014-2019 Guyon Roche
   MIT License, see vendor/exceljs.LICENSE
+  The bundle includes code from ExcelJS's dependencies (e.g. JSZip, pako, saxes, dayjs) under their own
+  licenses; see THIRD_PARTY_NOTICES.txt.
 
 catalog/nac-aci-*.json
-  Generated from netascode/terraform-aci-nac-aci (defaults/defaults.yaml and aci_*.tf).
+  Generated from netascode/terraform-aci-nac-aci (defaults/defaults.yaml, aci_*.tf, modules/*/main.tf).
   Copyright (c) Cisco Systems, Inc. and its affiliates
   Apache License 2.0, https://github.com/netascode/terraform-aci-nac-aci/blob/main/LICENSE
 

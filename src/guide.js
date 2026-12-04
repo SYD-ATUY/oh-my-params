@@ -12,6 +12,8 @@
   const N = typeof require !== "undefined" && typeof module !== "undefined" ? require("./nac.js") : root.OMP.nac;
   const { isMap } = N;
   const A = typeof require !== "undefined" && typeof module !== "undefined" ? require("./access.js") : root.OMP.access;
+  // 翻訳は I.t と書く（このファイルでは t をテナントの変数名に使っているため）
+  const I = typeof require !== "undefined" && typeof module !== "undefined" ? require("./i18n.js") : root.OMP.i18n;
   const arr = (v) => (Array.isArray(v) ? v : v === undefined || v === null ? [] : [v]);
   const str = (v) => (v === undefined || v === null ? "" : String(v));
   const at = (o, path) => path.split(".").reduce((c, k) => (isMap(c) ? c[k] : undefined), o);
@@ -20,7 +22,7 @@
 
   // ---------- 章の定義（箱の位置・色・説明・GUI の場所・YAML・シート） ----------
   // GUI の場所は APIC 6.0 を想定。画面で確かめていない箇所があるため、UI に注記を出す。
-  const CHAPTERS = {
+  const RAW = {
     access: {
       label: "① Access Policy",
       start: "Static Port",
@@ -131,6 +133,12 @@
     },
   };
 
+  // 章の定義を今の言語にしたもの（見出し・説明・箱の名前を訳す。GUI の場所・YAML・シートはそのまま）
+  const TR = new Set(["label", "start", "intro", "title", "head", "text"]);
+  const tr = (o) => (Array.isArray(o) ? o.map(tr) : isMap(o) ? Object.fromEntries(Object.entries(o).map(([k, v]) => [k, typeof v === "string" && TR.has(k) ? I.t(v) : tr(v)])) : o);
+  const cache = {};
+  function chapters() { const l = I.getLang(); return cache[l] || (cache[l] = tr(RAW)); }
+
   // ---------- 起点の候補 ----------
   function starts(apic, chapter) {
     const out = [];
@@ -139,7 +147,7 @@
         list(e, "static_ports").forEach((p, i) => {
           const nodes = [p.node_id, p.node2_id].filter((x) => x !== undefined).join("-");
           const intf = p.channel !== undefined ? `PG ${p.channel}` : `eth${p.module !== undefined ? p.module : 1}/${p.port}`;
-          out.push({ key: JSON.stringify([str(t.name), str(ap.name), str(e.name), i]), label: `${t.name} / ${e.name}：Node ${nodes} ${intf} VLAN ${str(p.vlan)}` });
+          out.push({ key: JSON.stringify([str(t.name), str(ap.name), str(e.name), i]), label: I.t("{where}：{attr}", { where: `${t.name} / ${e.name}`, attr: `Node ${nodes} ${intf} VLAN ${str(p.vlan)}` }) });
         });
       }
     } else if (chapter === "tenant") {
@@ -151,14 +159,14 @@
         let n = 0;
         for (const np of list(l, "node_profiles")) for (const ip of list(np, "interface_profiles")) list(ip, "interfaces").forEach((i, k) => {
           const pth = A.pathOf(i, null, null);
-          out.push({ key: JSON.stringify([str(t.name), str(l.name), str(np.name), str(ip.name), k]), label: `${t.name} / ${l.name}：${pth.label.replace(/^Pod\S+ /, "")}${i.vlan !== undefined ? ` VLAN ${i.vlan}` : ""}${i.ip !== undefined ? ` ${i.ip}` : ""}` });
+          out.push({ key: JSON.stringify([str(t.name), str(l.name), str(np.name), str(ip.name), k]), label: I.t("{where}：{attr}", { where: `${t.name} / ${l.name}`, attr: `${pth.label.replace(/^Pod\S+ /, "")}${i.vlan !== undefined ? ` VLAN ${i.vlan}` : ""}${i.ip !== undefined ? ` ${i.ip}` : ""}` }) });
           n++;
         });
-        if (!n) out.push({ key: JSON.stringify([str(t.name), str(l.name), "", "", -1]), label: `${t.name} / ${l.name}（インターフェースなし）` });
+        if (!n) out.push({ key: JSON.stringify([str(t.name), str(l.name), "", "", -1]), label: I.t("{l3out}（インターフェースなし）", { l3out: `${t.name} / ${l.name}` }) });
       }
     } else {
       for (const p of list(apic, "pod_policies.pods")) out.push({ key: JSON.stringify([str(p.id)]), label: `Pod ${p.id}` });
-      if (!out.length) out.push({ key: JSON.stringify(["1"]), label: "Pod 1（pods の定義なし）" });
+      if (!out.length) out.push({ key: JSON.stringify(["1"]), label: I.t("Pod 1（pods の定義なし）") });
     }
     return out;
   }
@@ -183,7 +191,7 @@
     if (manual) out.intf_box = role === "spine"
       ? { title: "Interface Profile / Selector", yaml: "access_policies.spine_switch_profiles → spine_interface_profiles", sheet: "access_policies.spine_interface_profiles.selectors",
           gui: "Fabric > Access Policies > Switches > Spine Switches > Profiles ／ Interfaces > Spine Interfaces > Profiles" }
-      : { title: path.fex ? "Interface / FEX Profile" : "Interface Profile / Selector", yaml: path.fex ? "leaf_interface_profiles（fex_id・fex_profile）→ fex_interface_profiles" : "access_policies.leaf_switch_profiles → leaf_interface_profiles",
+      : { title: path.fex ? "Interface / FEX Profile" : "Interface Profile / Selector", yaml: path.fex ? I.t("leaf_interface_profiles（fex_id・fex_profile）→ fex_interface_profiles") : "access_policies.leaf_switch_profiles → leaf_interface_profiles",
           sheet: path.fex ? "access_policies.fex_interface_profiles.selectors" : "access_policies.leaf_interface_profiles.selectors",
           gui: path.fex ? "Fabric > Access Policies > Interfaces > Leaf Interfaces > Profiles ／ FEX Profiles" : "Fabric > Access Policies > Switches > Leaf Switches > Profiles ／ Interfaces > Leaf Interfaces > Profiles" };
     else if (path.fex) out.intf_box = { yaml: "interface_policies.nodes[].fexes[].interfaces[]", title: "FEX Interface" };
@@ -191,15 +199,15 @@
     // FEX をつなぐ Leaf のポート（FEX のポートのときに添える）
     const uplink = (e) => (e.fex ? ports.fexUplinks(e.node, e.fex).slice(0, 2).map((u) => `FEX ${u.fex} uplink: eth${u.module}/${u.port}`) : []);
     out.intf = ifs.length ? R("ok", ifs.map((e) => item(`Node ${e.node}${e.fex ? ` FEX ${e.fex}` : ""} eth${e.module}/${e.port}`, [`policy_group: ${e.pg}`].concat(uplink(e), [e.where]))))
-      : R(missOr(apic, manual ? src : "interface_policies.nodes"), [], p.channel !== undefined ? `PG ${p.channel} を使うポートが ${src} に無い` : `このポートが ${src} に無い`);
+      : R(missOr(apic, manual ? src : "interface_policies.nodes"), [], p.channel !== undefined ? I.t("PG {pg} を使うポートが {src} に無い", { pg: p.channel, src }) : I.t("このポートが {src} に無い", { src }));
     const pgName = p.channel !== undefined ? str(p.channel) : ifs.length ? ifs[0].pg : "";
     const pg = pgName && (byName(apic, "access_policies.leaf_interface_policy_groups", pgName) || byName(apic, "access_policies.spine_interface_policy_groups", pgName));
-    out.pg = pg ? R("ok", [item(pg.name, [`type: ${str(pg.type || "access")}`, `aaep: ${str(pg.aaep)}`])]) : pgName ? R(missOr(apic, "access_policies.leaf_interface_policy_groups", "access_policies.spine_interface_policy_groups"), [item(pgName, ["policy group が無い"])]) : R("absent");
+    out.pg = pg ? R("ok", [item(pg.name, [`type: ${str(pg.type || "access")}`, `aaep: ${str(pg.aaep)}`])]) : pgName ? R(missOr(apic, "access_policies.leaf_interface_policy_groups", "access_policies.spine_interface_policy_groups"), [item(pgName, [I.t("policy group が無い")])]) : R("absent");
     const pols = pg ? ["link_level_policy", "cdp_policy", "lldp_policy", "port_channel_policy", "spanning_tree_policy", "mcp_policy", "l2_policy"].filter((k) => pg[k] !== undefined).map((k) => item(`${k.replace(/_policy$/, "")}: ${pg[k]}`)) : [];
-    out.pol = pg ? (pols.length ? R("ok", pols) : R("absent", [], "指定なし（既定のポリシー）")) : R("absent");
+    out.pol = pg ? (pols.length ? R("ok", pols) : R("absent", [], I.t("指定なし（既定のポリシー）"))) : R("absent");
     const aaep = pg && pg.aaep !== undefined ? byName(apic, "access_policies.aaeps", pg.aaep) : null;
     out.aaep = aaep ? R("ok", [item(aaep.name, [`domains: ${arr(aaep.physical_domains).concat(arr(aaep.routed_domains), arr(aaep.vmware_vmm_domains).map((x) => (isMap(x) ? x.name : x))).join(", ")}`])])
-      : pg && pg.aaep !== undefined ? R(missOr(apic, "access_policies.aaeps"), [item(pg.aaep, ["aaeps に無い"])]) : R("absent", [], pg ? "PG に aaep が無い" : "");
+      : pg && pg.aaep !== undefined ? R(missOr(apic, "access_policies.aaeps"), [item(pg.aaep, [I.t("aaeps に無い")])]) : R("absent", [], pg ? I.t("PG に aaep が無い") : "");
     return { path, pg, aaep };
   }
 
@@ -213,19 +221,19 @@
     const nodeDefs = list(apic, "node_policies.nodes");
     const nodeKnown = nodeDefs.length > 0;
     out.node = R(nodes.every((n) => nodeDefs.some((d) => str(d.id) === n)) ? "ok" : nodeKnown ? "missing" : "unloaded",
-      nodes.map((n) => { const d = nodeDefs.find((x) => str(x.id) === n); return item(d ? `${d.name || "Node"} (${n})` : `Node ${n}`, d ? [`role: ${str(d.role)}`, `pod: ${str(d.pod)}`] : ["node_policies に無い"]); }));
+      nodes.map((n) => { const d = nodeDefs.find((x) => str(x.id) === n); return item(d ? `${d.name || "Node"} (${n})` : `Node ${n}`, d ? [`role: ${str(d.role)}`, `pod: ${str(d.pod)}`] : [I.t("node_policies に無い")]); }));
     const isVpc = sp.node2_id !== undefined;
     if (isVpc) {
       const g = list(apic, "node_policies.vpc_groups.groups").find((x) => new Set([str(x.switch_1), str(x.switch_2)]).size === 2 && nodes.includes(str(x.switch_1)) && nodes.includes(str(x.switch_2)));
-      out.vpc = g ? R("ok", [item(g.name, [`id: ${str(g.id)}`, `${g.switch_1} - ${g.switch_2}`])]) : R(missOr(apic, "node_policies.vpc_groups.groups"), [item(`Node ${nodes.join(" - ")}`, ["vpc_groups に組が無い"])]);
-    } else out.vpc = R("na", [], "vPC ではないので不要");
+      out.vpc = g ? R("ok", [item(g.name, [`id: ${str(g.id)}`, `${g.switch_1} - ${g.switch_2}`])]) : R(missOr(apic, "node_policies.vpc_groups.groups"), [item(`Node ${nodes.join(" - ")}`, [I.t("vpc_groups に組が無い")])]);
+    } else out.vpc = R("na", [], I.t("vPC ではないので不要"));
     const { aaep } = resolvePortChain(apic, sp, ctx.ports, out);
     const aaepDoms = new Set(aaep ? arr(aaep.physical_domains).map(str) : []);
     const doms = [...new Set(arr(e.physical_domains).map(str))];
     const domItems = doms.map((d) => { const def = byName(apic, "access_policies.physical_domains", d); return { d, def, inAaep: aaepDoms.has(d) }; });
     out.dom = doms.length ? R(domItems.some((x) => x.def && (!aaep || x.inAaep)) ? "ok" : domItems.some((x) => x.def) ? "ng" : missOr(apic, "access_policies.physical_domains"),
-      domItems.map((x) => item(x.d, [x.def ? `vlan_pool: ${str(x.def.vlan_pool)}` : "physical_domains に無い", aaep ? (x.inAaep ? "AAEP に含まれる" : "AAEP に含まれない") : ""])))
-      : arr(e.vmware_vmm_domains).length ? R("na", [], "VMM ドメインのみ（ガイドは Physical Domain をたどる）") : R("missing", [], "EPG に physical_domains が無い");
+      domItems.map((x) => item(x.d, [x.def ? `vlan_pool: ${str(x.def.vlan_pool)}` : I.t("physical_domains に無い"), aaep ? (x.inAaep ? I.t("AAEP に含まれる") : I.t("AAEP に含まれない")) : ""])))
+      : arr(e.vmware_vmm_domains).length ? R("na", [], I.t("VMM ドメインのみ（ガイドは Physical Domain をたどる）")) : R("missing", [], I.t("EPG に physical_domains が無い"));
     const vlan = Number(sp.vlan);
     const poolItems = domItems.filter((x) => x.def && x.def.vlan_pool !== undefined).map((x) => {
       const p = byName(apic, "access_policies.vlan_pools", x.def.vlan_pool);
@@ -233,7 +241,7 @@
       return { name: str(x.def.vlan_pool), p, ranges, hit: ranges.some(([a, b]) => vlan >= a && vlan <= b) };
     });
     out.pool = poolItems.length ? R(poolItems.some((x) => x.hit) ? "ok" : poolItems.some((x) => x.p) ? "ng" : missOr(apic, "access_policies.vlan_pools"),
-      poolItems.map((x) => item(x.name, [x.p ? x.ranges.map(([a, b]) => (a === b ? a : `${a}-${b}`)).join(", ") : "vlan_pools に無い", x.p ? (x.hit ? `VLAN ${sp.vlan} は範囲内` : `VLAN ${sp.vlan} は範囲外`) : ""]))) : R("absent");
+      poolItems.map((x) => item(x.name, [x.p ? x.ranges.map(([a, b]) => (a === b ? a : `${a}-${b}`)).join(", ") : I.t("vlan_pools に無い"), x.p ? (x.hit ? I.t("VLAN {v} は範囲内", { v: sp.vlan }) : I.t("VLAN {v} は範囲外", { v: sp.vlan })) : ""]))) : R("absent");
     out.epg = R("ok", [item(e.name, [`tenant: ${tn}`, `domains: ${doms.join(", ")}`])]);
     const spPath = A.pathOf(sp, null, null);
     out.sp = R("ok", [item(spPath.label.replace(/^Pod\S+ /, ""), [`vlan: ${str(sp.vlan)}`, `mode: ${str(sp.mode || "regular")}`])]);
@@ -250,20 +258,20 @@
     out.tenant = R("ok", [item(t.name, [`AP: ${ap.name}`, str(t.description)])]);
     out.epg = R("ok", [item(e.name, [str(e.description)])]);
     const bd = e.bridge_domain !== undefined ? inT("bridge_domains", e.bridge_domain) : null;
-    out.bd = bd ? R("ok", [item(bd.name, list(bd, "subnets").slice(0, 3).map((s) => str(s.ip)))]) : e.bridge_domain !== undefined ? R("missing", [item(e.bridge_domain, ["bridge_domains に無い"])]) : R("absent");
+    out.bd = bd ? R("ok", [item(bd.name, list(bd, "subnets").slice(0, 3).map((s) => str(s.ip)))]) : e.bridge_domain !== undefined ? R("missing", [item(e.bridge_domain, [I.t("bridge_domains に無い")])]) : R("absent");
     const vrf = bd && bd.vrf !== undefined ? inT("vrfs", bd.vrf) : null;
-    out.vrf = vrf ? R("ok", [item(vrf.name, [byName(t, "vrfs", bd.vrf) ? "" : "common"])]) : bd && bd.vrf !== undefined ? R("missing", [item(bd.vrf, ["vrfs に無い"])]) : R(bd ? "absent" : "na");
+    out.vrf = vrf ? R("ok", [item(vrf.name, [byName(t, "vrfs", bd.vrf) ? "" : "common"])]) : bd && bd.vrf !== undefined ? R("missing", [item(bd.vrf, [I.t("vrfs に無い")])]) : R(bd ? "absent" : "na");
     const c = isMap(e.contracts) ? e.contracts : {};
     const cons = [].concat(arr(c.providers).map((n) => ["P", n]), arr(c.consumers).map((n) => ["C", n]), arr(c.imported_consumers).map((n) => ["IC", n]));
     const conDefs = cons.map(([k, n]) => ({ k, n: str(n), def: inT("contracts", n) || byName(t, "imported_contracts", n) }));
-    out.con = cons.length ? R(conDefs.every((x) => x.def) ? "ok" : "missing", conDefs.map((x) => item(`${x.k}: ${x.n}`, [x.def ? str(x.def.scope || "") : "contracts に無い"]))) : R("absent", [], "Contract なし");
+    out.con = cons.length ? R(conDefs.every((x) => x.def) ? "ok" : "missing", conDefs.map((x) => item(`${x.k}: ${x.n}`, [x.def ? str(x.def.scope || "") : I.t("contracts に無い")]))) : R("absent", [], I.t("Contract なし"));
     const flts = [...new Set(conDefs.filter((x) => x.def).flatMap((x) => list(x.def, "subjects").flatMap((s) => arr(s.filters).map((f) => str(isMap(f) ? f.filter : f)))))];
-    out.flt = flts.length ? R("ok", flts.map((f) => { const d = inT("filters", f); return item(f, d ? list(d, "entries").slice(0, 2).map((x) => `${str(x.protocol || x.ethertype)} ${str(x.destination_from_port || "")}`.trim()) : [f === "default" ? "APIC 組み込み（common）" : "filters に無い"]); })) : R(cons.length ? "absent" : "na");
+    out.flt = flts.length ? R("ok", flts.map((f) => { const d = inT("filters", f); return item(f, d ? list(d, "entries").slice(0, 2).map((x) => `${str(x.protocol || x.ethertype)} ${str(x.destination_from_port || "")}`.trim()) : [f === "default" ? I.t("APIC 組み込み（common）") : I.t("filters に無い")]); })) : R(cons.length ? "absent" : "na");
     const l3s = bd ? arr(bd.l3outs).map(str) : [];
     const l3Defs = l3s.map((n) => ({ n, def: inT("l3outs", n) }));
-    out.l3out = l3s.length ? R(l3Defs.every((x) => x.def) ? "ok" : "missing", l3Defs.map((x) => item(x.n, [x.def ? `vrf: ${str(x.def.vrf)}` : "l3outs に無い", x.def ? `domain: ${str(x.def.domain)}` : ""]))) : R("absent", [], "BD に l3outs なし");
+    out.l3out = l3s.length ? R(l3Defs.every((x) => x.def) ? "ok" : "missing", l3Defs.map((x) => item(x.n, [x.def ? `vrf: ${str(x.def.vrf)}` : I.t("l3outs に無い"), x.def ? `domain: ${str(x.def.domain)}` : ""]))) : R("absent", [], I.t("BD に l3outs なし"));
     const rd = l3Defs.filter((x) => x.def && x.def.domain !== undefined).map((x) => { const d = byName(apic, "access_policies.routed_domains", x.def.domain); return { n: str(x.def.domain), d }; });
-    out.rdom = rd.length ? R(rd.every((x) => x.d) ? "ok" : missOr(apic, "access_policies.routed_domains"), rd.map((x) => item(x.n, [x.d ? `vlan_pool: ${str(x.d.vlan_pool)}` : "routed_domains に無い"]))) : R(l3s.length ? "absent" : "na");
+    out.rdom = rd.length ? R(rd.every((x) => x.d) ? "ok" : missOr(apic, "access_policies.routed_domains"), rd.map((x) => item(x.n, [x.d ? `vlan_pool: ${str(x.d.vlan_pool)}` : I.t("routed_domains に無い")]))) : R(l3s.length ? "absent" : "na");
     return out;
   }
 
@@ -274,35 +282,35 @@
     if (!l) return out;
     out.l3out = R("ok", [item(l.name, [`vrf: ${str(l.vrf)}`, `domain: ${str(l.domain)}`])]);
     const exts = list(l, "external_endpoint_groups");
-    out.ext = exts.length ? R("ok", exts.map((x) => item(x.name, [`subnets: ${list(x, "subnets").length} 件`]))) : R("absent", [], "External EPG なし");
+    out.ext = exts.length ? R("ok", exts.map((x) => item(x.name, [I.t("subnets: {n} 件", { n: list(x, "subnets").length })]))) : R("absent", [], I.t("External EPG なし"));
     const np = npn ? byName(l, "node_profiles", npn) : null, ip = np && byName(np, "interface_profiles", ipn);
     const intf = ip && list(ip, "interfaces")[k];
     if (!intf) {
       out.node = np || list(l, "node_profiles").length ? R("ok", list(l, "node_profiles").flatMap((x) => list(x, "nodes").map((n) => item(`Node ${n.node_id}`, [`router_id: ${str(n.router_id)}`])))) : R("absent");
-      for (const b of ["lif", "intf", "pg", "aaep", "pool"]) out[b] = R("na", [], "インターフェースなし");
+      for (const b of ["lif", "intf", "pg", "aaep", "pool"]) out[b] = R("na", [], I.t("インターフェースなし"));
       const d = l.domain !== undefined ? byName(apic, "access_policies.routed_domains", l.domain) : null;
-      out.rdom = d ? R("ok", [item(d.name, [`vlan_pool: ${str(d.vlan_pool)}`])]) : l.domain !== undefined ? R(missOr(apic, "access_policies.routed_domains"), [item(l.domain, ["routed_domains に無い"])]) : R("absent", [], "L3Out に domain が無い");
+      out.rdom = d ? R("ok", [item(d.name, [`vlan_pool: ${str(d.vlan_pool)}`])]) : l.domain !== undefined ? R(missOr(apic, "access_policies.routed_domains"), [item(l.domain, [I.t("routed_domains に無い")])]) : R("absent", [], I.t("L3Out に domain が無い"));
     } else {
       const ids = [intf.node_id, intf.node2_id].filter((x) => x !== undefined).map(str);
       const nodes = list(np, "nodes");
       const hit = nodes.filter((n) => ids.includes(str(n.node_id)));
       out.node = hit.length ? R("ok", hit.map((n) => item(`Node ${n.node_id}`, [`router_id: ${str(n.router_id)}`, `profile: ${np.name}`])))
-        : R(nodes.length ? "missing" : "absent", ids.map((i) => item(`Node ${i}`, ["node_profiles の nodes に無い"])));
-      const kind = intf.svi ? "SVI" : intf.vlan !== undefined ? "サブインターフェース" : "routed";
+        : R(nodes.length ? "missing" : "absent", ids.map((i) => item(`Node ${i}`, [I.t("node_profiles の nodes に無い")])));
+      const kind = intf.svi ? "SVI" : intf.vlan !== undefined ? I.t("サブインターフェース") : "routed";
       out.lif = R("ok", [item(`${kind} ${str(intf.ip || intf.ip_a || "")}`.trim(), [intf.vlan !== undefined ? `vlan: ${intf.vlan}` : "", `profile: ${ip.name}`, intf.mtu !== undefined ? `mtu: ${intf.mtu}` : ""])]);
       const { aaep } = resolvePortChain(apic, intf, ctx.ports, out);
       delete out.pol;
       const dom = l.domain !== undefined ? byName(apic, "access_policies.routed_domains", l.domain) : null;
       const inAaep = aaep ? arr(aaep.routed_domains).map(str).includes(str(l.domain)) : null;
-      out.rdom = dom ? R(aaep && !inAaep ? "ng" : "ok", [item(dom.name, [`vlan_pool: ${str(dom.vlan_pool)}`, aaep ? (inAaep ? "AAEP に含まれる" : "AAEP に含まれない") : ""])])
-        : l.domain !== undefined ? R(missOr(apic, "access_policies.routed_domains"), [item(l.domain, ["routed_domains に無い"])]) : R("missing", [], "L3Out に domain が無い");
+      out.rdom = dom ? R(aaep && !inAaep ? "ng" : "ok", [item(dom.name, [`vlan_pool: ${str(dom.vlan_pool)}`, aaep ? (inAaep ? I.t("AAEP に含まれる") : I.t("AAEP に含まれない")) : ""])])
+        : l.domain !== undefined ? R(missOr(apic, "access_policies.routed_domains"), [item(l.domain, [I.t("routed_domains に無い")])]) : R("missing", [], I.t("L3Out に domain が無い"));
       const pool = dom && dom.vlan_pool !== undefined ? byName(apic, "access_policies.vlan_pools", dom.vlan_pool) : null;
-      if (intf.vlan === undefined) out.pool = R("na", pool ? [item(pool.name, ["routed は VLAN を使わない"])] : [], "routed インターフェースは VLAN を使わない");
+      if (intf.vlan === undefined) out.pool = R("na", pool ? [item(pool.name, [I.t("routed は VLAN を使わない")])] : [], I.t("routed インターフェースは VLAN を使わない"));
       else if (pool) {
         const ranges = list(pool, "ranges").map((r) => [Number(r.from), Number(r.to !== undefined ? r.to : r.from)]);
         const hitR = ranges.some(([a, b]) => Number(intf.vlan) >= a && Number(intf.vlan) <= b);
-        out.pool = R(hitR ? "ok" : "ng", [item(pool.name, [ranges.map(([a, b]) => (a === b ? a : `${a}-${b}`)).join(", "), `VLAN ${intf.vlan} は範囲${hitR ? "内" : "外"}`])]);
-      } else out.pool = dom && dom.vlan_pool !== undefined ? R(missOr(apic, "access_policies.vlan_pools"), [item(dom.vlan_pool, ["vlan_pools に無い"])]) : R("absent");
+        out.pool = R(hitR ? "ok" : "ng", [item(pool.name, [ranges.map(([a, b]) => (a === b ? a : `${a}-${b}`)).join(", "), hitR ? I.t("VLAN {v} は範囲内", { v: intf.vlan }) : I.t("VLAN {v} は範囲外", { v: intf.vlan })])]);
+      } else out.pool = dom && dom.vlan_pool !== undefined ? R(missOr(apic, "access_policies.vlan_pools"), [item(dom.vlan_pool, [I.t("vlan_pools に無い")])]) : R("absent");
     }
     return out;
   }
@@ -311,7 +319,7 @@
     const [podId] = JSON.parse(key);
     const out = {};
     const pod = list(apic, "pod_policies.pods").find((p) => str(p.id) === podId);
-    out.pod = pod ? R("ok", [item(`Pod ${pod.id}`, [`tep_pool: ${str(pod.tep_pool)}`])]) : R("absent", [], "pod_policies.pods に定義なし");
+    out.pod = pod ? R("ok", [item(`Pod ${pod.id}`, [`tep_pool: ${str(pod.tep_pool)}`])]) : R("absent", [], I.t("pod_policies.pods に定義なし"));
     let sel = null, prof = null;
     for (const p of list(apic, "fabric_policies.pod_profiles")) for (const s of list(p, "selectors")) {
       const all = str(s.type || "range") === "all";
@@ -322,18 +330,18 @@
     const auto = ctx.autoPodProfiles && pod;
     const pgRef = sel ? sel.policy : auto ? pod.policy : undefined;
     out.prof = sel ? R("ok", [item(`${prof.name} / ${sel.name}`, [`type: ${str(sel.type || "range")}`, `policy: ${str(sel.policy)}`])])
-      : auto ? R("auto", [item(`Pod ${pod.id} 用（自動作成）`, [`policy: ${str(pod.policy)}（pods[].policy）`])], "auto_generate_pod_profiles または auto_generate_switch_pod_profiles")
-      : R("absent", [], "この Pod に当たるセレクタが無い");
+      : auto ? R("auto", [item(I.t("Pod {id} 用（自動作成）", { id: pod.id }), [I.t("policy: {p}（pods[].policy）", { p: str(pod.policy) })])], I.t("auto_generate_pod_profiles または auto_generate_switch_pod_profiles"))
+      : R("absent", [], I.t("この Pod に当たるセレクタが無い"));
     const pg = pgRef !== undefined ? byName(apic, "fabric_policies.pod_policy_groups", pgRef) : null;
-    out.podpg = pg ? R("ok", [item(pg.name, [pg.date_time_policy ? `date_time: ${pg.date_time_policy}` : "", pg.snmp_policy ? `snmp: ${pg.snmp_policy}` : ""])]) : pgRef !== undefined ? R(missOr(apic, "fabric_policies.pod_policy_groups"), [item(pgRef, ["pod_policy_groups に無い"])]) : R("absent");
+    out.podpg = pg ? R("ok", [item(pg.name, [pg.date_time_policy ? `date_time: ${pg.date_time_policy}` : "", pg.snmp_policy ? `snmp: ${pg.snmp_policy}` : ""])]) : pgRef !== undefined ? R(missOr(apic, "fabric_policies.pod_policy_groups"), [item(pgRef, [I.t("pod_policy_groups に無い")])]) : R("absent");
     const dt = pg && pg.date_time_policy !== undefined ? byName(apic, "fabric_policies.pod_policies.date_time_policies", pg.date_time_policy) : null;
-    out.ntp = dt ? R("ok", [item(dt.name, list(dt, "ntp_servers").slice(0, 3).map((s) => `${str(s.hostname_ip)}${s.preferred ? " (preferred)" : ""}`))]) : pg && pg.date_time_policy !== undefined ? R("missing", [item(pg.date_time_policy, ["date_time_policies に無い"])]) : R("absent");
+    out.ntp = dt ? R("ok", [item(dt.name, list(dt, "ntp_servers").slice(0, 3).map((s) => `${str(s.hostname_ip)}${s.preferred ? " (preferred)" : ""}`))]) : pg && pg.date_time_policy !== undefined ? R("missing", [item(pg.date_time_policy, [I.t("date_time_policies に無い")])]) : R("absent");
     const sn = pg && pg.snmp_policy !== undefined ? byName(apic, "fabric_policies.pod_policies.snmp_policies", pg.snmp_policy) : null;
     // コミュニティ名は秘密の値なので件数だけ出す
-    out.snmp = sn ? R("ok", [item(sn.name, [`communities: ${arr(sn.communities).length} 件`, sn.location ? `location: ${sn.location}` : ""])]) : pg && pg.snmp_policy !== undefined ? R("missing", [item(pg.snmp_policy, ["snmp_policies に無い"])]) : R("absent");
+    out.snmp = sn ? R("ok", [item(sn.name, [I.t("communities: {n} 件", { n: arr(sn.communities).length }), sn.location ? `location: ${sn.location}` : ""])]) : pg && pg.snmp_policy !== undefined ? R("missing", [item(pg.snmp_policy, [I.t("snmp_policies に無い")])]) : R("absent");
     const as = at(apic, "fabric_policies.fabric_bgp_as");
     const rr = arr(at(apic, "fabric_policies.fabric_bgp_rr")).map((x) => (isMap(x) ? str(x.node_id) : str(x)));
-    out.bgp = as !== undefined || rr.length ? R("ok", [item(`AS ${str(as)}`, [rr.length ? `RR: ${rr.join(", ")}` : "RR の指定なし"])]) : R("absent");
+    out.bgp = as !== undefined || rr.length ? R("ok", [item(`AS ${str(as)}`, [rr.length ? `RR: ${rr.join(", ")}` : I.t("RR の指定なし")])]) : R("absent");
     const dns = list(apic, "fabric_policies.dns_policies");
     out.dns = dns.length ? R("ok", dns.map((d) => item(d.name, list(d, "providers").slice(0, 2).map((p) => str(p.ip))))) : R("absent");
     return out;
@@ -355,7 +363,7 @@
   /** 章の step 段目までを描く。resolved は resolve() の結果（無ければ構造だけ） */
   function renderSvg(chapterId, step, resolved, opts) {
     opts = opts || {};
-    const ch = CHAPTERS[chapterId];
+    const ch = chapters()[chapterId];
     const shown = new Set(ch.steps.slice(0, step + 1).flatMap((s) => s.show));
     const fresh = new Set(ch.steps[step] ? ch.steps[step].show : []);
     const cols = Math.max(...Object.values(ch.boxes).map((b) => b.col)) + 1;
@@ -393,8 +401,8 @@
       const lines = [];
       if (r) {
         for (const it of r.items.slice(0, 2)) { lines.push([it.label, 12.5, true]); for (const l of it.lines.slice(0, it === r.items[0] && r.items.length === 1 ? 3 : 1)) lines.push([l, 10.5, false]); }
-        if (r.items.length > 2) lines.push([`ほか ${r.items.length - 2} 件`, 10.5, false]);
-        if (!r.items.length) lines.push([{ missing: "定義が見つからない", ng: "問題あり", unloaded: "データ未読込", auto: "NaC が自動作成", absent: "未設定", na: "対象外", auto: "NaC が自動作成" }[st] || "", 12, true]);
+        if (r.items.length > 2) lines.push([I.t("ほか {n} 件", { n: r.items.length - 2 }), 10.5, false]);
+        if (!r.items.length) lines.push([{ missing: I.t("定義が見つからない"), ng: I.t("問題あり"), unloaded: I.t("データ未読込"), auto: I.t("NaC が自動作成"), absent: I.t("未設定"), na: I.t("対象外"), auto: I.t("NaC が自動作成") }[st] || "", 12, true]);
         if (r.note && !r.items.length) lines.push([r.note, 10, false]);
       }
       let y = p.y + 36;
@@ -413,9 +421,9 @@
   function resolve(apic, chapterId, key, ctx) {
     ctx = Object.assign({}, ctx || {});
     if (!ctx.ports) ctx.ports = A.portIndex(apic, ctx.newInterface ? "new" : A.interfaceModes(apic, null, null));
-    return CHAPTERS[chapterId].resolve(apic, key, ctx);
+    return RAW[chapterId].resolve(apic, key, ctx);
   }
-  const api = { CHAPTERS, starts, renderSvg, resolve };
+  const api = { get CHAPTERS() { return chapters(); }, starts, renderSvg, resolve };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else (root.OMP = root.OMP || {}).guide = api;
 })(typeof window !== "undefined" ? window : globalThis);

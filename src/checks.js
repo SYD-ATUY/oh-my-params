@@ -7,6 +7,8 @@
   "use strict";
   const N = typeof require !== "undefined" && typeof module !== "undefined" ? require("./nac.js") : root.OMP.nac;
   const A = typeof require !== "undefined" && typeof module !== "undefined" ? require("./access.js") : root.OMP.access;
+  const I = typeof require !== "undefined" && typeof module !== "undefined" ? require("./i18n.js") : root.OMP.i18n;
+  const { t } = I;
   const { isMap } = N;
   const arr = (v) => (Array.isArray(v) ? v : v === undefined || v === null ? [] : [v]);
 
@@ -32,17 +34,18 @@
 
   function checkAll(apic, model, events, unknown, userDefaults) {
     const out = [];
-    const add = (level, id, title, detail) => { if (detail === null || detail.length) out.push({ level, id, title: detail && detail.length ? `${title}（${detail.length} 件）` : title, detail: detail || [] }); };
+    // name：件数を付ける前の見出し（変更前後の比較で使う）
+    const add = (level, id, title, detail) => { if (detail === null || detail.length) out.push({ level, id, name: title, title: detail && detail.length ? I.count(title, detail.length) : title, detail: detail || [] }); };
 
     // ---------- 結合 ----------
-    add("error", "shape", "同じ項目が map とリストなど異なる形で書かれています（NaC の結合でエラーになります）",
-      events.shapes.map((x) => `${x.path}：${x.before} → ${x.after}（${x.source}）`));
-    add("warn", "conflict", "複数のファイルで同じ項目に異なる値があり、後から読んだファイルの値を採用しました",
-      events.conflicts.map((x) => `${x.path}：${x.before} → ${x.after}（${x.source}）`));
-    add("warn", "dup-list", "重複した要素を含むリストがあり、NaC は結合せずに連結します",
-      events.duplicates.map((x) => `${x.path}（${x.source}）`));
-    add("warn", "dup-scalar", "リストの中で同じ値が重複しています",
-      events.scalarDuplicates.map((x) => `${x.path}：${x.value}（${x.source}）`));
+    add("error", "shape", t("同じ項目が map とリストなど異なる形で書かれています（NaC の結合でエラーになります）"),
+      events.shapes.map((x) => t("{path}：{before} → {after}（{source}）", x)));
+    add("warn", "conflict", t("複数のファイルで同じ項目に異なる値があり、後から読んだファイルの値を採用しました"),
+      events.conflicts.map((x) => t("{path}：{before} → {after}（{source}）", x)));
+    add("warn", "dup-list", t("重複した要素を含むリストがあり、NaC は結合せずに連結します"),
+      events.duplicates.map((x) => t("{path}（{source}）", x)));
+    add("warn", "dup-scalar", t("リストの中で同じ値が重複しています"),
+      events.scalarDuplicates.map((x) => t("{path}：{value}（{source}）", x)));
 
     // ---------- キーの重複（同じ名前の BD が 2 つ など） ----------
     const dupKeys = [];
@@ -70,7 +73,7 @@
       }
     };
     walk(apic, "", "");
-    add("error", "dup-key", "同じキー（名前・ID など）の要素が複数あります", dupKeys);
+    add("error", "dup-key", t("同じキー（名前・ID など）の要素が複数あります"), dupKeys);
 
     // ---------- 参照切れ ----------
     for (const ref of (model.ov.references || [])) {
@@ -106,7 +109,7 @@
       const builtin = new Set(targets.flatMap((t) => ((model.ov.builtin_objects || {})[t] || []).map(String)));
       for (let i = missing.length - 1; i >= 0; i--) if (builtin.has(missing[i].slice(missing[i].lastIndexOf(": ") + 2))) missing.splice(i, 1);
       const tLabel = targets.map((t) => t.split(".").pop()).join(" / ");
-      add("warn", `ref:${ref.from}`, `${srcPath.split(".").pop()}.${attr} が参照する ${tLabel} がデータ内に見つかりません`, missing);
+      add("warn", `ref:${ref.from}`, t("{src} が参照する {target} がデータ内に見つかりません", { src: `${srcPath.split(".").pop()}.${attr}`, target: tLabel }), missing);
     }
 
     // ---------- Static Port など ----------
@@ -119,13 +122,13 @@
       if (!isMap(n)) return;
       const role = ports.roleOf(n.id);
       const cnt = arr(n.interfaces).length + arr(n.fexes).filter(isMap).reduce((a, f) => a + arr(f.interfaces).length, 0);
-      if (cnt && modes[role] === "manual") ignored.push(`Node ${n.id}（${role}）：${cnt} ポート`);
+      if (cnt && modes[role] === "manual") ignored.push(t("Node {id}（{role}）：{n} ポート", { id: n.id, role, n: cnt }));
     });
-    add("warn", "if-ignored", "interface_policies.nodes にポートの設定がありますが、new_interface_configuration も auto_generate_switch_pod_profiles（auto_generate_access_leaf/spine_switch_interface_profiles）も false のため、NaC はこの設定を使いません", ignored);
+    add("warn", "if-ignored", t("interface_policies.nodes にポートの設定がありますが、new_interface_configuration も auto_generate_switch_pod_profiles（auto_generate_access_leaf/spine_switch_interface_profiles）も false のため、NaC はこの設定を使いません"), ignored);
 
     // ---------- カタログに無い属性 ----------
-    add("info", "unknown-attr", `nac-aci ${model.version} のモデル一覧に無い属性です（タイプミスの可能性があります。一覧の抽出漏れの場合もあります）`,
-      unknown.map((u) => `${u.where}：${u.attr}`));
+    add("info", "unknown-attr", t("nac-aci {v} のモデル一覧に無い属性です（タイプミスの可能性があります。一覧の抽出漏れの場合もあります）", { v: model.version }),
+      unknown.map((u) => t("{where}：{attr}", u)));
     return out;
   }
 
@@ -136,7 +139,7 @@
    */
   function checkStaticPorts(apic, model, ports) {
     const out = [];
-    const add = (level, id, title, detail) => { if (detail.length) out.push({ level, id, title: `${title}（${detail.length} 件）`, detail }); };
+    const add = (level, id, title, detail) => { if (detail.length) out.push({ level, id, name: title, title: I.count(title, detail.length), detail }); };
     // node_id → pod（node_policies から。pod_id を省くと NaC はここから補う）
     const podOf = new Map();
     each(apic, "node_policies.nodes", (n) => { if (isMap(n) && n.id !== undefined) podOf.set(String(n.id), n.pod !== undefined ? String(n.pod) : "1"); });
@@ -172,7 +175,7 @@
       if (!doms.length) return;
       const aaeps = path.pgs.map((g) => pgDef.get(g)).filter((g) => g && g.aaep !== undefined).map((g) => String(g.aaep)).filter((a) => aaepDoms.has(a));
       if (aaeps.length && !doms.some((d) => aaeps.some((a) => aaepDoms.get(a).has(d)))) {
-        aaepMiss.push(`${kind} ${where}：${path.label}（PG ${path.pgs.join("、")} → AAEP ${aaeps.join("、")} に ${doms.join("、")} がありません）`);
+        aaepMiss.push(t("{kind} {where}：{port}（PG {pgs} → AAEP {aaeps} に {doms} がありません）", { kind, where, port: path.label, pgs: I.list(path.pgs), aaeps: I.list(aaeps), doms: I.list(doms) }));
       }
       if (vlanRaw === undefined || vlanRaw === null) return;
       // 使えるドメイン：AAEP が分かっていれば AAEP にあるものだけ
@@ -181,7 +184,7 @@
       const vlan = Number(vlanRaw);
       if (!isFinite(vlan)) return;
       const ps = [...new Set(usable.map((d) => domPool.get(d)))];
-      if (!ps.some((pl) => inPool(vlan, pl))) outOfPool.push(`${kind} ${where}：${path.label} VLAN ${vlanRaw}（${usable.join("、")} → ${ps.join("、")}）`);
+      if (!ps.some((pl) => inPool(vlan, pl))) outOfPool.push(t("{kind} {where}：{port} VLAN {vlan}（{doms} → {pools}）", { kind, where, port: path.label, vlan: vlanRaw, doms: I.list(usable), pools: I.list(ps) }));
     }
 
     const dupInEpg = [], pathVlan = new Map(), leafVlan = new Map();
@@ -192,7 +195,7 @@
       for (const p of arr(e.static_ports).filter(isMap)) {
         const path = pathOf(p);
         // APIC では 1 つの EPG に同じパスを 1 回しか結び付けられない（fvRsPathAtt はパス単位）
-        if (seen.has(path.key)) dupInEpg.push(`${ctx.where}：${path.label}（VLAN ${seen.get(path.key)} と ${p.vlan}）`);
+        if (seen.has(path.key)) dupInEpg.push(t("{where}：{port}（VLAN {a} と {b}）", { where: ctx.where, port: path.label, a: seen.get(path.key), b: p.vlan }));
         else seen.set(path.key, p.vlan);
         const kv = `${path.key}|${p.vlan}`;
         if (!pathVlan.has(kv)) pathVlan.set(kv, { label: `${path.label} VLAN ${p.vlan}`, epgs: new Set() });
@@ -220,11 +223,11 @@
       }
     }, model);
 
-    const multi = (m) => [...m.values()].filter((x) => x.epgs.size > 1).map((x) => `${x.label}：${[...x.epgs].join("、")}`);
-    add("error", "sp-dup", "同一 EPG 内で同じパスが複数回定義されています", dupInEpg);
-    add("error", "sp-path-vlan", "同じパス・同じ VLAN が複数の EPG で使われています", multi(pathVlan));
-    add("error", "sp-pool", "VLAN が、使えるドメイン（EPG・L3Out のドメインのうちポートの AAEP にあるもの）の VLAN Pool の範囲外です", outOfPool);
-    add("warn", "sp-aaep", "ポートの AAEP に、EPG・L3Out のドメインが含まれていません", aaepMiss);
+    const multi = (m) => [...m.values()].filter((x) => x.epgs.size > 1).map((x) => t("{where}：{attr}", { where: x.label, attr: I.list(x.epgs) }));
+    add("error", "sp-dup", t("同一 EPG 内で同じパスが複数回定義されています"), dupInEpg);
+    add("error", "sp-path-vlan", t("同じパス・同じ VLAN が複数の EPG で使われています"), multi(pathVlan));
+    add("error", "sp-pool", t("VLAN が、使えるドメイン（EPG・L3Out のドメインのうちポートの AAEP にあるもの）の VLAN Pool の範囲外です"), outOfPool);
+    add("warn", "sp-aaep", t("ポートの AAEP に、EPG・L3Out のドメインが含まれていません"), aaepMiss);
     // パス単位の重複（sp-path-vlan）で説明が付くものは除く：
     // そのリーフ・VLAN を使う EPG がすべて、同じパスの重複のどれか 1 つに収まる場合
     const pathGroups = new Map(); // pod|node|vlan -> [Set(epg)]
@@ -237,7 +240,7 @@
       const groups = pathGroups.get(k) || [];
       if (groups.some((g) => [...x.epgs].every((e) => g.has(e)))) leafVlan.delete(k);
     }
-    add("warn", "sp-leaf-vlan", "同じリーフの同じ VLAN を複数の EPG で使っています（ポート単位の VLAN スコープでない場合は競合します）", multi(leafVlan));
+    add("warn", "sp-leaf-vlan", t("同じリーフの同じ VLAN を複数の EPG で使っています（ポート単位の VLAN スコープでない場合は競合します）"), multi(leafVlan));
     return out;
   }
 

@@ -316,3 +316,8 @@ table.grid td.chg .now { display: block; }
 .refpanel table.cmpv td.was { color: var(--dim); text-decoration: line-through; font-family: var(--mono); }
 .refpanel table.cmpv td.now { color: var(--strong); font-family: var(--mono); }
 .refpanel table.cmpv ul { margin: 0; }
+.theme button { white-space: nowrap; }
+@media (max-width: 1500px) { #hdrLocal { display: none; } }
+@media (max-width: 1250px) { #hdrCatalog { display: none; } }
+@media (max-width: 1500px) { header { gap: 12px; } .hdr-right { gap: 6px; } nav button { padding-left: 8px; padding-right: 8px; } }
+@media (max-width: 1500px) { #toolVersion { display: none; } }

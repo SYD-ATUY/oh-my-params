@@ -91,7 +91,7 @@
     for (const c of before) {
       const now = aSet.get(c.id) || new Set();
       const gone = c.detail.filter((d) => !now.has(d));
-      if (gone.length) resolved.push({ level: c.level, title: c.title.replace(/（\d+ 件）$/, ""), detail: gone });
+      if (gone.length) resolved.push({ level: c.level, title: c.name || c.title, detail: gone });
     }
     return { checks, resolved, added, removedCount: resolved.reduce((n, r) => n + r.detail.length, 0) };
   }

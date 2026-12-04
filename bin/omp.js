@@ -18,6 +18,7 @@ const yaml = require(path.join(ROOT, "vendor/js-yaml.min.js"));
 const N = require(path.join(ROOT, "src/nac.js")), { Model } = require(path.join(ROOT, "src/model.js"));
 const S = require(path.join(ROOT, "src/sheets.js")), K = require(path.join(ROOT, "src/checks.js"));
 const D = require(path.join(ROOT, "src/diagram.js")), Df = require(path.join(ROOT, "src/diff.js"));
+const I = require(path.join(ROOT, "src/i18n.js")), T = I.t;
 const VERSION = fs.readFileSync(path.join(ROOT, "VERSION"), "utf8").trim();
 
 const USAGE = `Oh My Params for NaC-ACI ${VERSION}
@@ -30,12 +31,13 @@ usage:
 
 common options:
   --catalog <version>   nac-aci catalog to use (default: newest bundled)
+  --lang ja|en          language of reports, findings and Excel (default: from LANG)
 `;
 
 // ---------- 引数 ----------
 function parseArgs(argv) {
   const a = { cmd: argv[0], paths: [], before: [], opts: {} };
-  const takes = new Set(["-o", "--before-ref", "--svg-dir", "--xlsx", "--fail-on", "--fail-on-new", "--catalog"]);
+  const takes = new Set(["-o", "--before-ref", "--svg-dir", "--xlsx", "--fail-on", "--fail-on-new", "--catalog", "--lang"]);
   let inBefore = false;
   for (let i = 1; i < argv.length; i++) {
     const x = argv[i];
@@ -112,16 +114,16 @@ const stamp = () => { const d = new Date(), p = (n) => String(n).padStart(2, "0"
 function digest(files) {
   const h = require("crypto").createHash("sha256");
   for (const f of files) h.update(`${f.name}\u0000${f.text}\u0000`);
-  return `${files.length} ファイル／SHA-256 ${h.digest("hex").slice(0, 12)}`;
+  return T("{n} ファイル", { n: files.length }) + ` / SHA-256 ${h.digest("hex").slice(0, 12)}`;
 }
 async function writeXlsx(file, r, model, extra) {
   const ExcelJS = require(path.join(ROOT, "vendor/exceljs.min.js"));
   const X = require(path.join(ROOT, "src/xlsx.js"));
   const today = new Date().toISOString().slice(0, 10);
   const wb = X.buildWorkbook(ExcelJS, Object.assign({
-    doc: { font: "Meiryo UI", version: "1.0" }, revisions: [["1.0", today, "初版作成", ""]],
+    doc: { font: "Meiryo UI", version: "1.0" }, revisions: [["1.0", today, T("初版作成"), ""]],
     sheets: r.sheets.filter((s) => s.rows.length), checks: r.checks, includeChecks: true,
-    legend: "灰色斜体 ＝ 既定値（YAML に書かれていない値）", diagrams: [],
+    legend: T("YAML で省略された項目。NaC の既定値（defaults.nac.yaml を読み込んだ場合はその値）を表示しています。"), diagrams: [],
     protect: !r.opts["--no-protect"],
     meta: { tool: `Oh My Params for NaC-ACI ${VERSION}`, catalog: model.version, generated: stamp(), source: digest(r.files) },
   }, extra || {}));
@@ -134,7 +136,7 @@ const rank = { info: 0, warn: 1, error: 2 };
 const mdCell = (s) => String(s === undefined ? "" : s).replace(/\|/g, "\\|").replace(/\r?\n/g, "<br>");
 const rid = (x) => String(x || "").split("\u001f").join(" / ");
 const htmlEsc = (s) => String(s === undefined ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-const KIND = { add: "追加", chg: "変更", del: "削除" };
+const KIND = () => ({ add: T("追加"), chg: T("変更"), del: T("削除") });
 const MAX_ROWS = 1000;
 
 function diffReport(before, after, model) {
@@ -155,23 +157,23 @@ function diffReport(before, after, model) {
 function toMarkdown(rep, meta) {
   const { d, c, diagrams } = rep;
   const sum = Object.entries(d.summary).filter(([, x]) => x.add || x.chg || x.del);
-  const L = [`# パラメータの変更（${meta.before} → ${meta.after}）`, "", `nac-aci ${meta.catalog} ／ Oh My Params ${VERSION}`, ""];
-  if (!sum.length) L.push("変更はありません。", "");
+  const L = [`# ${T("パラメータの変更（{a} → {b}）", { a: meta.before, b: meta.after })}`, "", `nac-aci ${meta.catalog} / Oh My Params ${VERSION}`, ""];
+  if (!sum.length) L.push(T("変更はありません。"), "");
   else {
-    L.push("## シートごとの変更", "", "| シート | 追加 | 変更 | 削除 |", "|---|--:|--:|--:|");
+    L.push(`## ${T("シートごとの変更")}`, "", `| ${T("シート")} | ${T("追加")} | ${T("変更")} | ${T("削除")} |`, "|---|--:|--:|--:|");
     for (const [, x] of sum) L.push(`| ${mdCell(x.title)} | ${x.add} | ${x.chg} | ${x.del} |`);
-    L.push("", "## 変更の一覧", "", "| 種別 | シート | 行 | 列 | 変更前 | 変更後 |", "|---|---|---|---|---|---|");
-    for (const x of d.changes.slice(0, MAX_ROWS)) L.push(`| ${KIND[x.kind]} | ${mdCell(x.title)} | ${mdCell(rid(x.rid))} | ${mdCell(x.col)} | ${mdCell(x.before)} | ${mdCell(x.after)} |`);
-    if (d.changes.length > MAX_ROWS) L.push("", `（ほか ${d.changes.length - MAX_ROWS} 件。Excel の変更一覧に全件あります）`);
+    L.push("", `## ${T("変更の一覧")}`, "", `| ${T("種別")} | ${T("シート")} | ${T("行")} | ${T("列")} | ${T("変更前")} | ${T("変更後")} |`, "|---|---|---|---|---|---|");
+    for (const x of d.changes.slice(0, MAX_ROWS)) L.push(`| ${KIND()[x.kind]} | ${mdCell(x.title)} | ${mdCell(rid(x.rid))} | ${mdCell(x.col)} | ${mdCell(x.before)} | ${mdCell(x.after)} |`);
+    if (d.changes.length > MAX_ROWS) L.push("", T("（ほか {n} 件。Excel の変更一覧に全件あります）", { n: d.changes.length - MAX_ROWS }));
     L.push("");
   }
   const added = c.checks.filter((x) => x.isNew);
-  L.push("## 確認事項", "", `この変更で増えた指摘 ${added.length} 件・解消した指摘 ${c.resolved.length} 件`, "");
-  for (const x of added) L.push(`- **[${LEVEL[x.level]}] ${mdCell(x.title)}**${(x.newDetail && x.newDetail.length ? x.newDetail : x.detail).slice(0, 10).map((t) => `<br>　${mdCell(t)}`).join("")}`);
-  for (const x of c.resolved) L.push(`- ~~[${LEVEL[x.level]}] ${mdCell(x.title)}~~（解消）`);
+  L.push(`## ${T("確認事項")}`, "", T("この変更で増えた指摘 {a} 件・解消した指摘 {r} 件", { a: added.length, r: c.resolved.length }), "");
+  for (const x of added) L.push(`- **[${LEVEL[x.level]}] ${mdCell(x.title)}**${(x.newDetail && x.newDetail.length ? x.newDetail : x.detail).slice(0, 10).map((t) => `<br>&nbsp;&nbsp;${mdCell(t)}`).join("")}`);
+  for (const x of c.resolved) L.push(`- ~~[${LEVEL[x.level]}] ${mdCell(x.title)}~~ ${T("（解消）")}`);
   if (diagrams.length) {
-    L.push("", "## 論理構成図で変わる箇所", "");
-    for (const g of diagrams) L.push(`- Tenant ${mdCell(g.tenant)}${g.file ? `：${g.file}` : ""}${g.removed.length ? `（削除：${g.removed.map(mdCell).join("、")}）` : ""}`);
+    L.push("", `## ${T("論理構成図で変わる箇所")}`, "");
+    for (const g of diagrams) L.push(`- Tenant ${mdCell(g.tenant)}${g.file ? `: ${g.file}` : ""}${g.removed.length ? T("（削除：{list}）", { list: I.list(g.removed.map(mdCell)) }) : ""}`);
   }
   return L.join("\n") + "\n";
 }
@@ -179,20 +181,22 @@ function toHtml(rep, meta) {
   const { d, c, diagrams } = rep;
   const sum = Object.entries(d.summary).filter(([, x]) => x.add || x.chg || x.del);
   const added = c.checks.filter((x) => x.isNew);
-  const row = (x) => `<tr class="${x.kind}"><td>${KIND[x.kind]}</td><td>${htmlEsc(x.title)}</td><td>${htmlEsc(rid(x.rid))}</td><td>${htmlEsc(x.col)}</td><td>${htmlEsc(x.before)}</td><td>${htmlEsc(x.after)}</td></tr>`;
-  return `<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8"><title>パラメータの変更</title><style>
+  const K = KIND();
+  const row = (x) => `<tr class="${x.kind}"><td>${K[x.kind]}</td><td>${htmlEsc(x.title)}</td><td>${htmlEsc(rid(x.rid))}</td><td>${htmlEsc(x.col)}</td><td>${htmlEsc(x.before)}</td><td>${htmlEsc(x.after)}</td></tr>`;
+  const th = (...h) => `<tr>${h.map((x) => `<th>${htmlEsc(x)}</th>`).join("")}</tr>`;
+  return `<!DOCTYPE html><html lang="${I.getLang()}"><head><meta charset="utf-8"><title>${htmlEsc(T("パラメータの変更"))}</title><style>
 body{font-family:system-ui,"Meiryo UI",sans-serif;margin:24px;color:#222;max-width:1400px}
 table{border-collapse:collapse;font-size:13px;margin:8px 0 20px}td,th{border:1px solid #ccc;padding:4px 8px;text-align:left;vertical-align:top}
 th{background:#f3f3f3}tr.add td:first-child{color:#2b8a3e;font-weight:600}tr.chg td:first-child{color:#e8590c;font-weight:600}tr.del td:first-child{color:#c92a2a;font-weight:600}
 .meta{color:#666;font-size:12px}.new{color:#c92a2a}.res{color:#888;text-decoration:line-through}svg{max-width:100%;height:auto;border:1px solid #ddd}
 </style></head><body>
-<h1>パラメータの変更（${htmlEsc(meta.before)} → ${htmlEsc(meta.after)}）</h1><div class="meta">nac-aci ${htmlEsc(meta.catalog)} ／ Oh My Params ${htmlEsc(VERSION)}</div>
-<h2>シートごとの変更</h2>${sum.length ? `<table><tr><th>シート</th><th>追加</th><th>変更</th><th>削除</th></tr>${sum.map(([, x]) => `<tr><td>${htmlEsc(x.title)}</td><td>${x.add}</td><td>${x.chg}</td><td>${x.del}</td></tr>`).join("")}</table>` : "<p>変更はありません。</p>"}
-${d.changes.length ? `<h2>変更の一覧</h2><table><tr><th>種別</th><th>シート</th><th>行</th><th>列</th><th>変更前</th><th>変更後</th></tr>${d.changes.slice(0, MAX_ROWS).map(row).join("")}</table>${d.changes.length > MAX_ROWS ? `<p>ほか ${d.changes.length - MAX_ROWS} 件</p>` : ""}` : ""}
-<h2>確認事項</h2><p>この変更で増えた指摘 ${added.length} 件・解消した指摘 ${c.resolved.length} 件</p><ul>
-${added.map((x) => `<li class="new">[${LEVEL[x.level]}] ${htmlEsc(x.title)}${(x.newDetail && x.newDetail.length ? x.newDetail : x.detail).slice(0, 10).map((t) => `<br>　${htmlEsc(t)}`).join("")}</li>`).join("")}
+<h1>${htmlEsc(T("パラメータの変更（{a} → {b}）", { a: meta.before, b: meta.after }))}</h1><div class="meta">nac-aci ${htmlEsc(meta.catalog)} / Oh My Params ${htmlEsc(VERSION)}</div>
+<h2>${htmlEsc(T("シートごとの変更"))}</h2>${sum.length ? `<table>${th(T("シート"), T("追加"), T("変更"), T("削除"))}${sum.map(([, x]) => `<tr><td>${htmlEsc(x.title)}</td><td>${x.add}</td><td>${x.chg}</td><td>${x.del}</td></tr>`).join("")}</table>` : `<p>${htmlEsc(T("変更はありません。"))}</p>`}
+${d.changes.length ? `<h2>${htmlEsc(T("変更の一覧"))}</h2><table>${th(T("種別"), T("シート"), T("行"), T("列"), T("変更前"), T("変更後"))}${d.changes.slice(0, MAX_ROWS).map(row).join("")}</table>${d.changes.length > MAX_ROWS ? `<p>${htmlEsc(T("ほか {n} 件", { n: d.changes.length - MAX_ROWS }))}</p>` : ""}` : ""}
+<h2>${htmlEsc(T("確認事項"))}</h2><p>${htmlEsc(T("この変更で増えた指摘 {a} 件・解消した指摘 {r} 件", { a: added.length, r: c.resolved.length }))}</p><ul>
+${added.map((x) => `<li class="new">[${LEVEL[x.level]}] ${htmlEsc(x.title)}${(x.newDetail && x.newDetail.length ? x.newDetail : x.detail).slice(0, 10).map((t) => `<br>&nbsp;&nbsp;${htmlEsc(t)}`).join("")}</li>`).join("")}
 ${c.resolved.map((x) => `<li class="res">[${LEVEL[x.level]}] ${htmlEsc(x.title)}</li>`).join("")}</ul>
-${diagrams.length ? `<h2>論理構成図（緑の枠＝追加、橙の枠＝変更）</h2>${diagrams.map((g) => `<h3>Tenant ${htmlEsc(g.tenant)}</h3>${g.removed.length ? `<p>削除：${g.removed.map(htmlEsc).join("、")}</p>` : ""}${g.svg}`).join("")}` : ""}
+${diagrams.length ? `<h2>${htmlEsc(T("論理構成図（緑の枠＝追加、橙の枠＝変更）"))}</h2>${diagrams.map((g) => `<h3>Tenant ${htmlEsc(g.tenant)}</h3>${g.removed.length ? `<p>${htmlEsc(T("削除：{list}", { list: I.list(g.removed) }))}</p>` : ""}${g.svg}`).join("")}` : ""}
 </body></html>
 `;
 }
@@ -205,6 +209,8 @@ async function main() {
   if (a.cmd === "--version" || a.cmd === "version") { process.stdout.write(VERSION + "\n"); return 0; }
   if (!["build", "check", "diff"].includes(a.cmd)) die(`unknown command: ${a.cmd}`);
   if (!a.paths.length) die("give at least one YAML file or folder");
+  // 言語：--lang、無ければ環境変数 LANG（ja で始まれば日本語、それ以外は英語）
+  I.setLang(o["--lang"] || I.detect(process.env.LC_ALL || process.env.LC_MESSAGES || process.env.LANG || ""));
   const model = makeModel(o);
   const after = load(filesFromPaths(a.paths), model);
   if (after.errors.length) { process.stderr.write(after.errors.map((e) => `YAML error: ${e}\n`).join("")); return 2; }
