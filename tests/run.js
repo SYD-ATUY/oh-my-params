@@ -14,6 +14,7 @@ const { Model } = require(path.join(ROOT, "src/model.js"));
 const S = require(path.join(ROOT, "src/sheets.js"));
 const C = require(path.join(ROOT, "src/checks.js"));
 const X = require(path.join(ROOT, "src/xlsx.js"));
+const D = require(path.join(ROOT, "src/diagram.js"));
 
 const overrides = yaml.load(fs.readFileSync(path.join(ROOT, "catalog/overrides.yaml"), "utf8"));
 const catalogs = fs.readdirSync(path.join(ROOT, "catalog")).filter((f) => /^nac-aci-.*\.json$/.test(f))
@@ -126,6 +127,7 @@ for (const catalog of catalogs) {
 
   // ---------- サンプル（固有情報なし） ----------
   const sample = load(path.join(__dirname, "fixtures/sample"), model);
+  const issues = load(path.join(__dirname, "fixtures/issues"), model);
   test("sample: no checks are raised", () => {
     assert.deepStrictEqual(sample.checks.map((c) => c.title), []);
   });
@@ -200,8 +202,52 @@ for (const catalog of catalogs) {
     for (const n of names) { assert.ok(n.length <= 31, n); assert.ok(!/[\[\]:*?\/\\]/.test(n), n); }
   });
 
+  // ---------- 論理構成図 ----------
+  test("diagram: VRF → BD → EPG → Contract → External EPG are laid out in fixed columns", () => {
+    const L = D.layoutTenant(sample.comb.apic, "TENANT-A", {});
+    const x = (k) => [...new Set(L.nodes.filter((n) => n.kind === k).map((n) => n.x))];
+    for (const k of ["vrf", "bd", "epg", "contract", "l3out"]) assert.strictEqual(x(k).length, 1, k);
+    assert.ok(x("vrf")[0] < x("bd")[0] && x("bd")[0] < x("epg")[0] && x("epg")[0] < x("contract")[0] && x("contract")[0] < x("l3out")[0]);
+    const kinds = L.edges.map((e) => `${e.from}>${e.to}:${e.kind}`);
+    assert.ok(kinds.includes("epg:AP-1/EPG-WEB>con:CON-WEB:provider"));
+    assert.ok(kinds.includes("epg:AP-1/EPG-DB>con:CON-WEB:consumer"));
+    assert.ok(kinds.includes("con:CON-WEB>ext:L3OUT-WAN/EXT-ALL:consumer"));
+  });
+  test("diagram: the same data always gives the same SVG", () => {
+    const a = D.renderSvg(D.layoutTenant(sample.comb.apic, "TENANT-A", {}));
+    const b = D.renderSvg(D.layoutTenant(N.clone(sample.comb.apic), "TENANT-A", {}));
+    assert.strictEqual(a, b);
+    assert.ok(a.startsWith("<svg") && a.includes("EPG-WEB"));
+  });
+  test("diagram: boxes do not overlap within a column", () => {
+    const L = D.layoutTenant(sample.comb.apic, "TENANT-A", {});
+    for (const k of ["vrf", "bd", "epg", "contract", "l3out"]) {
+      const ns = L.nodes.filter((n) => n.kind === k).sort((a, b) => a.y - b.y);
+      for (let i = 1; i < ns.length; i++) assert.ok(ns[i].y >= ns[i - 1].y + ns[i - 1].h, `${k} ${ns[i].title}`);
+    }
+  });
+  test("diagram: a contract used by many EPGs is written in the EPG boxes instead of lines", () => {
+    const epgs = Array.from({ length: 12 }, (_, i) => ({ name: `E${i}`, bridge_domain: "B", contracts: { providers: ["ANY"], consumers: ["ANY"] } }));
+    const apic = { tenants: [{ name: "T", vrfs: [{ name: "V" }], bridge_domains: [{ name: "B", vrf: "V" }], contracts: [{ name: "ANY" }], application_profiles: [{ name: "AP", endpoint_groups: epgs }] }] };
+    const L = D.layoutTenant(apic, "T", {});
+    assert.strictEqual(L.edges.filter((e) => e.kind !== "tree").length, 0);
+    assert.ok(L.nodes.find((n) => n.id === "epg:AP/E0").lines.includes("P·C: ANY"));
+    assert.ok(L.nodes.find((n) => n.kind === "contract").lines[0].includes("EPG 24"));
+  });
+  test("diagram: missing BD and common VRF are drawn as placeholders", () => {
+    const L = D.layoutTenant(issues.comb.apic, "T1", {});
+    assert.strictEqual(L.nodes.find((n) => n.id === "bd:BD-MISSING").flag, "missing");
+    const apic = { tenants: [{ name: "common", vrfs: [{ name: "CV" }] }, { name: "T", bridge_domains: [{ name: "B", vrf: "CV" }] }] };
+    assert.strictEqual(D.layoutTenant(apic, "T", {}).nodes.find((n) => n.kind === "vrf").flag, "common");
+  });
+  test("diagram: VRF filter keeps only that VRF and its L3Outs", () => {
+    const apic = { tenants: [{ name: "T", vrfs: [{ name: "V1" }, { name: "V2" }], bridge_domains: [{ name: "B1", vrf: "V1" }, { name: "B2", vrf: "V2" }],
+      l3outs: [{ name: "L1", vrf: "V1" }, { name: "L2", vrf: "V2" }] }] };
+    const L = D.layoutTenant(apic, "T", { vrf: "V2" });
+    assert.deepStrictEqual(L.nodes.filter((n) => ["vrf", "bd", "l3out"].includes(n.kind)).map((n) => n.title), ["B2", "V2", "L2"]);
+  });
+
   // ---------- 確認事項（意図的に問題を入れたデータ） ----------
-  const issues = load(path.join(__dirname, "fixtures/issues"), model);
   const ids = new Set(issues.checks.map((c) => c.id));
   const expectIds = ["dup-scalar", "dup-key", "ref:tenants.bridge_domains.vrf", "ref:tenants.application_profiles.endpoint_groups.bridge_domain",
     "ref:interface_policies.nodes.interfaces.policy_group", "sp-dup", "sp-path-vlan", "sp-pool", "sp-aaep", "sp-leaf-vlan", "unknown-attr"];

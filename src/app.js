@@ -1,7 +1,7 @@
 /* 画面の処理。変換・確認・Excel 出力の本体は nac.js / sheets.js / checks.js / xlsx.js にある。 */
 (function () {
   "use strict";
-  const { nac: N, model: M, sheets: S, checks: K, xlsx: X } = window.OMP;
+  const { nac: N, model: M, sheets: S, checks: K, xlsx: X, diagram: D } = window.OMP;
   const CATALOGS = window.OMP_CATALOGS || [];
   const OVERRIDES = window.OMP_OVERRIDES || {};
   const VERSION = window.OMP_VERSION || "dev";
@@ -21,10 +21,12 @@
   const setState = (kind, label) => { const h = $("hdrState"); h.textContent = label; h.className = "state" + (kind ? " " + kind : ""); };
 
   $("toolVersion").textContent = VERSION;
-  document.querySelectorAll("nav button").forEach((b) => b.addEventListener("click", () => {
-    document.querySelectorAll("nav button").forEach((x) => x.classList.toggle("on", x === b));
-    document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("on", t.id === b.dataset.tab));
-  }));
+  const showTab = (id) => {
+    document.querySelectorAll("nav button").forEach((x) => x.classList.toggle("on", x.dataset.tab === id));
+    document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("on", t.id === id));
+    if (id === "tabDiagram") renderDiagram();
+  };
+  document.querySelectorAll("nav button").forEach((b) => b.addEventListener("click", () => showTab(b.dataset.tab)));
 
   // ---------- データモデル（カタログ） ----------
   let catalogIdx = Math.max(0, CATALOGS.findIndex((c) => c.source.version === store.get("catalog", "")));
@@ -147,7 +149,7 @@
   });
 
   // ---------- 変換 ----------
-  let sheets = [], checks = [], notes = [];
+  let sheets = [], checks = [], notes = [], apic = {};
   const view = store.get("view", { tab: "tenant", group: "", sheet: "" });
   let filterText = "";
 
@@ -156,6 +158,7 @@
     if (!model) { setState("err", "NO CATALOG"); return; }
     const docs = sources.filter((s) => !s.error).flatMap((s) => s.docs.map((doc) => ({ doc, source: s.name })));
     const comb = N.combine(docs, (mp, item, i) => model.label(mp, item, i));
+    apic = comb.apic;
     const built = S.buildSheets(comb.apic, model, comb.defaults, { mask: opts.mask !== false, defaultColumns: opts.defaults !== false });
     sheets = built.sheets.concat(S.auxSheets(comb.defaults, comb.other, { mask: opts.mask !== false }, model));
     checks = K.checkAll(comb.apic, model, comb.events, built.unknown);
@@ -167,7 +170,8 @@
     const errs = sources.filter((s) => s.error).length;
     const ce = checks.filter((c) => c.level === "error").length, cw = checks.filter((c) => c.level === "warn").length;
     if (errs) setState("err", "YAML ERROR"); else if (ce) setState("err", `${ce} ISSUES`); else if (cw) setState("warn", `${cw} WARN`); else setState("", total ? "OK" : "READY");
-    renderNav(); renderSheet(); renderChecks(); renderOutTable();
+    renderNav(); renderSheet(); renderChecks(); renderOutTable(); renderDiagramControls();
+    if ($("tabDiagram").classList.contains("on")) renderDiagram();
   }
 
   // タブ → グループ → シート
@@ -263,6 +267,77 @@
     catch (e) { const ta = document.createElement("textarea"); ta.value = t; document.body.appendChild(ta); ta.select(); const ok = document.execCommand("copy"); ta.remove(); toast(ok ? "コピーしました" : "コピーできませんでした"); }
   });
 
+  // ---------- 論理構成図 ----------
+  const dg = store.get("diagram", { tenant: "", vrf: "", zoom: 0 }); // zoom 0 = 幅に合わせる
+  const tenantNames = () => (Array.isArray(apic.tenants) ? apic.tenants.filter(N.isMap).map((t) => String(t.name)) : []);
+  function renderDiagramControls() {
+    const ts = tenantNames();
+    if (!ts.includes(dg.tenant)) dg.tenant = ts[0] || "";
+    $("dgTenant").innerHTML = ts.map((t) => `<option${t === dg.tenant ? " selected" : ""}>${esc(t)}</option>`).join("");
+    const L = dg.tenant ? D.layoutTenant(apic, dg.tenant, {}) : null;
+    const vs = L ? L.vrfs : [];
+    if (dg.vrf && !vs.includes(dg.vrf)) dg.vrf = "";
+    $("dgVrf").innerHTML = `<option value="">すべて</option>` + vs.map((v) => `<option${v === dg.vrf ? " selected" : ""}>${esc(v)}</option>`).join("");
+  }
+  // 画面の配色をテーマから取る（Excel 用は D.LIGHT の白地）
+  function themePalette() {
+    const cs = getComputedStyle(document.documentElement), v = (n) => cs.getPropertyValue(n).trim();
+    return { bg: v("--panel"), ink: v("--strong"), sub: v("--muted"), line: v("--dim"), head: v("--muted"), vrf: v("--panel-2"), bd: v("--panel-2"), epg: v("--panel"),
+      contract: v("--accent-bg"), l3out: v("--hover"), ext: v("--panel"), border: v("--line"), provider: v("--value"), consumer: v("--orange") || "#cb4b16", imported: v("--muted"), missing: v("--err-ink") };
+  }
+  let dgLayout = null;
+  function renderDiagram() {
+    const area = $("dgOutArea"), st = $("dgStatus");
+    if (!dg.tenant) { area.innerHTML = ""; return setStatus(st, "テナントのデータがありません。"); }
+    dgLayout = D.layoutTenant(apic, dg.tenant, { vrf: dg.vrf });
+    area.innerHTML = D.renderSvg(dgLayout, themePalette());
+    applyZoom();
+    const n = (k) => dgLayout.nodes.filter((x) => x.kind === k).length;
+    setStatus(st, `Tenant ${dg.tenant}${dg.vrf ? ` / VRF ${dg.vrf}` : ""}：VRF ${n("vrf")}・BD ${n("bd")}・EPG ${n("epg")}・Contract ${n("contract")}・L3Out ${n("l3out")}　箱をクリックするとシートの該当行へ移ります`, "ok");
+    store.set("diagram", dg);
+  }
+  function applyZoom() {
+    const svg = $("dgOutArea").querySelector("svg"); if (!svg || !dgLayout) return;
+    const w = dg.zoom ? dgLayout.width * dg.zoom : Math.min(dgLayout.width, $("dgOutArea").clientWidth - 24);
+    svg.style.width = w + "px"; svg.style.height = (dgLayout.height * w / dgLayout.width) + "px";
+  }
+  $("dgTenant").addEventListener("change", (e) => { dg.tenant = e.target.value; dg.vrf = ""; renderDiagramControls(); renderDiagram(); });
+  $("dgVrf").addEventListener("change", (e) => { dg.vrf = e.target.value; renderDiagram(); });
+  const curZoom = () => (dg.zoom || ($("dgOutArea").querySelector("svg") ? parseFloat($("dgOutArea").querySelector("svg").style.width) / dgLayout.width : 1));
+  $("dgIn").addEventListener("click", () => { dg.zoom = Math.min(3, curZoom() * 1.25); applyZoom(); store.set("diagram", dg); });
+  $("dgOut").addEventListener("click", () => { dg.zoom = Math.max(0.1, curZoom() / 1.25); applyZoom(); store.set("diagram", dg); });
+  $("dgFit").addEventListener("click", () => { dg.zoom = 0; applyZoom(); store.set("diagram", dg); });
+  window.addEventListener("resize", () => { if (!dg.zoom) applyZoom(); });
+  $("dgSvg").addEventListener("click", () => {
+    if (!dgLayout) return toast("保存する図がありません");
+    const svg = D.renderSvg(dgLayout, D.LIGHT);
+    const url = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
+    const a = document.createElement("a"); a.href = url; a.download = `logical_${dg.tenant}${dg.vrf ? "_" + dg.vrf : ""}.svg`.replace(/[\\/:*?"<>|]/g, "_");
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 10000);
+  });
+  // 図の箱 → シートの該当行
+  $("dgOutArea").addEventListener("click", (e) => {
+    const g = e.target.closest(".node[data-path]"); if (!g) return;
+    const s = sheets.find((x) => x.id === g.dataset.path); if (!s) return;
+    view.tab = s.tab; view.group = ""; view.sheet = s.id;
+    $("filter").value = filterText = g.dataset.key.toLowerCase();
+    showTab("tabConvert"); renderNav(); renderSheet();
+  });
+  // SVG → PNG（Excel に貼るため）。Canvas の上限を超えないよう縮小する
+  function svgToPng(svg, w, h) {
+    const MAX = 16000, scale = Math.min(2, MAX / w, MAX / h);
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => {
+        const c = document.createElement("canvas"); c.width = Math.round(w * scale); c.height = Math.round(h * scale);
+        const ctx = c.getContext("2d"); ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, c.width, c.height); ctx.drawImage(img, 0, 0, c.width, c.height);
+        resolve({ base64: c.toDataURL("image/png"), width: w, height: h });
+      };
+      img.onerror = () => reject(new Error("図を画像にできませんでした"));
+      img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+    });
+  }
+
   function renderChecks() {
     const b = $("checkBadge");
     const ce = checks.filter((c) => c.level === "error").length, cw = checks.filter((c) => c.level === "warn").length;
@@ -285,6 +360,7 @@
     document.querySelectorAll("[data-doc]").forEach((el) => { el.value = book.doc[el.dataset.doc] || (el.tagName === "SELECT" ? el.options[0].value : ""); });
     $("revTable").tBodies[0].innerHTML = book.revisions.map((r, i) => `<tr>${r.map((v, j) => `<td><input type="${j === 1 ? "date" : "text"}" data-r="${i}" data-c="${j}" value="${esc(v || "")}"></td>`).join("")}<td><button class="b icon" data-revdel="${i}">✕</button></td></tr>`).join("");
     $("incChecks").checked = !!book.includeChecks;
+    $("incDiagrams").checked = book.includeDiagrams !== false;
   }
   function renderOutTable() {
     let last = "";
@@ -307,6 +383,7 @@
   $("selAll").addEventListener("click", () => { book.exclude = []; saveBook(); renderOutTable(); });
   $("selNone").addEventListener("click", () => { book.exclude = sheets.map((s) => s.id); saveBook(); renderOutTable(); });
   $("incChecks").addEventListener("change", (e) => { book.includeChecks = e.target.checked; saveBook(); });
+  $("incDiagrams").addEventListener("change", (e) => { book.includeDiagrams = e.target.checked; saveBook(); });
 
   $("exportXlsx").addEventListener("click", async () => {
     const st = $("outStatus");
@@ -315,7 +392,14 @@
     try {
       setStatus(st, "Excel ファイルを作成しています…");
       await new Promise((r) => setTimeout(r, 30)); // 状態表示を先に描画する
-      const wb = X.buildWorkbook(ExcelJS, { doc: book.doc, revisions: book.revisions, sheets: out, checks, includeChecks: book.includeChecks, legend: LEGEND,
+      const diagrams = [];
+      if (book.includeDiagrams !== false) for (const t of tenantNames()) {
+        const L = D.layoutTenant(apic, t, {});
+        if (!L || !L.nodes.length) continue;
+        const png = await svgToPng(D.renderSvg(L, D.LIGHT), L.width, L.height);
+        diagrams.push({ tenant: t, ...png });
+      }
+      const wb = X.buildWorkbook(ExcelJS, { doc: book.doc, revisions: book.revisions, sheets: out, checks, includeChecks: book.includeChecks, legend: LEGEND, diagrams,
         meta: { tool: `Oh My Params for NaC-ACI ${VERSION}`, catalog: model.version } });
       const buf = await wb.xlsx.writeBuffer();
       const d = book.doc;
@@ -338,9 +422,11 @@
   }
   document.querySelectorAll("[data-theme-set]").forEach((b) => b.addEventListener("click", () => applyTheme(b.dataset.themeSet)));
   applyTheme(document.documentElement.getAttribute("data-theme") || "dark");
+  // テーマを変えたら図の配色も変える
+  document.querySelectorAll("[data-theme-set]").forEach((b) => b.addEventListener("click", () => { if ($("tabDiagram").classList.contains("on")) renderDiagram(); }));
 
   renderBook();
   rebuild();
   // テスト用（ブラウザのテストから状態を読む）
-  window.OMP.app = { get sheets() { return sheets; }, get checks() { return checks; }, get sources() { return sources; } };
+  window.OMP.app = { get sheets() { return sheets; }, get checks() { return checks; }, get sources() { return sources; }, get diagram() { return dgLayout; } };
 })();

@@ -13,7 +13,7 @@
   const BORDER = { top: THIN, left: THIN, bottom: THIN, right: THIN };
   const DEFAULT_COLOR = "FF7F7F7F";
   const EXCEL_MAX_CELL = 32767;
-  const PREFIX = { tenant: "T-", fabric: "F-", other: "O-" };
+  const PREFIX = { tenant: "T-", fabric: "F-", other: "O-", diagram: "図-" };
 
   const styleRange = (ws, r1, c1, r2, c2, style) => {
     for (let r = r1; r <= r2; r++) for (let c = c1; c <= c2; c++) Object.assign(ws.getCell(r, c), style);
@@ -146,6 +146,16 @@
     ws.pageSetup = { paperSize: 8, orientation: "landscape", fitToPage: true, fitToWidth: 1, fitToHeight: 0, printTitlesRow: `${HR}:${HR}` };
   }
 
+  // 論理構成図（画像）。YAML から作り直すもので、手で直すものではないことを明記する
+  function addDiagram(wb, d, name, font, meta) {
+    const ws = wb.addWorksheet(name, { views: [{ showGridLines: false }] });
+    Object.assign(ws.getCell("A1"), { value: `論理構成図：Tenant ${d.tenant}`, font: { name: font, size: 14, bold: true } });
+    Object.assign(ws.getCell("A2"), { value: `YAML から自動生成（${meta.tool}／nac-aci ${meta.catalog}）。変更は YAML で行い、出力し直してください。`, font: { name: font, size: 9, color: { argb: DEFAULT_COLOR } } });
+    const id = wb.addImage({ base64: d.base64, extension: "png" });
+    ws.addImage(id, { tl: { col: 0, row: 3 }, ext: { width: d.width, height: d.height } });
+    ws.pageSetup = { paperSize: 8, orientation: "landscape", fitToPage: true, fitToWidth: 1, fitToHeight: 0 };
+  }
+
   function addChecks(wb, checks, font) {
     const ws = wb.addWorksheet("確認事項");
     ws.columns = [{ width: 8 }, { width: 60 }, { width: 90 }];
@@ -173,10 +183,13 @@
     wb.creator = (book.doc && book.doc.author) || "";
     wb.created = new Date();
     const used = new Set(["表紙", "改版履歴", "目次", "確認事項"]);
+    const diagrams = (book.diagrams || []).map((d) => ({ d, n: sheetName({ tab: "diagram", title: d.tenant }, used) }));
     const named = sheets.map((s) => ({ s, n: sheetName(s, used) }));
     addCover(wb, book.doc || {}, font, book.meta || {});
     addRevisions(wb, book.revisions, font);
-    addToc(wb, named.map((x) => ({ sheetName: x.n, title: x.s.title, path: x.s.path ? `apic.${x.s.path}` : "", count: x.s.rows.length, tabLabel: x.s.tabLabel, groupLabel: x.s.groupLabel })), font, book.legend || "");
+    addToc(wb, diagrams.map((x) => ({ sheetName: x.n, title: `論理構成図（Tenant ${x.d.tenant}）`, path: "", count: "", tabLabel: "Diagram", groupLabel: "論理構成図" }))
+      .concat(named.map((x) => ({ sheetName: x.n, title: x.s.title, path: x.s.path ? `apic.${x.s.path}` : "", count: x.s.rows.length, tabLabel: x.s.tabLabel, groupLabel: x.s.groupLabel }))), font, book.legend || "");
+    diagrams.forEach((x) => addDiagram(wb, x.d, x.n, font, book.meta || {}));
     named.forEach((x) => addDataSheet(wb, x.s, x.n, font, truncated));
     if (book.includeChecks && book.checks && book.checks.length) addChecks(wb, book.checks, font);
     wb.ompTruncated = truncated;

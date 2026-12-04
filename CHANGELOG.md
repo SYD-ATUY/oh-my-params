@@ -15,6 +15,8 @@ Rewrite. The viewer is generated from a catalog of the nac-aci data model instea
   static port VLAN outside the domain's VLAN pool, AAEP missing the EPG's domain, same VLAN on a leaf in several EPGs,
   attributes unknown to the data model; vPC node order and omitted `pod_id` normalised
 - Excel: numbers as numbers, table of contents grouped by tab, data-model path on each sheet, tool and catalog version on the cover
+- Logical diagram per tenant (VRF → BD → EPG, contracts, L3Out / External EPG): fixed columns, SVG in the browser,
+  PNG sheet per tenant in Excel, click a box to jump to its row; contracts used by many EPGs shown as text instead of lines
 - Source split into modules with tests; `build.py` assembles the single HTML file
 
 ## 1.x

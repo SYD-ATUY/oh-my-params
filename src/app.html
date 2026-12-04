@@ -21,6 +21,7 @@
   <div class="brand"><span class="brand-mark" aria-hidden="true">N</span><h1>Oh My Params</h1><span class="crumb">for NaC-ACI <span id="toolVersion"></span></span></div>
   <nav>
     <button data-tab="tabConvert" class="on">変換結果</button>
+    <button data-tab="tabDiagram">論理構成図</button>
     <button data-tab="tabChecks">確認事項<span class="badge" id="checkBadge">0</span></button>
     <button data-tab="tabOutput">表紙・Excel 出力</button>
   </nav>
@@ -74,6 +75,21 @@
   </div>
 </section>
 
+<!-- ============ 論理構成図 ============ -->
+<section class="tab" id="tabDiagram">
+  <div class="panel">
+    <div class="head">
+      <h2 style="--dot:var(--accent)"><b>DIAGRAM</b> テナントの論理構成</h2>
+      <label class="dg-ctl">Tenant <select id="dgTenant"></select></label>
+      <label class="dg-ctl">VRF <select id="dgVrf"></select></label>
+      <span class="dg-ctl"><button class="b icon" id="dgOut" title="縮小">−</button><button class="b" id="dgFit" title="幅に合わせる">幅に合わせる</button><button class="b icon" id="dgIn" title="拡大">＋</button></span>
+      <button class="b" id="dgSvg" title="表示中の図を SVG ファイルで保存します">SVG 保存</button>
+    </div>
+    <div class="status" id="dgStatus">YAML を読み込むと、テナントの論理構成（VRF → BD → EPG、Contract、L3Out）を描きます。</div>
+    <div id="dgOutArea" class="dg-area"></div>
+  </div>
+</section>
+
 <!-- ============ 確認事項 ============ -->
 <section class="tab" id="tabChecks">
   <div class="panel">
@@ -108,10 +124,11 @@
       <button class="b" id="selAll">全選択</button><button class="b" id="selNone">全解除</button>
       <button class="b primary" id="exportXlsx">Excel 出力（.xlsx）</button>
     </div>
-    <div class="status" id="outStatus">出力順：表紙 → 改版履歴 → 目次 → 下のシート（Tenant → Fabric） → 確認事項</div>
+    <div class="status" id="outStatus">出力順：表紙 → 改版履歴 → 目次 → 論理構成図 → 下のシート（Tenant → Fabric） → 確認事項</div>
     <div class="body">
       <table class="list" id="outTable"><thead><tr><th style="width:40px">出力</th><th>シート</th><th style="width:120px">件数</th></tr></thead><tbody></tbody></table>
-      <label style="display:flex;gap:8px;align-items:center;margin-top:14px;font-size:13px"><input type="checkbox" id="incChecks"> 確認事項もシートとして出力する（社内レビュー用）</label>
+      <label style="display:flex;gap:8px;align-items:center;margin-top:14px;font-size:13px"><input type="checkbox" id="incDiagrams"> 論理構成図をテナントごとのシートとして出力する（画像）</label>
+      <label style="display:flex;gap:8px;align-items:center;margin-top:8px;font-size:13px"><input type="checkbox" id="incChecks"> 確認事項もシートとして出力する（社内レビュー用）</label>
       <div class="secnote" id="maskNote"></div>
     </div>
   </div>

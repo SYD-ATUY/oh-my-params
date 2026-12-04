@@ -12,6 +12,10 @@ parameter sheet (Excel), and review it in the browser.
 - **Merges like NaC.** Several files are merged with the same rules as the module's `yaml_merge`.
 - **Checks.** Duplicate keys, broken references, static port conflicts, VLANs outside the domain's
   VLAN pool, AAEP/domain mismatches, and attributes unknown to the data model.
+- **Draws the logical view.** Per tenant: VRF → Bridge Domain → EPG, contracts (provider / consumer)
+  and L3Out / External EPGs, in fixed columns so the same YAML always gives the same picture.
+  Shown in the browser (SVG) and added to the Excel file as an image. It is generated, not edited:
+  change the YAML and export again.
 - **Keeps secrets out.** Passwords, keys and SNMP communities are masked by default.
   `!env` / `!vault` tags are shown as written, never resolved. YAML is never stored by the browser.
 
@@ -72,6 +76,7 @@ python3 build.py                  # -> dist/oh-my-params-nac-aci.html
 | `src/model.js` | catalog + overrides lookup |
 | `src/sheets.js` | sheet generation |
 | `src/checks.js` | checks |
+| `src/diagram.js` | logical diagram (layout + SVG) |
 | `src/xlsx.js` | Excel output (ExcelJS) |
 | `src/app.*`, `src/style.css` | UI |
 | `catalog/` | data-model catalog, extractor, overrides |
@@ -105,6 +110,8 @@ ln -s ../../scripts/pre-commit .git/hooks/pre-commit
   improve `catalog/extract.py`.
 - `name_suffix` is shown as an extra *name (APIC)* column for the object itself; references are not suffixed.
 - Defaults are shown for every row; a few defaults apply only under conditions the viewer does not model.
+- The diagram covers application EPGs. uSeg EPGs, ESGs, service graphs and L4-L7 devices are not drawn yet.
+  Contracts used by more than 8 EPGs are written inside the EPG boxes instead of drawn as lines.
 
 ## Third-party
 
@@ -122,6 +129,7 @@ NaC（Network as Code）の ACI 用 YAML から、パラメータシート（Exc
 - YAML で省略した値は NaC の既定値（または `defaults.nac.yaml`）で埋め、灰色斜体で示します。
 - 複数ファイルは NaC と同じ規則で結合します（上から順。後のファイルが優先）。
 - 確認事項：キーの重複、参照切れ、Static Port の重複、VLAN Pool の範囲外、AAEP とドメインの不一致、データモデルに無い属性。
+- テナントの論理構成図（VRF → BD → EPG、Contract、L3Out / External EPG）を、列を固定した配置で描きます。画面では SVG、Excel には画像で入ります。図は YAML から生成するもので、手で直すものではありません。
 - パスワード・鍵・SNMP コミュニティは既定で伏せ字にします。`!env` / `!vault` は解決せず、そのまま表示します。YAML はブラウザに保存しません。
 
 シートが示すのは YAML に書いた意図です。実機と一致するのは `terraform plan` で差分が無いときです。
