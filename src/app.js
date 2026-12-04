@@ -324,6 +324,61 @@
     };
     step();
   }
+  // ---------- 全シート検索：値・行の名前・列名の部分一致。結果から行へ移り、出どころも開く ----------
+  const GS_MAX = 200;
+  let gsHits = [], gsOn = 0, gsTimer = null;
+  function globalSearch(q) {
+    const out = []; let total = 0;
+    q = q.toLowerCase();
+    for (const s of display) {
+      s.rows.forEach((r, ri) => {
+        const ridHit = String(r.rid || "").toLowerCase().includes(q);
+        let hitCol = -1;
+        for (let ci = 0; ci < r.length; ci++) { const c = r[ci]; if (!s.columns[ci].ctx && !c.d && String(c.v).toLowerCase().includes(q)) { hitCol = ci; break; } }
+        if (!ridHit && hitCol < 0) return;
+        total++;
+        if (out.length < GS_MAX) out.push({ sheet: s.id, title: s.title, row: ri, col: hitCol, label: String(r.rid || "").split("\u001f").join(" / "), colName: hitCol >= 0 ? s.columns[hitCol].h : "", value: hitCol >= 0 ? String(r[hitCol].v) : "" });
+      });
+    }
+    return { hits: out, total };
+  }
+  const mark = (text, q) => { const t = String(text), i = t.toLowerCase().indexOf(q.toLowerCase()); return i < 0 ? esc(t) : esc(t.slice(0, i)) + "<mark>" + esc(t.slice(i, i + q.length)) + "</mark>" + esc(t.slice(i + q.length)); };
+  function renderGs() {
+    const q = $("gsearch").value.trim(), box = $("gsRes");
+    if (!q || !sources.length) { box.hidden = true; gsHits = []; return; }
+    const { hits, total } = globalSearch(q);
+    gsHits = hits; gsOn = 0;
+    box.hidden = false;
+    box.innerHTML = `<div class="hd">${total ? `${total} 行${total > GS_MAX ? `（先頭 ${GS_MAX} 行を表示）` : ""}　Enter で先頭へ／Esc で閉じる` : "見つかりませんでした（既定値の列は対象外です）"}</div>` +
+      hits.map((h, i) => `<a data-i="${i}"${i ? "" : ' class="on"'}><span class="sh">${esc(h.title)}</span><span class="rw">${mark(h.label, q)}</span><span class="cv">${h.colName ? `${esc(h.colName)} = ${mark(h.value, q)}` : "（行の名前に一致）"}</span></a>`).join("");
+  }
+  function gotoHit(h) {
+    if (!h) return;
+    const s = display.find((x) => x.id === h.sheet); if (!s) return;
+    view.tab = s.tab; view.group = ""; view.sheet = s.id; $("filter").value = filterText = "";
+    $("gsRes").hidden = true;
+    refSel = { sheet: s.id, row: h.row, col: h.col >= 0 ? h.col : undefined };
+    renderNav(); renderSheet(); renderRefPanel();
+    // 大きいシートは分けて描画するので、行が現れるまで待つ
+    let tries = 0;
+    const find = () => { const tr = $("out").querySelector(`tr[data-row="${h.row}"]`); if (tr) { tr.scrollIntoView({ block: "center" }); renderSheetSel(); } else if (tries++ < 60) requestAnimationFrame(find); };
+    find();
+  }
+  $("gsearch").addEventListener("input", () => { clearTimeout(gsTimer); gsTimer = setTimeout(renderGs, 200); });
+  $("gsearch").addEventListener("focus", () => { if ($("gsearch").value.trim()) renderGs(); });
+  $("gsearch").addEventListener("keydown", (e) => {
+    const links = $("gsRes").querySelectorAll("a[data-i]");
+    if (e.key === "Escape") { $("gsRes").hidden = true; return; }
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      if (!links.length) return; e.preventDefault();
+      gsOn = (gsOn + (e.key === "ArrowDown" ? 1 : links.length - 1)) % links.length;
+      links.forEach((a, i) => a.classList.toggle("on", i === gsOn)); links[gsOn].scrollIntoView({ block: "nearest" }); return;
+    }
+    if (e.key === "Enter") { e.preventDefault(); gotoHit(gsHits[gsOn]); }
+  });
+  $("gsRes").addEventListener("mousedown", (e) => { const a = e.target.closest("a[data-i]"); if (a) { e.preventDefault(); gotoHit(gsHits[+a.dataset.i]); } });
+  document.addEventListener("mousedown", (e) => { if (!e.target.closest(".gsearch")) $("gsRes").hidden = true; });
+
   // ---------- 行の詳細：参照先と影響範囲（この行を参照しているもの） ----------
   let refSel = null; // { sheet, row }
   function rowObject(s, r) {
