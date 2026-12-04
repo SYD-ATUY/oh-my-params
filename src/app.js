@@ -49,7 +49,7 @@
   // ---------- 入力ソース（ファイル・フォルダ・貼り付け） ----------
   // YAML 本文はブラウザに保存しない（顧客の設定値を端末に残さないため）
   let sources = [];   // { id, name, text, docs, error, role, paste }  並び順＝結合順
-  let baseSources = []; // 比較元（変更前）。sources と同じ形
+  let planSources = []; // 変更想定（変更後）。sources（現在＝変更前）と同じ形
   let seq = 0;
 
   function parseSource(src) {
@@ -65,11 +65,11 @@
 
   const isYaml = (n) => /\.ya?ml$/i.test(n);
   // items: [{ name, file }]。読み込みの終わる順ではなく、渡された順で並べる（結合順が結果を左右するため）
-  // side: "after"（通常の入力＝変更後）か "before"（比較元＝変更前）
+  // side: "current"（通常の入力＝現在）か "plan"（変更想定＝変更後）
   async function addFiles(items, side) {
     items = items.filter((x) => isYaml(x.name));
     if (!items.length) return toast("YAML ファイルがありませんでした");
-    const list = side === "before" ? baseSources : sources;
+    const list = side === "plan" ? planSources : sources;
     const read = await Promise.all(items.map((x) => x.file.text().then((text) => ({ name: x.name, text }), () => ({ name: x.name, error: true }))));
     for (const r of read) {
       if (r.error) { toast(`${r.name} を読み込めませんでした`); continue; }
@@ -117,23 +117,23 @@
   drop.addEventListener("drop", onDrop);
   document.addEventListener("dragover", (e) => e.preventDefault());
   document.addEventListener("drop", (e) => { if (!drop.contains(e.target) && !$("dropBase").contains(e.target)) onDrop(e); });
-  // 変更前（比較元）
+  // 変更想定（変更後）
   const dropBase = $("dropBase");
   ["dragenter", "dragover"].forEach((ev) => dropBase.addEventListener(ev, (e) => { e.preventDefault(); dropBase.classList.add("over"); }));
   ["dragleave", "drop"].forEach((ev) => dropBase.addEventListener(ev, () => dropBase.classList.remove("over")));
-  dropBase.addEventListener("drop", (e) => { e.stopPropagation(); onDrop(e, "before"); });
+  dropBase.addEventListener("drop", (e) => { e.stopPropagation(); onDrop(e, "plan"); });
   $("fileBase").addEventListener("change", (e) => {
-    addFiles([...e.target.files].map((f) => ({ name: f.webkitRelativePath || f.name, file: f })).sort((a, b) => a.name.localeCompare(b.name)), "before");
+    addFiles([...e.target.files].map((f) => ({ name: f.webkitRelativePath || f.name, file: f })).sort((a, b) => a.name.localeCompare(b.name)), "plan");
     e.target.value = "";
   });
-  $("clearBase").addEventListener("click", () => { baseSources = []; rebuild(); });
+  $("clearBase").addEventListener("click", () => { planSources = []; rebuild(); });
   const cmp = store.get("compare", false);
   $("optCompare").checked = !!cmp;
   $("optCompare").addEventListener("change", (e) => { store.set("compare", e.target.checked); rebuild(); });
   $("sourcesBase").addEventListener("click", (e) => {
     const up = e.target.closest("[data-up]"), rm = e.target.closest("[data-rm]");
-    if (up) { const i = baseSources.findIndex((x) => x.id === +up.dataset.up); if (i > 0) [baseSources[i - 1], baseSources[i]] = [baseSources[i], baseSources[i - 1]]; return rebuild(); }
-    if (rm) { baseSources = baseSources.filter((x) => x.id !== +rm.dataset.rm); rebuild(); }
+    if (up) { const i = planSources.findIndex((x) => x.id === +up.dataset.up); if (i > 0) [planSources[i - 1], planSources[i]] = [planSources[i], planSources[i - 1]]; return rebuild(); }
+    if (rm) { planSources = planSources.filter((x) => x.id !== +rm.dataset.rm); rebuild(); }
   });
 
   let pasteTimer;
@@ -154,7 +154,7 @@
   function renderSources() {
     $("sources").innerHTML = sourceList(sources);
     $("baseBox").hidden = !$("optCompare").checked;
-    $("sourcesBase").innerHTML = sourceList(baseSources);
+    $("sourcesBase").innerHTML = sourceList(planSources);
   }
   function sourceList(list) {
     const roleLabel = { data: "data", defaults: "defaults", "data+defaults": "data+defaults", unknown: "対象外", error: "エラー" };
@@ -179,24 +179,26 @@
   let sheets = [], checks = [], notes = [], apic = {}, lastDefaults = {};
   // 比較モード：display は画面に出すシート（比較中は変更の印付き）、sheets は変更後そのもの（Excel・ガイド用）
   let display = [], diffRes = null, checksDiff = null, baseApic = null;
-  const comparing = () => $("optCompare").checked && baseSources.some((x) => !x.error);
+  const comparing = () => $("optCompare").checked && planSources.some((x) => !x.error);
   const view = store.get("view", { tab: "tenant", group: "", sheet: "" });
   let filterText = "";
 
   function rebuild() {
     renderSources();
     if (!model) { setState("err", "NO CATALOG"); return; }
-    const docs = sources.filter((s) => !s.error).flatMap((s) => s.docs.map((doc) => ({ doc, source: s.name })));
+    // 比較中は、変更想定（変更後）のデータを表示・Excel・図・ガイドの対象にし、現在のデータを変更前として比べる
+    const afterSrc = comparing() ? planSources : sources;
+    const docs = afterSrc.filter((s) => !s.error).flatMap((s) => s.docs.map((doc) => ({ doc, source: s.name })));
     const comb = N.combine(docs, (mp, item, i) => model.label(mp, item, i));
     apic = comb.apic; lastDefaults = comb.defaults;
     const built = S.buildSheets(comb.apic, model, comb.defaults, { mask: opts.mask !== false, defaultColumns: opts.defaults !== false });
     sheets = built.sheets.concat(S.auxSheets(comb.defaults, comb.other, { mask: opts.mask !== false }, model));
     checks = K.checkAll(comb.apic, model, comb.events, built.unknown, comb.defaults);
     notes = comb.otherKeys.length ? [`apic 以外の最上位キーは Other タブに出しています：${comb.otherKeys.join(", ")}`] : [];
-    // 比較：変更前のデータでも同じ処理を行い、シートと確認事項を比べる
+    // 比較：現在（変更前）のデータでも同じ処理を行い、シートと確認事項を比べる
     diffRes = null; checksDiff = null; baseApic = null;
     if (comparing()) {
-      const bdocs = baseSources.filter((s) => !s.error).flatMap((s) => s.docs.map((doc) => ({ doc, source: s.name })));
+      const bdocs = sources.filter((s) => !s.error).flatMap((s) => s.docs.map((doc) => ({ doc, source: s.name })));
       const bc = N.combine(bdocs, (mp, item, i) => model.label(mp, item, i));
       baseApic = bc.apic;
       const bb = S.buildSheets(bc.apic, model, bc.defaults, { mask: opts.mask !== false, defaultColumns: opts.defaults !== false });
@@ -210,7 +212,7 @@
     if (diffRes) $("hdrCompare").textContent = `比較中：変更 ${Object.values(diffRes.summary).reduce((n, x) => n + x.add + x.chg + x.del, 0)} 行`;
     $("changedOnlyBox").hidden = !diffRes;
     const total = sheets.reduce((n, s) => n + s.rows.length, 0);
-    $("hdrFiles").textContent = `${sources.length} files`;
+    $("hdrFiles").textContent = `${afterSrc.length} files`;
     $("hdrRows").textContent = `${total} rows`;
     $("hdrCatalog").textContent = `nac-aci ${model.version}`;
     const errs = sources.filter((s) => s.error).length;
@@ -282,7 +284,7 @@
   function renderSheet() {
     const st = $("status");
     const s = display.find((x) => x.id === view.sheet);
-    const errSrc = sources.filter((x) => x.error);
+    const errSrc = (comparing() ? sources.concat(planSources) : sources).filter((x) => x.error);
     $("sheetPath").textContent = s && s.path ? `apic.${s.path}${s.apic && s.apic.length ? `　APIC: ${s.apic[0]}` : ""}` : "";
     $("sheetPath").title = s && s.apic && s.apic.length > 1 ? `APIC クラス：${s.apic.join(", ")}（先頭が本体）` : "";
     if (!sources.length) {
@@ -417,7 +419,7 @@
     const after = (sheets.find((x) => x.id === s.id) || { rows: [] }).rows.find((x) => x.rid === r.rid) || r;
     const list = S.originOfCell(after, c.h);
     if (!list.length) return head + '<div class="none">出どころを特定できませんでした（件数の列・マージキー（&lt;&lt;）で入った値など）。</div>';
-    const lineText = (src, line) => { const f = sources.find((x) => x.name === src); const t = f && line ? String(f.text).split(/\r?\n/)[line - 1] : ""; return t ? `<code>${esc(t.trim().slice(0, 120))}</code>` : ""; };
+    const lineText = (src, line) => { const f = (comparing() ? planSources : sources).find((x) => x.name === src); const t = f && line ? String(f.text).split(/\r?\n/)[line - 1] : ""; return t ? `<code>${esc(t.trim().slice(0, 120))}</code>` : ""; };
     return head + "<ul>" + list.map((x, i) => `<li>${esc(x.source)}${x.line ? `：${x.line} 行目` : ""} ${lineText(x.source, x.line)}${list.length > 1 ? (i === list.length - 1 ? ' <b>（採用）</b>' : ' <span class="attr">上書きされた</span>') : ""}</li>`).join("") + "</ul>";
   }
   $("refPanel").addEventListener("click", (e) => {

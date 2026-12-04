@@ -23,8 +23,8 @@ parameter sheet (Excel), and review it in the browser.
   APIC GUI location, the YAML path and the sheet. Pick a static port, EPG, L3Out interface or pod and the chain is traced in
   your data; broken links (VLAN outside the pool, domain not in the AAEP, missing objects) are marked.
   Without data, an invented sample is used.
-- **Review a change before `terraform apply`.** Load the data before the change (e.g. the `main` branch) next
-  to the data after it. Sheets mark added / changed / removed rows (changed cells keep the old value), with a
+- **Review a change before `terraform apply`.** Load the current data and, next to it, the planned data
+  (e.g. the change branch). Sheets mark added / changed / removed rows (changed cells keep the old value), with a
   "changes only" filter; checks show what the change breaks and what it fixes; the diagram outlines changed
   objects; Excel gets a change list.
 - **Understand one value.** Click a cell to see the file and line it came from, and which file overrode
@@ -54,8 +54,8 @@ The sheet shows the *intent* in the YAML. It matches the fabric only when
 
 ### Review a change
 
-Tick **変更前と比べる** under the input and drop the "before" data (for example a checkout of `main`) in the
-second box. The sheet list then shows `+added ~changed −removed` per sheet.
+Load the current data as usual, tick **変更想定と比べる** and drop the planned data (for example the change
+branch) in the second box. Sheets, checks, diagram and Excel then show the planned data, compared with the current. The sheet list then shows `+added ~changed −removed` per sheet.
 
 ### Command line
 
@@ -182,7 +182,7 @@ NaC（Network as Code）の ACI 用 YAML から、パラメータシート（Exc
 - ガイド：Access Policy・Tenant・L3Out・Fabric 共通設定の 4 章で、オブジェクトの連鎖を 1 段ずつ組み上げ、各オブジェクトの「APIC GUI の場所・YAML のパス・シート」を示します。Static Port・EPG・L3Out インターフェース・Pod を選ぶと、読み込んだ YAML で連鎖をたどり、切れている箇所（VLAN Pool の範囲外、AAEP にドメインが無い、定義が無い）を示します。YAML を読み込む前は架空の見本データで表示します。
 - パスワード・鍵・SNMP コミュニティは既定で伏せ字にします。`!env` / `!vault` は解決せず、そのまま表示します。YAML はブラウザに保存しません。
 
-- 変更のレビュー：変更前のデータ（例：main ブランチ）を並べて読み込むと、行の追加・変更・削除（変更したセルには変更前の値）、この変更で増えた・解消した確認事項、論理構成図の変わる箇所を示し、Excel に「変更一覧」を加えます。
+- 変更のレビュー：現在のデータを通常どおり読み込み、「変更想定と比べる」の欄に変更後のデータ（例：変更ブランチ）を読み込むと、行の追加・変更・削除（変更したセルには変更前の値）、この変更で増えた・解消した確認事項、論理構成図の変わる箇所を示し、Excel に「変更一覧」を加えます。
 - セルを押すと、その値を書いたファイルと行（上書きがあればその順）を示します。行番号を押すと、その行が参照しているものと、その行を参照しているもの（影響範囲。VLAN Pool → ドメイン → AAEP → PG → ポート → EPG のように段をたどります）を示します。
 - 各シートに、行が APIC で何のクラスになるか（`fvBD`・`fvRsPathAtt` など）を示します。
 - 全シート検索：IP・VLAN・ノード・名前で全シートの行を探せます。

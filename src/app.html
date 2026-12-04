@@ -48,12 +48,12 @@
       </label>
       <div class="sources" id="sources"></div>
       <div class="opts">
-        <label><input type="checkbox" id="optCompare"> 変更前と比べる（レビュー）</label>
+        <label><input type="checkbox" id="optCompare"> 変更想定と比べる（レビュー）</label>
       </div>
       <div class="base" id="baseBox" hidden>
-        <div class="base-head"><b>変更前（比較元）</b><button class="b" id="clearBase">すべて外す</button></div>
+        <div class="base-head"><b>変更後（変更想定）</b><button class="b" id="clearBase">すべて外す</button></div>
         <label class="drop" id="dropBase" for="fileBase">
-          変更前の <b>*.nac.yaml</b> またはフォルダをドロップ<br>（例：main ブランチのデータ）
+          変更後の <b>*.nac.yaml</b> またはフォルダをドロップ<br>（例：変更ブランチのデータ。上の欄は現在のデータ）
           <input type="file" id="fileBase" multiple accept=".yaml,.yml,text/yaml,application/yaml" hidden>
         </label>
         <div class="sources" id="sourcesBase"></div>
