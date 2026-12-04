@@ -178,7 +178,7 @@
   // ---------- 変換 ----------
   let sheets = [], checks = [], notes = [], apic = {}, lastDefaults = {};
   // 比較モード：display は画面に出すシート（比較中は変更の印付き）、sheets は変更後そのもの（Excel・ガイド用）
-  let display = [], diffRes = null, checksDiff = null, baseApic = null;
+  let display = [], diffRes = null, checksDiff = null, baseApic = null, baseSheets = [];
   const comparing = () => $("optCompare").checked && planSources.some((x) => !x.error);
   const view = store.get("view", { tab: "tenant", group: "", sheet: "" });
   let filterText = "";
@@ -202,7 +202,7 @@
       const bc = N.combine(bdocs, (mp, item, i) => model.label(mp, item, i));
       baseApic = bc.apic;
       const bb = S.buildSheets(bc.apic, model, bc.defaults, { mask: opts.mask !== false, defaultColumns: opts.defaults !== false });
-      const bSheets = bb.sheets.concat(S.auxSheets(bc.defaults, bc.other, { mask: opts.mask !== false }, model));
+      const bSheets = baseSheets = bb.sheets.concat(S.auxSheets(bc.defaults, bc.other, { mask: opts.mask !== false }, model));
       diffRes = Df.diffSheets(bSheets, sheets);
       checksDiff = Df.diffChecks(K.checkAll(bc.apic, model, bc.events, bb.unknown, bc.defaults), checks);
     }
@@ -307,11 +307,13 @@
       (errSrc.length ? `\n構文エラーのファイルを除外しています（${errSrc.map((x) => x.name).join("、")}）` : "") + (notes.length ? "\n" + notes.join("\n") : "");
     const kind = errSrc.length ? "err" : "ok";
     const legend = () => st.insertAdjacentHTML("beforeend", '<span class="legend"><i>灰色斜体</i> ＝ 既定値' +
-      (s.diff ? '　<span class="la">■ 追加</span> <span class="lc">■ 変更（セルに変更前の値）</span> <span class="lr">■ 削除</span>' : "") + "</span>");
+      (s.diff ? '　<span class="la">■ 追加</span> <span class="lc">■ 変更（上：変更前・下：変更後）</span> <span class="lr">■ 削除</span>' : "") + "</span>");
     const td = (c) => {
       const cls = [c.d ? "d" : "", c.k ? "k" : "", c.s ? "s" : "", c.t ? "t" : "", c.prev !== undefined ? "chg" : ""].filter(Boolean).join(" ");
-      const v = c.child ? `<a class="child" data-child="${esc(c.child)}">${esc(c.v)}</a>` : esc(c.v);
-      const tip = c.prev !== undefined ? ` title="${esc(`変更前：${c.prev === "" ? "（なし）" : c.prev}`)}"` : "";
+      let v = c.child ? `<a class="child" data-child="${esc(c.child)}">${esc(c.v)}</a>` : esc(c.v);
+      // 変更したセル：変更前（取り消し線）と変更後を並べる
+      if (c.prev !== undefined) v = `<span class="was">${c.prev === "" ? "（なし）" : esc(c.prev)}</span><span class="now">${c.v === "" ? "（なし）" : v}</span>`;
+      const tip = c.prev !== undefined ? ` title="${esc(`変更前：${c.prev === "" ? "（なし）" : c.prev}\n変更後：${c.v === "" ? "（なし）" : c.v}`)}"` : "";
       return `<td${cls ? ` class="${cls}"` : ""}${tip}>${v}</td>`;
     };
     let i = 0;
@@ -418,9 +420,22 @@
     // 比較中は表示用の行が作り直されているので、変更後のシートの同じ行から引く
     const after = (sheets.find((x) => x.id === s.id) || { rows: [] }).rows.find((x) => x.rid === r.rid) || r;
     const list = S.originOfCell(after, c.h);
-    if (!list.length) return head + '<div class="none">出どころを特定できませんでした（件数の列・マージキー（&lt;&lt;）で入った値など）。</div>';
-    const lineText = (src, line) => { const f = (comparing() ? planSources : sources).find((x) => x.name === src); const t = f && line ? String(f.text).split(/\r?\n/)[line - 1] : ""; return t ? `<code>${esc(t.trim().slice(0, 120))}</code>` : ""; };
-    return head + "<ul>" + list.map((x, i) => `<li>${esc(x.source)}${x.line ? `：${x.line} 行目` : ""} ${lineText(x.source, x.line)}${list.length > 1 ? (i === list.length - 1 ? ' <b>（採用）</b>' : ' <span class="attr">上書きされた</span>') : ""}</li>`).join("") + "</ul>";
+    const listHtml = (lst, srcList) => {
+      if (!lst.length) return '<div class="none">出どころを特定できませんでした（件数の列・マージキー（&lt;&lt;）で入った値など）。</div>';
+      const lineText = (src, line) => { const f = srcList.find((x) => x.name === src); const t = f && line ? String(f.text).split(/\r?\n/)[line - 1] : ""; return t ? `<code>${esc(t.trim().slice(0, 120))}</code>` : ""; };
+      return "<ul>" + lst.map((x, i) => `<li>${esc(x.source)}${x.line ? `：${x.line} 行目` : ""} ${lineText(x.source, x.line)}${lst.length > 1 ? (i === lst.length - 1 ? ' <b>（採用）</b>' : ' <span class="attr">上書きされた</span>') : ""}</li>`).join("") + "</ul>";
+    };
+    if (cell.prev === undefined) return head + listHtml(list, comparing() ? planSources : sources);
+    // 変更したセル：変更前（現在のデータ）と変更後（変更想定）を、それぞれの出どころと一緒に
+    const bs = baseSheets.find((x) => x.id === s.id), br = bs && bs.rows.find((x) => x.rid === r.rid);
+    const bIdx = bs ? bs.columns.findIndex((x) => x.h === c.h) : -1;
+    const bCell = br && bIdx >= 0 ? br[bIdx] : null;
+    const bList = br ? S.originOfCell(br, c.h) : [];
+    const show = (v) => (v === "" || v === undefined ? "（なし）" : v);
+    return `<h4>変更：${esc(c.h)}</h4><table class="cmpv">
+      <tr><th>変更前（現在）</th><td class="was">${esc(show(cell.prev))}</td><td>${bCell && bCell.d ? '<div class="none">既定値（YAML に書かれていない）</div>' : listHtml(bList, sources)}</td></tr>
+      <tr><th>変更後（変更想定）</th><td class="now">${esc(show(cell.v))}</td><td>${cell.d ? '<div class="none">既定値（YAML に書かれていない）</div>' : listHtml(list, planSources)}</td></tr>
+    </table>`;
   }
   $("refPanel").addEventListener("click", (e) => {
     if (e.target.closest("[data-close]")) { refSel = null; renderRefPanel(); renderSheetSel(); return; }
