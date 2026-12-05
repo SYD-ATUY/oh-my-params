@@ -22,6 +22,8 @@ const Rf = require(path.join(ROOT, "src/refs.js"));
 const overrides = yaml.load(fs.readFileSync(path.join(ROOT, "catalog/overrides.yaml"), "utf8"));
 const catalogs = fs.readdirSync(path.join(ROOT, "catalog")).filter((f) => /^nac-aci-.*\.json$/.test(f))
   .map((f) => JSON.parse(fs.readFileSync(path.join(ROOT, "catalog", f), "utf8")));
+// overrides.yaml は最新の版に合わせて書く。古い版には無いパスがあってよい（その版では使われないだけ）
+const newest = catalogs.map((c) => c.source.version).sort((a, b) => b.localeCompare(a, undefined, { numeric: true }))[0];
 
 let failed = 0, passed = 0;
 function test(name, fn) {
@@ -63,7 +65,7 @@ for (const catalog of catalogs) {
     }
     assert.deepStrictEqual(bad, []);
   });
-  test("overrides: every tab/group prefix exists in the catalog", () => {
+  if (model.version === newest) test("overrides: every tab/group prefix exists in the newest catalog", () => {
     const bad = [];
     for (const t of overrides.tabs) for (const g of t.groups) for (const m of g.match) {
       if (m === "") continue;
@@ -352,6 +354,14 @@ for (const catalog of catalogs) {
     }
     assert.ok(String(wb.getWorksheet("表紙").getCell("B20").value).includes("設定の正は YAML"));
     assert.ok(mk(false).worksheets.every((ws) => !ws.sheetProtection));
+  });
+
+  // ---------- データモデルの追随 ----------
+  test("catalog diff: 2.0.0 → 2.1.0 lists the changed default of fabric_isis_bfd", () => {
+    const r = require("child_process").spawnSync("python3", [path.join(ROOT, "catalog/diff.py"), path.join(ROOT, "catalog/nac-aci-2.0.0.json"), path.join(ROOT, "catalog/nac-aci-2.1.0.json")], { encoding: "utf8" });
+    assert.strictEqual(r.status, 0, r.stderr);
+    assert.ok(r.stdout.includes("- `fabric_policies.fabric_isis_bfd`: true → false"), r.stdout.slice(0, 500));
+    assert.ok(r.stdout.includes("- `fabric_policies.proxy_policy`"));
   });
 
   // ---------- 言語（English） ----------

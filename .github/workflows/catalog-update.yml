@@ -26,15 +26,20 @@ jobs:
       - name: Generate catalog
         if: steps.tag.outputs.exists != 'true'
         run: |
+          prev=$(ls catalog/nac-aci-*.json | sort -V | tail -1)
           git clone --depth 1 --branch "${{ steps.tag.outputs.tag }}" https://github.com/netascode/terraform-aci-nac-aci.git /tmp/nac-aci
-          python3 catalog/extract.py /tmp/nac-aci -o "catalog/nac-aci-${{ steps.tag.outputs.version }}.json" --report 2> report.txt
+          python3 catalog/extract.py /tmp/nac-aci -o "catalog/nac-aci-${{ steps.tag.outputs.version }}.json" --report 2> extract.txt
+          # pull request body: what changed in the data model since the newest catalog we have, then the extractor's report
+          python3 catalog/diff.py "$prev" "catalog/nac-aci-${{ steps.tag.outputs.version }}.json" > report.txt
+          { echo; echo "<details><summary>Extractor report</summary>"; echo; echo '```'; cat extract.txt; echo '```'; echo "</details>"; } >> report.txt
           cat report.txt
       - uses: actions/setup-node@v4
         if: steps.tag.outputs.exists != 'true'
         with: { node-version: 22 }
       - name: Test with the new catalog
         if: steps.tag.outputs.exists != 'true'
-        run: node tests/run.js || echo "TESTS_FAILED=1" >> "$GITHUB_ENV"
+        run: |
+          node tests/run.js || { echo "TESTS_FAILED=1" >> "$GITHUB_ENV"; printf '\n> **Tests failed with the new catalog.** See the workflow log.\n' >> report.txt; }
       - uses: peter-evans/create-pull-request@v6
         if: steps.tag.outputs.exists != 'true'
         with:
