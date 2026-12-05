@@ -1,7 +1,7 @@
 Third-party notices
 ===================
 
-dist/oh-my-params-nac-aci.html embeds vendor/js-yaml.min.js and vendor/exceljs.min.js.
+dist/oh-my-params.html embeds vendor/js-yaml.min.js and vendor/exceljs.min.js.
 The ExcelJS browser bundle (vendor/exceljs.min.js) contains ExcelJS and code from packages in its
 dependency tree, plus Node.js compatibility shims added by the bundler. The list below is the full
 production dependency tree of exceljs@4.4.0 and those shims; the bundle contains a subset of it.

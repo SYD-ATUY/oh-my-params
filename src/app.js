@@ -46,7 +46,7 @@
       else { const m = x.text.match(/^(\s*)([\s\S]*?)(\s*)$/); x.node.nodeValue = m[1] + T(m[2]) + m[3]; }
     }
     document.documentElement.lang = I.getLang();
-    document.title = T("Oh My Params for NaC-ACI｜Network as Code（ACI）YAML からパラメータシート作成");
+    document.title = T("Oh My Params｜Network as Code（ACI）YAML からパラメータシート作成");
     document.querySelectorAll("[data-lang-set]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.langSet === I.getLang())));
   }
   // URL の指定：?lang=en|ja（共有リンク用）、?demo（見本データ）、?demo=compare（見本の比較）
@@ -780,7 +780,7 @@
       }
       const wb = X.buildWorkbook(ExcelJS, { doc: book.doc, revisions: book.revisions, sheets: out, checks, includeChecks: book.includeChecks, legend: LEGEND(), diagrams, changes: diffRes ? diffRes.changes : null,
         protect: book.protect !== false,
-        meta: { tool: `Oh My Params for NaC-ACI ${VERSION}`, catalog: model.version, generated: stamp(), source: await sourceDigest(comparing() ? planSources : sources) } });
+        meta: { tool: `Oh My Params ${VERSION}`, catalog: model.version, generated: stamp(), source: await sourceDigest(comparing() ? planSources : sources) } });
       const buf = await wb.xlsx.writeBuffer();
       const d = book.doc;
       const base = [d.docNo || d.title || T("ACI_パラメータシート"), d.version ? "v" + d.version : ""].filter(Boolean).join("_").replace(/[\\/:*?"<>|]/g, "_");

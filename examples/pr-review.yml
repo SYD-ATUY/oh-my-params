@@ -20,7 +20,7 @@ jobs:
           fetch-depth: 0            # the base branch must be available for --before-ref
       - uses: actions/checkout@v4
         with:
-          repository: OWNER/oh-my-params-nac-aci   # where this tool lives
+          repository: OWNER/oh-my-params   # where this tool lives
           path: .omp
       - uses: actions/setup-node@v4
         with:

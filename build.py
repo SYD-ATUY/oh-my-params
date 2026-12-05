@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Assemble dist/oh-my-params-nac-aci.html (one self-contained file).
+"""Assemble dist/oh-my-params.html (one self-contained file).
 
-    python3 build.py            # -> dist/oh-my-params-nac-aci.html
+    python3 build.py            # -> dist/oh-my-params.html
 
 Inputs: src/*, vendor/*, catalog/nac-aci-*.json, catalog/overrides.yaml, VERSION.
 Requires PyYAML (only to turn overrides.yaml into JSON).
@@ -51,7 +51,7 @@ def main():
     out = html.replace("/*@STYLE@*/", css).replace("<!--@SCRIPTS@-->", "\n".join(parts))
     dist = ROOT / "dist"
     dist.mkdir(exist_ok=True)
-    target = dist / "oh-my-params-nac-aci.html"
+    target = dist / "oh-my-params.html"
     target.write_text(out, encoding="utf-8")
     print(f"{target.relative_to(ROOT)}  {target.stat().st_size // 1024} KiB  version {version}  catalogs {[c['source']['version'] for c in catalogs]}")
 

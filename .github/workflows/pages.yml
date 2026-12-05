@@ -30,7 +30,7 @@ jobs:
       - run: python3 build.py
       - run: |
           mkdir -p _site
-          cp dist/oh-my-params-nac-aci.html _site/index.html
+          cp dist/oh-my-params.html _site/index.html
           cp -r docs/images _site/images
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3

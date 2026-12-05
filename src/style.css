@@ -323,3 +323,5 @@ table.grid td.chg .now { display: block; }
 @media (max-width: 1500px) { #toolVersion { display: none; } }
 .sample-row { display: flex; align-items: center; gap: 10px; margin: 8px 0 4px; }
 .hint-inline { font-size: 12px; color: var(--dim); }
+/* 対象のアーキテクチャ（今は APIC のみ。NaC の他のデータモデルに対応したら選択肢を足す） */
+.brand .arch { font-family: var(--mono); font-size: 12px; padding: 1px 4px; margin-right: 6px; }

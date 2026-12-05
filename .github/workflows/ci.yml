@@ -26,10 +26,10 @@ jobs:
       - run: python3 build.py
       - uses: actions/upload-artifact@v4
         with:
-          name: oh-my-params-nac-aci
-          path: dist/oh-my-params-nac-aci.html
+          name: oh-my-params
+          path: dist/oh-my-params.html
       - name: Release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: dist/oh-my-params-nac-aci.html
+          files: dist/oh-my-params.html

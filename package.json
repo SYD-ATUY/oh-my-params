@@ -1,5 +1,5 @@
 {
-  "name": "oh-my-params-nac-aci",
+  "name": "oh-my-params",
   "private": true,
   "description": "Parameter sheets (Excel) from Network as Code YAML for Cisco ACI",
   "scripts": {

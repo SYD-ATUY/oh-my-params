@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /*
- * Oh My Params for NaC-ACI — command line
+ * Oh My Params — command line
  *
  *   omp build  <path...> [-o params.xlsx] [--no-mask] [--no-defaults] [--checks] [--no-protect]
  *   omp check  <path...> [--fail-on error|warn]
@@ -21,7 +21,7 @@ const D = require(path.join(ROOT, "src/diagram.js")), Df = require(path.join(ROO
 const I = require(path.join(ROOT, "src/i18n.js")), T = I.t;
 const VERSION = fs.readFileSync(path.join(ROOT, "VERSION"), "utf8").trim();
 
-const USAGE = `Oh My Params for NaC-ACI ${VERSION}
+const USAGE = `Oh My Params ${VERSION}
 
 usage:
   omp build  <path...> [-o params.xlsx] [--no-mask] [--no-defaults] [--checks] [--no-protect]
@@ -125,7 +125,7 @@ async function writeXlsx(file, r, model, extra) {
     sheets: r.sheets.filter((s) => s.rows.length), checks: r.checks, includeChecks: true,
     legend: T("YAML で省略された項目。NaC の既定値（defaults.nac.yaml を読み込んだ場合はその値）を表示しています。"), diagrams: [],
     protect: !r.opts["--no-protect"],
-    meta: { tool: `Oh My Params for NaC-ACI ${VERSION}`, catalog: model.version, generated: stamp(), source: digest(r.files) },
+    meta: { tool: `Oh My Params ${VERSION}`, catalog: model.version, generated: stamp(), source: digest(r.files) },
   }, extra || {}));
   fs.writeFileSync(file, Buffer.from(await wb.xlsx.writeBuffer()));
 }
