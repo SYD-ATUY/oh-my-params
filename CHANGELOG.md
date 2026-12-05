@@ -35,6 +35,10 @@ Rewrite. The viewer is generated from a catalog of the nac-aci data model instea
 - Search across all sheets
 - Excel: sheets protected by default (no password), "generated document, the YAML is the source of truth" notice
   on the cover and in every page footer, with generation time and an identifier of the input data
+- Data model follows your nac-aci release: version read from `*.tf` / `.terraform/modules/modules.json`
+  (matching catalog chosen, warning when not built in); the module's `defaults/defaults.yaml` can replace the
+  built-in defaults; `.terraform/` contents are skipped when loading folders; catalog for nac-aci 2.0.0;
+  `catalog/diff.py` and a data-model change list in the catalog update pull request
 - English UI (switch in the header); Excel output and CLI reports follow the language (`--lang`)
 - Sample data buttons and demo links (`?demo`, `?demo=compare`, `?lang=`); GitHub Pages workflow
 - Licensed under Apache-2.0; third-party notices for the ExcelJS bundle

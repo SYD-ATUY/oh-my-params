@@ -45,7 +45,7 @@
     <div class="body">
       <label class="drop" id="drop" for="file">
         <span data-i18n><b>*.nac.yaml</b> またはフォルダをここにドロップ<br>またはクリックして選択（複数可）</span>
-        <input type="file" id="file" multiple accept=".yaml,.yml,text/yaml,application/yaml" hidden>
+        <input type="file" id="file" multiple accept=".yaml,.yml,.tf,.json,text/yaml,application/yaml" hidden>
       </label>
       <div class="sample-row"><button class="b" id="loadSample">見本データを読み込む</button><span class="hint-inline">架空のデータで試せます</span></div>
       <div class="sources" id="sources"></div>
@@ -56,7 +56,7 @@
         <div class="base-head"><b>変更後（変更想定）</b><button class="b" id="clearBase">すべて外す</button></div>
         <label class="drop" id="dropBase" for="fileBase">
           <span data-i18n>変更後の <b>*.nac.yaml</b> またはフォルダをドロップ<br>（例：変更ブランチのデータ。上の欄は現在のデータ）</span>
-          <input type="file" id="fileBase" multiple accept=".yaml,.yml,text/yaml,application/yaml" hidden>
+          <input type="file" id="fileBase" multiple accept=".yaml,.yml,.tf,.json,text/yaml,application/yaml" hidden>
         </label>
         <div class="sample-row"><button class="b" id="loadSamplePlan">見本の変更後データを読み込む</button></div>
         <div class="sources" id="sourcesBase"></div>

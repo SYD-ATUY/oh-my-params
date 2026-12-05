@@ -19,6 +19,7 @@ const N = require(path.join(ROOT, "src/nac.js")), { Model } = require(path.join(
 const S = require(path.join(ROOT, "src/sheets.js")), K = require(path.join(ROOT, "src/checks.js"));
 const D = require(path.join(ROOT, "src/diagram.js")), Df = require(path.join(ROOT, "src/diff.js"));
 const I = require(path.join(ROOT, "src/i18n.js")), T = I.t;
+const V = require(path.join(ROOT, "src/version.js"));
 const VERSION = fs.readFileSync(path.join(ROOT, "VERSION"), "utf8").trim();
 
 const USAGE = `Oh My Params ${VERSION}
@@ -32,12 +33,16 @@ usage:
 common options:
   --catalog <version>   nac-aci catalog to use (default: newest bundled)
   --lang ja|en          language of reports, findings and Excel (default: from LANG)
+  --module-defaults <f> the nac-aci module's defaults/defaults.yaml (default: found under .terraform/modules)
+
+The nac-aci version is read from *.tf (module "..." { source = "netascode/nac-aci/aci", version = ... })
+and .terraform/modules/modules.json next to the data or in its parent folder.
 `;
 
 // ---------- 引数 ----------
 function parseArgs(argv) {
   const a = { cmd: argv[0], paths: [], before: [], opts: {} };
-  const takes = new Set(["-o", "--before-ref", "--svg-dir", "--xlsx", "--fail-on", "--fail-on-new", "--catalog", "--lang"]);
+  const takes = new Set(["-o", "--before-ref", "--svg-dir", "--xlsx", "--fail-on", "--fail-on-new", "--catalog", "--lang", "--module-defaults"]);
   let inBefore = false;
   for (let i = 1; i < argv.length; i++) {
     const x = argv[i];
@@ -52,11 +57,36 @@ function die(msg) { process.stderr.write(`omp: ${msg}\n\n${USAGE}`); process.exi
 
 // ---------- 読み込み ----------
 const isYaml = (n) => /\.ya?ml$/i.test(n);
-function walk(p) {
+// フォルダの中の YAML（と版の情報）。.terraform は modules.json とモジュールの既定値だけ、.git は読まない
+function walk(p, base) {
   const st = fs.statSync(p);
   if (st.isFile()) return [p];
+  base = base || p;
   return fs.readdirSync(p, { withFileTypes: true }).sort((x, y) => x.name.localeCompare(y.name))
-    .flatMap((e) => (e.isDirectory() ? walk(path.join(p, e.name)) : isYaml(e.name) ? [path.join(p, e.name)] : []));
+    .flatMap((e) => {
+      const q = path.join(p, e.name), rel = path.relative(base, q).split(path.sep).join("/");
+      if (e.isDirectory()) return e.name === ".git" || e.name === "node_modules" ? [] : walk(q, base);
+      return V.wanted(rel) ? [q] : [];
+    });
+}
+// 版の情報を、渡したパスとその親・カレントディレクトリから探す（データは data/、main.tf はその親、という置き方が多いため）
+function versionHints(paths) {
+  const dirs = new Set([process.cwd()]);
+  for (const p of paths) {
+    const d = fs.existsSync(p) && fs.statSync(p).isDirectory() ? path.resolve(p) : path.dirname(path.resolve(p));
+    dirs.add(d); dirs.add(path.dirname(d));
+  }
+  const out = [];
+  for (const d of dirs) {
+    let names = [];
+    try { names = fs.readdirSync(d); } catch (e) { continue; }
+    for (const n of names.filter((n) => /\.tf$/.test(n)).sort()) out.push(path.join(d, n));
+    const mj = path.join(d, ".terraform/modules/modules.json");
+    if (fs.existsSync(mj)) out.push(mj);
+    const mods = path.join(d, ".terraform/modules");
+    try { for (const m of fs.readdirSync(mods)) { const f = path.join(mods, m, "defaults/defaults.yaml"); if (fs.existsSync(f)) out.push(f); } } catch (e) { /* なし */ }
+  }
+  return [...new Set(out)].map((f) => ({ name: f.split(path.sep).join("/"), text: fs.readFileSync(f, "utf8") }));
 }
 function filesFromPaths(paths) {
   const out = [];
@@ -83,7 +113,8 @@ function filesFromGit(ref, paths) {
 
 function load(files, model) {
   const docs = [], errors = [];
-  for (const f of files) {
+  for (const f of files.filter((f) => isYaml(f.name))) {
+    if (/(^|\/)defaults\/defaults\.ya?ml$/.test(f.name)) continue; // モジュールの既定値は model に渡す（データとしては読まない）
     try { for (const doc of N.parseYaml(f.text, yaml)) docs.push({ doc, source: f.name }); }
     catch (e) { errors.push(`${f.name}: ${e.message}${e.where ? ` (line ${e.where.line}, column ${e.where.column})` : ""}`); }
   }
@@ -98,14 +129,33 @@ function build(loaded, model, o) {
   return { sheets, checks, apic: comb.apic, files: loaded.files, opts: o };
 }
 
-function makeModel(o) {
+// カタログ：--catalog があればそれ、無ければ見つけた版の情報から選ぶ（合う版が無ければ近い旧版）、それも無ければ最新
+function makeModel(o, hints) {
   const overrides = yaml.load(fs.readFileSync(path.join(ROOT, "catalog/overrides.yaml"), "utf8"));
   const cats = fs.readdirSync(path.join(ROOT, "catalog")).filter((f) => /^nac-aci-.*\.json$/.test(f))
     .map((f) => JSON.parse(fs.readFileSync(path.join(ROOT, "catalog", f), "utf8")))
-    .sort((x, y) => String(y.version).localeCompare(String(x.version), undefined, { numeric: true }));
-  const cat = o["--catalog"] ? cats.find((c) => c.version === o["--catalog"]) : cats[0];
-  if (!cat) die(`catalog not found: ${o["--catalog"]} (bundled: ${cats.map((c) => c.version).join(", ")})`);
-  return new Model(cat, overrides);
+    .sort((x, y) => String(y.source.version).localeCompare(String(x.source.version), undefined, { numeric: true }));
+  let cat = cats[0];
+  if (o["--catalog"]) {
+    cat = cats.find((c) => c.source.version === o["--catalog"]);
+    if (!cat) die(`catalog not found: ${o["--catalog"]} (bundled: ${cats.map((c) => c.source.version).join(", ")})`);
+  } else {
+    const d = V.detect(hints);
+    const p = d && V.pick(cats.map((c) => c.source.version), d.version);
+    if (p) {
+      cat = cats[p.index];
+      process.stderr.write(p.match === "exact" ? `nac-aci ${d.version} (${d.file}): using its data model\n`
+        : `nac-aci ${d.version} (${d.file}) is not built in; using nac-aci ${p.version}. Defaults may differ; pass the module's defaults/defaults.yaml with --module-defaults.\n`);
+    }
+  }
+  const model = new Model(cat, overrides);
+  // モジュール本体の既定値：--module-defaults、無ければ見つけた .terraform/modules/*/defaults/defaults.yaml
+  const mdFile = o["--module-defaults"] ? { name: o["--module-defaults"], text: fs.readFileSync(o["--module-defaults"], "utf8") } : hints.find((h) => /(^|\/)defaults\/defaults\.ya?ml$/.test(h.name));
+  if (mdFile) {
+    const doc = N.parseYaml(mdFile.text, yaml).find((d) => d && d.defaults);
+    if (doc) { model.setModuleDefaults(doc.defaults); process.stderr.write(`defaults: ${mdFile.name}\n`); }
+  }
+  return model;
 }
 
 // ---------- Excel ----------
@@ -211,8 +261,9 @@ async function main() {
   if (!a.paths.length) die("give at least one YAML file or folder");
   // 言語：--lang、無ければ環境変数 LANG（ja で始まれば日本語、それ以外は英語）
   I.setLang(o["--lang"] || I.detect(process.env.LC_ALL || process.env.LC_MESSAGES || process.env.LANG || ""));
-  const model = makeModel(o);
-  const after = load(filesFromPaths(a.paths), model);
+  const afterFiles = filesFromPaths(a.paths);
+  const model = makeModel(o, afterFiles.filter((f) => !isYaml(f.name) || /(^|\/)defaults\/defaults\.ya?ml$/.test(f.name)).concat(versionHints(a.paths)));
+  const after = load(afterFiles, model);
   if (after.errors.length) { process.stderr.write(after.errors.map((e) => `YAML error: ${e}\n`).join("")); return 2; }
   if (!after.files.length) die("no YAML files found");
   const r = build(after, model, o);

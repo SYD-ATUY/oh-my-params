@@ -2,6 +2,7 @@
 (function () {
   "use strict";
   const { nac: N, model: M, sheets: S, checks: K, xlsx: X, diagram: D, guide: G, diff: Df, refs: Rf, i18n: I } = window.OMP;
+  const V = window.OMP.version;
   const T = I.t; // 翻訳（t は局所変数に使っている箇所があるため T）
   const CATALOGS = window.OMP_CATALOGS || [];
   const OVERRIDES = window.OMP_OVERRIDES || {};
@@ -70,9 +71,31 @@
     $("optCatalog").value = String(catalogIdx);
   }
   let model = CATALOGS.length ? new M.Model(CATALOGS[catalogIdx], OVERRIDES) : null;
+  function useCatalog(i) { catalogIdx = i; model = new M.Model(CATALOGS[catalogIdx], OVERRIDES); $("optCatalog").value = String(catalogIdx); }
   $("optCatalog").addEventListener("change", (e) => {
-    catalogIdx = +e.target.value; model = new M.Model(CATALOGS[catalogIdx], OVERRIDES); store.set("catalog", model.version); rebuild();
+    useCatalog(+e.target.value); store.set("catalog", model.version); rebuild();
   });
+  // 読み込んだファイル（*.tf・modules.json）から nac-aci の版を読み取り、合うカタログを選ぶ。
+  // 版の情報が変わったときだけ選び直す（その後に手で選んだカタログは尊重する）
+  let detected = null, detectedKey = "";
+  function applyDetectedVersion(list) {
+    const d = V.detect(list.filter((s) => s.role === "version"));
+    const key = d ? `${d.file}|${d.version}` : "";
+    if (key === detectedKey) return;
+    detectedKey = key; detected = null;
+    if (!d) return;
+    const p = V.pick(CATALOGS.map((c) => c.source.version), d.version);
+    detected = Object.assign({}, d, { match: p ? p.match : null });
+    if (p) useCatalog(p.index);
+  }
+  function versionNote() {
+    if (!detected) return "";
+    const how = { installed: T("インストール済み"), pinned: T("指定"), constraint: T("制約 {c}", { c: detected.constraint }) }[detected.how] || "";
+    const base = T("nac-aci {v}（{file}・{how}）", { v: detected.version, file: detected.file, how });
+    if (detected.match === "exact" && model.version === detected.version) return T("データモデル：{base} に合わせて表示しています。", { base });
+    if (model.version !== detected.version && detected.match === "exact") return T("データモデル：{base} ですが、手で nac-aci {m} を選んでいます。", { base, m: model.version });
+    return T("データモデル：{base} のカタログが同梱されていないため、nac-aci {m} で表示しています。既定値が違う可能性があります。モジュールの defaults/defaults.yaml を読み込むと、既定値はその版のものになります。", { base, m: model.version });
+  }
   const opts = store.get("opts", { mask: true, defaults: true });
   $("optMask").checked = opts.mask !== false; $("optDefaults").checked = opts.defaults !== false;
   for (const id of ["optMask", "optDefaults"]) $(id).addEventListener("change", () => {
@@ -86,10 +109,16 @@
   let seq = 0;
 
   function parseSource(src) {
+    // 版の情報（*.tf・modules.json）：YAML としては読まない
+    if (/\.tf$/i.test(src.name) || /(^|\/)modules\.json$/.test(src.name)) {
+      src.docs = []; src.error = null; src.role = "version";
+      const d = V.detect([src]); src.note = d ? `nac-aci ${d.version}` : T("nac-aci の module が見つかりません");
+      return;
+    }
     try {
-      src.docs = N.parseYaml(src.text, jsyaml); src.error = null;
+      src.docs = N.parseYaml(src.text, jsyaml); src.error = null; src.note = "";
       const hasData = src.docs.some((d) => d && d.apic), hasDef = src.docs.some((d) => d && d.defaults);
-      src.role = hasData && hasDef ? "data+defaults" : hasDef ? "defaults" : hasData ? "data" : "unknown";
+      src.role = V.isModuleDefaults(src.name, src.docs) ? "module-defaults" : hasData && hasDef ? "data+defaults" : hasDef ? "defaults" : hasData ? "data" : "unknown";
     } catch (e) {
       src.docs = []; src.role = "error";
       src.error = T("YAML の構文エラー：{msg}", { msg: e.message }) + (e.where ? T("（{line} 行目 {col} 文字目）", { line: e.where.line, col: e.where.column }) : "");
@@ -102,7 +131,7 @@
   // items: [{ name, file }]。読み込みの終わる順ではなく、渡された順で並べる（結合順が結果を左右するため）
   // side: "current"（通常の入力＝現在）か "plan"（変更想定＝変更後）
   async function addFiles(items, side) {
-    items = items.filter((x) => isYaml(x.name));
+    items = items.filter((x) => V.wanted(x.name));
     if (!items.length) return toast(T("YAML ファイルがありませんでした"));
     const list = side === "plan" ? planSources : sources;
     const read = await Promise.all(items.map((x) => x.file.text().then((text) => ({ name: x.name, text }), () => ({ name: x.name, error: true }))));
@@ -205,13 +234,13 @@
     $("sourcesBase").innerHTML = sourceList(planSources);
   }
   function sourceList(list) {
-    const roleLabel = { data: "data", defaults: "defaults", "data+defaults": "data+defaults", unknown: T("対象外"), error: T("エラー") };
+    const roleLabel = { data: "data", defaults: "defaults", "data+defaults": "data+defaults", "module-defaults": T("モジュールの既定値"), version: T("版の情報"), unknown: T("対象外"), error: T("エラー") };
     return list.map((s, i) => `
       <div class="src ${s.role === "defaults" ? "defaults" : ""} ${s.error ? "error" : ""}">
         <span class="dot"></span><span class="ord">${i + 1}</span><span class="name" title="${esc(s.name)}">${esc(s.name)}</span>
         <span class="chip">${roleLabel[s.role]}</span>
         <span><button class="b icon" data-up="${s.id}" title="${T("結合順を上げる")}" ${i ? "" : "disabled"}>▲</button><button class="b icon" data-rm="${s.id}" title="${T("外す")}">✕</button></span>
-        ${s.error ? `<span class="err">${esc(s.error)}</span>` : s.role === "unknown" ? `<span class="err">${T("apic: も defaults: も含まれていません")}</span>` : ""}
+        ${s.error ? `<span class="err">${esc(s.error)}</span>` : s.role === "unknown" ? `<span class="err">${T("apic: も defaults: も含まれていません")}</span>` : s.note ? `<span class="note">${esc(s.note)}</span>` : ""}
       </div>`).join("");
   }
   $("sources").addEventListener("click", (e) => {
@@ -236,17 +265,24 @@
     if (!model) { setState("err", "NO CATALOG"); return; }
     // 比較中は、変更想定（変更後）のデータを表示・Excel・図・ガイドの対象にし、現在のデータを変更前として比べる
     const afterSrc = comparing() ? planSources : sources;
-    const docs = afterSrc.filter((s) => !s.error).flatMap((s) => s.docs.map((doc) => ({ doc, source: s.name })));
+    // データモデルの版と、モジュール本体の既定値（比較中は変更後の側を優先し、無ければ現在の側）
+    applyDetectedVersion(afterSrc.some((s) => s.role === "version") ? afterSrc : sources);
+    const modDef = [afterSrc, sources].map((l) => l.find((s) => s.role === "module-defaults")).find(Boolean);
+    model.setModuleDefaults(modDef ? modDef.docs.find((d) => d && d.defaults).defaults : null);
+    const usable = (s) => !s.error && s.role !== "module-defaults";
+    const docs = afterSrc.filter(usable).flatMap((s) => s.docs.map((doc) => ({ doc, source: s.name })));
     const comb = N.combine(docs, (mp, item, i) => model.label(mp, item, i));
     apic = comb.apic; lastDefaults = comb.defaults;
     const built = S.buildSheets(comb.apic, model, comb.defaults, { mask: opts.mask !== false, defaultColumns: opts.defaults !== false });
     sheets = built.sheets.concat(S.auxSheets(comb.defaults, comb.other, { mask: opts.mask !== false }, model));
     checks = K.checkAll(comb.apic, model, comb.events, built.unknown, comb.defaults);
     notes = comb.otherKeys.length ? [T("apic 以外の最上位キーは Other タブに出しています：{keys}", { keys: comb.otherKeys.join(", ") })] : [];
+    if (versionNote()) notes.push(versionNote());
+    if (modDef) notes.push(T("既定値：読み込んだモジュールの {file} を使っています（defaults.nac.yaml の値が優先）。", { file: modDef.name }));
     // 比較：現在（変更前）のデータでも同じ処理を行い、シートと確認事項を比べる
     diffRes = null; checksDiff = null; baseApic = null;
     if (comparing()) {
-      const bdocs = sources.filter((s) => !s.error).flatMap((s) => s.docs.map((doc) => ({ doc, source: s.name })));
+      const bdocs = sources.filter(usable).flatMap((s) => s.docs.map((doc) => ({ doc, source: s.name })));
       const bc = N.combine(bdocs, (mp, item, i) => model.label(mp, item, i));
       baseApic = bc.apic;
       const bb = S.buildSheets(bc.apic, model, bc.defaults, { mask: opts.mask !== false, defaultColumns: opts.defaults !== false });
@@ -263,6 +299,8 @@
     $("hdrFiles").textContent = `${afterSrc.length} files`;
     $("hdrRows").textContent = `${total} rows`;
     $("hdrCatalog").textContent = `nac-aci ${model.version}`;
+    $("hdrCatalog").classList.toggle("warn", !!(detected && detected.version !== model.version));
+    $("hdrCatalog").title = versionNote() || T("シートの元にしたデータモデル（nac-aci モジュールの版）");
     const errs = sources.filter((s) => s.error).length;
     const ce = checks.filter((c) => c.level === "error").length, cw = checks.filter((c) => c.level === "warn").length;
     if (errs) setState("err", "YAML ERROR"); else if (ce) setState("err", `${ce} ISSUES`); else if (cw) setState("warn", `${cw} WARN`); else setState("", total ? "OK" : "READY");

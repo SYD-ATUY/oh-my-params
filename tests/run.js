@@ -364,6 +364,50 @@ for (const catalog of catalogs) {
     assert.ok(r.stdout.includes("- `fabric_policies.proxy_policy`"));
   });
 
+  test("version: read the nac-aci version from Terraform files and modules.json", () => {
+    const V = require(path.join(ROOT, "src/version.js"));
+    const tf = `terraform {\n}\n# comment\nmodule "aci" {\n  source  = "netascode/nac-aci/aci"\n  version = "2.1.0"\n  yaml_directories = ["data"]\n}\n`;
+    assert.deepStrictEqual(V.fromTerraform(tf), { version: "2.1.0", how: "pinned", constraint: "2.1.0" });
+    assert.strictEqual(V.fromTerraform(tf.replace('"2.1.0"', '"~> 2.0.0"')).how, "constraint");
+    assert.strictEqual(V.fromTerraform(`module "x" {\n source = "git::https://github.com/netascode/terraform-aci-nac-aci.git?ref=v2.0.0"\n}`).version, "2.0.0");
+    assert.strictEqual(V.fromTerraform(`module "x" {\n source = "netascode/nac-ndo/mso"\n version = "1.0.0"\n}`), null);
+    const mj = JSON.stringify({ Modules: [{ Key: "", Source: "", Dir: "." }, { Key: "aci", Source: "registry.terraform.io/netascode/nac-aci/aci", Version: "2.0.0", Dir: ".terraform/modules/aci" }] });
+    // インストール済みの版（modules.json）を、main.tf の指定より優先する
+    assert.deepStrictEqual(V.detect([{ name: "main.tf", text: tf }, { name: ".terraform/modules/modules.json", text: mj }]), { version: "2.0.0", how: "installed", file: ".terraform/modules/modules.json" });
+  });
+  test("version: pick the matching catalog, else the nearest older one", () => {
+    const V = require(path.join(ROOT, "src/version.js"));
+    const av = ["2.1.0", "2.0.0"];
+    assert.deepStrictEqual(V.pick(av, "2.0.0"), { index: 1, version: "2.0.0", match: "exact" });
+    assert.deepStrictEqual(V.pick(av, "2.2.1"), { index: 0, version: "2.1.0", match: "older" });
+    assert.deepStrictEqual(V.pick(av, "1.2.0"), { index: 1, version: "2.0.0", match: "newer" });
+  });
+  test("version: folder loading skips .terraform except modules.json and the module defaults", () => {
+    const V = require(path.join(ROOT, "src/version.js"));
+    assert.ok(V.wanted("repo/data/tenant.nac.yaml") && V.wanted("repo/main.tf"));
+    assert.ok(V.wanted("repo/.terraform/modules/modules.json") && V.wanted("repo/.terraform/modules/aci/defaults/defaults.yaml"));
+    assert.ok(!V.wanted("repo/.terraform/modules/aci/examples/full/data.yaml") && !V.wanted("repo/.git/config") && !V.wanted("repo/README.md"));
+  });
+  test("module defaults: the module's defaults.yaml replaces the built-in defaults; defaults.nac.yaml still wins", () => {
+    const m = new Model(catalog, overrides);
+    const before = m.defaultOf("fabric_policies", "fabric_isis_bfd", null);
+    assert.ok(before && before.src === "module");
+    m.setModuleDefaults({ apic: { fabric_policies: { fabric_isis_bfd: "from-file" }, tenants: { bridge_domains: { arp_flooding: "x" } } } });
+    assert.deepStrictEqual(m.defaultOf("fabric_policies", "fabric_isis_bfd", null), { v: "from-file", src: "modfile" });
+    assert.deepStrictEqual(m.defaultOf("fabric_policies", "fabric_isis_bfd", { apic: { fabric_policies: { fabric_isis_bfd: "mine" } } }), { v: "mine", src: "user" });
+    // ファイルにあるパスで、ファイルに無い属性はカタログで補わない
+    assert.strictEqual(m.defaultOf("tenants.bridge_domains", "unicast_routing", null), null);
+    // ファイルに無いパスはカタログに従う
+    assert.ok(m.defaultOf("tenants.vrfs", "enforcement_preference", null) !== undefined);
+    const V = require(path.join(ROOT, "src/version.js"));
+    assert.ok(V.isModuleDefaults(".terraform/modules/aci/defaults/defaults.yaml", [{ defaults: { apic: {} } }]));
+    assert.ok(!V.isModuleDefaults("data/defaults.nac.yaml", [{ defaults: { apic: {} } }]));
+    // ファイル選択で 1 つだけ選んだとき（フォルダ名なし）は、値の多さで見分ける
+    const big = { defaults: { apic: Object.fromEntries(Array.from({ length: 400 }, (_, i) => [`a${i}`, i])) } };
+    assert.ok(V.isModuleDefaults("defaults.yaml", [big]));
+    assert.ok(!V.isModuleDefaults("defaults.yaml", [{ defaults: { apic: { tenants: { bridge_domains: { arp_flooding: true } } } } }]));
+  });
+
   // ---------- 言語（English） ----------
   test("i18n: every translated text in src/ has an English entry with the same placeholders", () => {
     const I = require(path.join(ROOT, "src/i18n.js"));

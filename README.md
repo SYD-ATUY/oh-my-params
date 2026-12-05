@@ -133,6 +133,7 @@ node bin/omp.js diff new/ --before old/ -o review.html     # one HTML report wit
 | `--fail-on-new error\|warn` | `diff`: exit 1 when the change introduces such findings |
 | `--no-mask`, `--no-defaults`, `--catalog <version>` | show secrets, hide default-only columns, pick the nac-aci version |
 | `--lang ja\|en` | language of reports, findings and Excel (default: from `LANG`) |
+| `--module-defaults <file>` | the module's `defaults/defaults.yaml` (default: found under `.terraform/modules`) |
 | `--no-protect` | `build`: do not protect the sheets |
 
 Exit codes: `0` ok, `1` findings, `2` usage or YAML error.
@@ -176,6 +177,26 @@ Interface settings are read from wherever your data puts them: `interface_polici
 | nac-aci | Catalog |
 |---|---|
 | 2.1.0 | `catalog/nac-aci-2.1.0.json` |
+| 2.0.0 | `catalog/nac-aci-2.0.0.json` |
+
+### Matching your nac-aci version
+
+Defaults change between releases (2.1.0 changed `fabric_isis_bfd` from true to false), so the sheets should use
+the data model of the release you deploy with.
+
+- **Version.** Drop your Terraform root folder (or `main.tf` and `.terraform/modules/modules.json` with the data).
+  The version is read from `.terraform/modules/modules.json` (what `terraform init` installed) or from the
+  `module` block with `source = "netascode/nac-aci/aci"` in `*.tf`, and the matching catalog is chosen.
+  If that release is not built in, the nearest older one is used and the header shows a warning.
+  The command line does the same, looking next to the data and in its parent folder.
+- **Defaults.** Drop the module's `defaults/defaults.yaml` (under `.terraform/modules/<name>/`) and its values
+  replace the built-in defaults, so the sheets show that release's defaults even without a matching catalog.
+  Your `defaults.nac.yaml` still wins. Command line: found automatically, or `--module-defaults <file>`.
+- **Folders.** When a folder is loaded, `.terraform/` is skipped except for `modules.json` and the module defaults,
+  so the module's own example YAML never mixes into your data.
+- **New releases.** The `catalog-update` workflow builds the catalog for a new nac-aci release and opens a pull
+  request listing what changed: paths and attributes added or removed, changed defaults, APIC class changes,
+  and `overrides.yaml` entries that need fixing (`python3 catalog/diff.py OLD.json NEW.json`).
 
 Several catalogs can be built in; the viewer lets you choose (newest by default).
 The architecture dropdown in the header lists the NaC data models the tool reads; today that is APIC (Cisco ACI) only.

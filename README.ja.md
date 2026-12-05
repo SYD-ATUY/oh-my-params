@@ -109,6 +109,7 @@ node bin/omp.js diff new/ --before old/ -o review.html     # 変わった論理�
 | `--fail-on-new error\|warn` | `diff`：この変更でこの水準以上の指摘が増えたら終了コード 1 |
 | `--no-mask`、`--no-defaults`、`--catalog <version>` | 秘密の値を表示、既定値だけの列を出さない、nac-aci のバージョンを指定 |
 | `--lang ja\|en` | レポート・確認事項・Excel の言語（省略時は環境変数 `LANG` から決定） |
+| `--module-defaults <file>` | モジュールの `defaults/defaults.yaml`（省略時は `.terraform/modules` の下を探す） |
 | `--no-protect` | `build`：シートを保護しない |
 
 終了コードは `0` が正常、`1` が指摘あり、`2` が使い方または YAML の誤りです。
@@ -146,6 +147,16 @@ bin/omp.js                        同じ処理をコマンドラインから
 | nac-aci | カタログ |
 |---|---|
 | 2.1.0 | `catalog/nac-aci-2.1.0.json` |
+| 2.0.0 | `catalog/nac-aci-2.0.0.json` |
+
+### 使っている nac-aci の版に合わせる
+
+既定値はリリースごとに変わります（2.1.0 では `fabric_isis_bfd` が true から false になりました）。シートは、実際に反映に使う版のデータモデルで作るのが正確です。
+
+- **版**：Terraform のルートフォルダ（またはデータと一緒に `main.tf` と `.terraform/modules/modules.json`）をドロップすると、版を読み取って合うカタログを選びます。読み取り元は、`.terraform/modules/modules.json`（`terraform init` で入った版）か、`*.tf` の `source = "netascode/nac-aci/aci"` の `module` ブロックです。その版のカタログが同梱されていなければ、最も近い旧版を使い、画面上部に警告を出します。コマンドラインも同じで、データの隣と親のフォルダを探します。
+- **既定値**：モジュールの `defaults/defaults.yaml`（`.terraform/modules/<名前>/` の下）をドロップすると、同梱の既定値の代わりにその内容を使います。カタログが同梱されていない版でも、既定値はその版のものになります。`defaults.nac.yaml` の値が優先されるのは変わりません。コマンドラインは自動で探すか、`--module-defaults <file>` で指定します。
+- **フォルダ**：フォルダを読み込むとき、`.terraform/` の中は `modules.json` とモジュールの既定値だけを読みます。モジュールに含まれる例の YAML がデータに混ざることはありません。
+- **新しいリリース**：`catalog-update` ワークフローが nac-aci の新しいリリースのカタログを作り、変わった内容（追加・削除されたパスと属性、既定値の変更、APIC クラスの変更、直す必要のある `overrides.yaml` の項目）を載せたプルリクエストを出します（`python3 catalog/diff.py 旧.json 新.json`）。
 
 複数のカタログを組み込めます。画面で選べます（既定は最新）。画面上部のアーキテクチャの選択欄は、このツールが読める NaC のデータモデルを示します。今は APIC（Cisco ACI）のみです。nac-aci が新しいリリースを出すと、`catalog-update` ワークフローが新しいカタログを抽出します。
 

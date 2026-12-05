@@ -63,13 +63,31 @@
       return this.secretRes.some((re) => re.test(attr));
     }
     /**
-     * 既定値：defaults.nac.yaml（利用者）→ カタログ（nac-aci の defaults.yaml）の順。
-     * 返り値 { v, src: "user"|"module" } または null
+     * 読み込んだ nac-aci モジュール本体の defaults/defaults.yaml（defaults: の中身）。
+     * 指定すると、カタログ（同梱）の既定値の代わりにこちらを使う。null で解除。
+     */
+    setModuleDefaults(defaults) { this.moduleDefaults = isMap(defaults) && isMap(defaults.apic) ? defaults : null; }
+    /**
+     * 既定値：defaults.nac.yaml（利用者）→ 読み込んだモジュールの defaults.yaml → カタログ（同梱の nac-aci の defaults.yaml）の順。
+     * 返り値 { v, src: "user"|"modfile"|"module" } または null
      */
     defaultOf(path, attr, userDefaults) {
-      let cur = userDefaults && userDefaults.apic;
-      for (const seg of path ? path.split(".") : []) { cur = isMap(cur) ? cur[seg] : undefined; }
-      if (isMap(cur) && cur[attr] !== undefined && cur[attr] !== null && !isMap(cur[attr])) return { v: cur[attr], src: "user" };
+      const look = (tree) => {
+        let cur = tree && tree.apic;
+        for (const seg of path ? path.split(".") : []) { cur = isMap(cur) ? cur[seg] : undefined; }
+        return isMap(cur) && cur[attr] !== undefined && cur[attr] !== null && !isMap(cur[attr]) ? cur[attr] : undefined;
+      };
+      const u = look(userDefaults);
+      if (u !== undefined) return { v: u, src: "user" };
+      if (this.moduleDefaults) {
+        const m = look(this.moduleDefaults);
+        if (m !== undefined) return { v: m, src: "modfile" };
+        // モジュールの既定値ファイルを読み込んだときは、そこに無い値をカタログで補わない（その版に無い既定値を出さないため）
+        // ただし、ファイルに無いパス（その版に無いオブジェクト）はカタログに従う
+        let cur = this.moduleDefaults.apic;
+        for (const seg of path ? path.split(".") : []) { cur = isMap(cur) ? cur[seg] : undefined; }
+        if (isMap(cur)) return null;
+      }
       const a = this.attrs(path)[attr];
       if (a && a.default !== undefined && a.default !== null && !isMap(a.default)) return { v: a.default, src: "module" };
       return null;
