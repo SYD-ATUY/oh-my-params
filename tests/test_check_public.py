@@ -5,6 +5,7 @@
 引っかからないよう、実行時に組み立てる。
 """
 import importlib.util
+import os
 import struct
 import subprocess
 import sys
@@ -32,8 +33,11 @@ def png(*chunks):
     return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr) + b"".join(chunk(k, b) for k, b in chunks) + chunk(b"IEND", b"")
 
 
-def run(*paths):
-    r = subprocess.run([sys.executable, str(SCRIPT), *map(str, paths)], capture_output=True, text=True)
+def run(*args, env=None):
+    """スクリプトを実行する。env で環境変数を足す（OMP_PUBLIC_DENYLIST は、渡さなければ消す）。"""
+    e = {k: v for k, v in os.environ.items() if k != "OMP_PUBLIC_DENYLIST"}
+    e.update(env or {})
+    r = subprocess.run([sys.executable, str(SCRIPT), *map(str, args)], capture_output=True, text=True, env=e)
     return r.returncode, r.stdout
 
 
@@ -270,11 +274,48 @@ class Denylist(unittest.TestCase):
     def test_reads_words_ignoring_blank_and_comment_lines(self):
         with tempfile.TemporaryDirectory() as d:
             (Path(d) / ".public-denylist").write_text("# comment\n\n  word-a  \nword-b\n", encoding="utf-8")
-            self.assertEqual(cp.load_denylist(Path(d)), ["word-a", "word-b"])
+            self.assertEqual(cp.load_denylist(Path(d), {}), ["word-a", "word-b"])
 
     def test_missing_file_is_empty(self):
         with tempfile.TemporaryDirectory() as d:
-            self.assertEqual(cp.load_denylist(Path(d)), [])
+            self.assertEqual(cp.load_denylist(Path(d), {}), [])
+
+    def test_words_from_file_and_environment(self):
+        # AC-1-7。同じ規則で読み、重複は 1 つにする
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / ".public-denylist").write_text("word-a\nword-b\n", encoding="utf-8")
+            env = {"OMP_PUBLIC_DENYLIST": "# from a secret\nword-b\n\n  word-c \n"}
+            self.assertEqual(cp.load_denylist(Path(d), env), ["word-a", "word-b", "word-c"])
+
+    def test_denylist_from_env(self):
+        # AC-1-7、AC-1-10
+        w1, w2 = "Acme" + "Corp", "site" + "-xyz"
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "notes.md"
+            p.write_text(f"one {w1.lower()}\ntwo\nthree {w2.upper()}\n", encoding="utf-8")
+            code, out = run(p, env={"OMP_PUBLIC_DENYLIST": f"{w1}\n{w2}\n"})
+        self.assertEqual(code, 1)
+        self.assertIn(f"{p}:1: denylisted word\n{p}:3: denylisted word\n", out)
+        self.assertNotIn(w1.lower(), out.lower())
+        self.assertNotIn(w2.lower(), out.lower())
+
+    def test_require_denylist(self):
+        # AC-1-8
+        if (HERE.parent / ".public-denylist").exists():
+            self.skipTest(".public-denylist exists in this working tree")
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "notes.md"
+            p.write_text("nothing here\n", encoding="utf-8")
+            code, out = run("--require-denylist", p)
+            self.assertEqual(code, 2)
+            self.assertIn("no denylisted words", out)
+            code, out = run("--require-denylist", p, env={"OMP_PUBLIC_DENYLIST": "word"})
+            self.assertEqual(code, 0)
+
+    def test_unknown_option(self):
+        code, out = run("--no-such-option")
+        self.assertEqual(code, 2)
+        self.assertIn("unknown option --no-such-option", out)
 
 
 if __name__ == "__main__":
