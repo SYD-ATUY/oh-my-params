@@ -13,7 +13,9 @@ What it checks:
   * in NaC data (YAML with apic: or defaults: at the top): secret attributes
     (catalog/overrides.yaml secrets, as the viewer masks them) whose value is not
     !env, !vault or sample-not-a-real-..., and serial numbers not starting with SAMPLE.
-    Secret values are never printed.
+  * private key blocks (PEM) and access tokens of a known shape (GitHub, AWS
+    access key IDs, Slack) in any text file.
+    Secret values and tokens are never printed.
 
 Exit code 1 when something is found, 2 when the check cannot run (PyYAML or
 catalog/overrides.yaml missing). Used by CI and by scripts/pre-commit.
@@ -35,6 +37,13 @@ ALLOWED_NETS = [ipaddress.ip_network(n) for n in (
 IP_RE = re.compile(r"(?<![\d.])((?:\d{1,3}\.){3}\d{1,3})(?:/\d{1,2})?(?![\d.])")
 MAIL_RE = re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+")
 MAIL_OK = re.compile(r"(noreply|no-reply|example\.(com|org|net))", re.I)
+# 形の決まったものだけを探す。エントロピーで推定する検出は誤検出が多く、見本の値を書きにくくするため採らない
+PRIVATE_KEY_RE = re.compile(r"-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY-----")
+TOKEN_RES = [
+    ("GitHub", re.compile(r"\b(?:gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{22,})")),
+    ("AWS", re.compile(r"\b(?:AKIA|ASIA)[A-Z0-9]{16}\b")),
+    ("Slack", re.compile(r"\bxox[abprs]-[A-Za-z0-9-]{10,}")),
+]
 NAC_ROOT_RE = re.compile(r"^(apic|defaults):", re.M)
 SECRET_TAGS = ("!env", "!vault")
 SAMPLE_SECRET = "sample-not-a-real-"
@@ -148,6 +157,11 @@ def check_text(text, deny):
         for m in MAIL_RE.finditer(line):
             if not MAIL_OK.search(m.group(0)):
                 found.append((n, f"e-mail address {m.group(0)}"))
+        if PRIVATE_KEY_RE.search(line):
+            found.append((n, "private key block"))
+        for kind, r in TOKEN_RES:
+            if r.search(line):
+                found.append((n, f"access token ({kind})"))
         for r in deny_re:
             if r.search(line):
                 found.append((n, "denylisted word"))
