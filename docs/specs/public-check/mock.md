@@ -27,7 +27,7 @@ $ python3 tests/check_public.py --history --require-denylist
 3f2a9c1 tests/fixtures/sample/tenant_a.nac.yaml:72: secret value in password (use !env, !vault or sample-not-a-real-...)
 a16bed3 commit author e-mail
 a16bed3 commit message:3: denylisted word
-check_public: 3 finding(s) in history (128 files in 36 commits)
+check_public: 3 finding(s) in history (128 files in 36 commits; allowed: 2)
 ```
 
 ## 禁止語がないとき（`--require-denylist`、終了コード 2）
@@ -46,3 +46,4 @@ check_public: 0 finding(s) (no .public-denylist; only generic checks ran)
 
 - 「commit author e-mail」は、そのアドレスを出しません。作者のメールアドレスは個人の情報のためです。
 - 1 行目の `password` は属性の名前で、値ではありません。
+- `allowed: 2` は、許可リスト（`tests/public-allowlist.txt`）で許可した指摘の件数です。許可リストのない手元の検査では出しません。
