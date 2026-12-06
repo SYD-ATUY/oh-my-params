@@ -69,7 +69,9 @@ header { display: flex; align-items: center; gap: 22px; margin: 14px 18px 0; pad
 .brand { display: flex; align-items: center; gap: 12px; white-space: nowrap; }
 .brand-mark { width: 22px; height: 22px; border: 1.5px solid var(--accent); border-radius: 4px; display: grid; place-items: center; font-family: var(--mono); font-size: 11px; font-weight: 700; color: var(--accent); }
 .brand h1 { font-family: var(--mono); font-size: 15px; font-weight: 700; letter-spacing: .1em; margin: 0; color: var(--strong); }
-.brand .crumb { font-family: var(--mono); font-size: 12px; color: var(--muted); padding-left: 14px; border-left: 1px solid var(--line); }
+.brand { flex-shrink: 0; }
+/* 版の表示がメニューに重ならないように、区切りの中を横並びにして幅を確保する */
+.brand .crumb { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; flex-shrink: 0; font-family: var(--mono); font-size: 12px; color: var(--muted); padding-left: 14px; border-left: 1px solid var(--line); }
 nav { display: flex; align-items: center; gap: 4px; }
 nav button { font-family: var(--mono); font-size: 12px; color: var(--muted); background: transparent; border: 1px solid transparent; border-radius: 3px; padding: 4px 10px; cursor: pointer; }
 nav button:hover { color: var(--ink); }
@@ -176,6 +178,8 @@ input[type=checkbox] { accent-color: var(--accent); }
 .toast.show { opacity: 1; transform: none; }
 
 @media (max-width: 1100px) { .hdr-right .chip { display: none; } }
+/* 900〜1100px：見出しの行に収まらないときは折り返す（ブランドの欄は縮めない） */
+@media (max-width: 1100px) { header { height: auto; min-height: 48px; flex-wrap: wrap; row-gap: 6px; padding-top: 6px; padding-bottom: 6px; } }
 @media (max-width: 900px) {
   header { height: auto; flex-wrap: wrap; gap: 8px 16px; padding: 8px 12px; }
   .tab { height: auto; }
@@ -320,7 +324,7 @@ table.grid td.chg .now { display: block; }
 @media (max-width: 1500px) { #hdrLocal { display: none; } }
 @media (max-width: 1250px) { #hdrCatalog { display: none; } }
 @media (max-width: 1500px) { header { gap: 12px; } .hdr-right { gap: 6px; } nav button { padding-left: 8px; padding-right: 8px; } }
-@media (max-width: 1500px) { #toolVersion { display: none; } }
+@media (max-width: 1600px) { #toolVersion { display: none; } }
 .sample-row { display: flex; align-items: center; gap: 10px; margin: 8px 0 4px; }
 .hint-inline { font-size: 12px; color: var(--dim); }
 /* 対象のアーキテクチャ（今は APIC のみ。NaC の他のデータモデルに対応したら選択肢を足す） */
