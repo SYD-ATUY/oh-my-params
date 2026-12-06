@@ -1,4 +1,4 @@
-Status: In Review
+Status: Approved
 
 # docs/project-public-check
 
