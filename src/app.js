@@ -228,7 +228,27 @@
   });
   $("clearAll").addEventListener("click", () => { sources = []; $("paste").value = ""; rebuild(); });
 
+  // ---------- INPUT ペインを左へ畳む（シートを広く表示する）。状態はブラウザに覚える ----------
+  function setInputCollapsed(on) {
+    $("tabConvert").classList.toggle("collapsed", on);
+    $("openInput").hidden = !on;
+    $("closeInput").setAttribute("aria-expanded", String(!on));
+    $("openInput").setAttribute("aria-expanded", String(!on));
+    store.set("inputCollapsed", on);
+    updateRail();
+  }
+  // 畳んだ帯に、読み込んだファイルの数を出す（比較中は「現在 / 変更後」）
+  function updateRail() {
+    const n = sources.length, m = planSources.length;
+    $("railCount").textContent = $("optCompare").checked ? `${n} / ${m}` : String(n);
+    $("openInput").title = T("INPUT を開く") + "\n" + T("{n} ファイル", { n }) + ($("optCompare").checked ? "\n" + T("変更後：{n} ファイル", { n: m }) : "");
+  }
+  $("closeInput").addEventListener("click", () => setInputCollapsed(true));
+  $("openInput").addEventListener("click", () => setInputCollapsed(false));
+  setInputCollapsed(!!store.get("inputCollapsed", false));
+
   function renderSources() {
+    updateRail();
     $("sources").innerHTML = sourceList(sources);
     $("baseBox").hidden = !$("optCompare").checked;
     $("sourcesBase").innerHTML = sourceList(planSources);

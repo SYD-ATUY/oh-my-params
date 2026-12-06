@@ -41,8 +41,9 @@
 
 <!-- ============ 変換結果 ============ -->
 <section class="tab on" id="tabConvert">
-  <div class="panel">
-    <div class="head"><h2><b>INPUT</b> NaC YAML</h2><button class="b" id="clearAll">すべて外す</button></div>
+  <div class="panel" id="inputPanel">
+    <button class="rail" id="openInput" hidden title="INPUT を開く" aria-controls="inputPanel" aria-expanded="false"><span class="arr">▶</span><span class="lbl">INPUT</span><span class="cnt" id="railCount"></span></button>
+    <div class="head"><h2><b>INPUT</b> NaC YAML</h2><button class="b" id="clearAll">すべて外す</button><button class="b icon" id="closeInput" title="INPUT を左へ畳み、シートを広く表示します" aria-controls="inputPanel" aria-expanded="true">◀</button></div>
     <div class="body">
       <label class="drop" id="drop" for="file">
         <span data-i18n><b>*.nac.yaml</b> またはフォルダをここにドロップ<br>またはクリックして選択（複数可）</span>
