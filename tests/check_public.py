@@ -39,10 +39,37 @@ def files(args):
     return [ROOT / f for f in out.splitlines()]
 
 
-def main():
-    deny_file = ROOT / ".public-denylist"
-    deny = [w.strip() for w in deny_file.read_text(encoding="utf-8").splitlines() if w.strip() and not w.startswith("#")] if deny_file.exists() else []
+def load_denylist(root):
+    """root/.public-denylist の語（空行と # で始まる行を除く）。ファイルが無ければ空。"""
+    deny_file = root / ".public-denylist"
+    if not deny_file.exists():
+        return []
+    return [w.strip() for w in deny_file.read_text(encoding="utf-8").splitlines() if w.strip() and not w.startswith("#")]
+
+
+def check_text(text, deny):
+    """テキスト 1 つの指摘：[(行番号, 内容)]。ファイルにも履歴の版にも同じものを使う。"""
     deny_re = [re.compile(re.escape(w), re.I) for w in deny]
+    found = []
+    for n, line in enumerate(text.splitlines(), 1):
+        for m in IP_RE.finditer(line):
+            try:
+                ip = ipaddress.ip_address(m.group(1))
+            except ValueError:
+                continue
+            if not any(ip in net for net in ALLOWED_NETS):
+                found.append((n, f"public IPv4 address {m.group(1)} (use 192.0.2.0/24, 198.51.100.0/24 or 203.0.113.0/24)"))
+        for m in MAIL_RE.finditer(line):
+            if not MAIL_OK.search(m.group(0)):
+                found.append((n, f"e-mail address {m.group(0)}"))
+        for r in deny_re:
+            if r.search(line):
+                found.append((n, "denylisted word"))
+    return found
+
+
+def main():
+    deny = load_denylist(ROOT)
     found = []
     for f in files(sys.argv[1:]):
         rel = f.resolve().relative_to(ROOT).as_posix() if f.resolve().is_relative_to(ROOT) else str(f)
@@ -52,20 +79,7 @@ def main():
             text = f.read_text(encoding="utf-8")
         except UnicodeDecodeError:
             continue
-        for n, line in enumerate(text.splitlines(), 1):
-            for m in IP_RE.finditer(line):
-                try:
-                    ip = ipaddress.ip_address(m.group(1))
-                except ValueError:
-                    continue
-                if not any(ip in net for net in ALLOWED_NETS):
-                    found.append(f"{rel}:{n}: public IPv4 address {m.group(1)} (use 192.0.2.0/24, 198.51.100.0/24 or 203.0.113.0/24)")
-            for m in MAIL_RE.finditer(line):
-                if not MAIL_OK.search(m.group(0)):
-                    found.append(f"{rel}:{n}: e-mail address {m.group(0)}")
-            for w, r in zip(deny, deny_re):
-                if r.search(line):
-                    found.append(f"{rel}:{n}: denylisted word")
+        found += [f"{rel}:{n}: {msg}" for n, msg in check_text(text, deny)]
     for x in found:
         print(x)
     print(f"check_public: {len(found)} finding(s){'' if deny else ' (no .public-denylist; only generic checks ran)'}")
