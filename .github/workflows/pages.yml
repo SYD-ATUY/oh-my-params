@@ -21,12 +21,20 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0            # the publishing check reads the whole history
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
       - run: pip install pyyaml
-      - run: node tests/run.js
+      - run: npm test
+      # The demo is public: the whole history, with the denylist from the PUBLIC_DENYLIST secret.
+      # Fails (and nothing is deployed) when the secret is not set.
+      - name: Check what gets published
+        env:
+          OMP_PUBLIC_DENYLIST: ${{ secrets.PUBLIC_DENYLIST }}
+        run: python3 tests/check_public.py --history --require-denylist
       - run: python3 build.py
       - run: |
           mkdir -p _site
