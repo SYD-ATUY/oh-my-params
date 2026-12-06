@@ -3,6 +3,7 @@
 
     python3 tests/check_public.py            # files tracked or staged in git
     python3 tests/check_public.py PATH...    # given files
+    --require-denylist                       # fail (exit 2) when there are no denylisted words
 
 What it checks:
   * IPv4 addresses outside documentation (RFC 5737), private (RFC 1918),
@@ -12,6 +13,8 @@ What it checks:
   * e-mail addresses (except noreply / example domains)
   * words listed in .public-denylist (one per line, case-insensitive). That file
     is git-ignored: put customer names, site codes, host names, tenant names there.
+    Words in the environment variable OMP_PUBLIC_DENYLIST (same format) are added;
+    CI passes them from a secret.
   * in NaC data (YAML with apic: or defaults: at the top): secret attributes
     (catalog/overrides.yaml secrets, as the viewer masks them) whose value is not
     !env, !vault or sample-not-a-real-..., and serial numbers not starting with SAMPLE.
@@ -22,9 +25,11 @@ What it checks:
     listed as not checked; that alone does not fail.
 
 Exit code 1 when something is found, 2 when the check cannot run (PyYAML or
-catalog/overrides.yaml missing). Used by CI and by scripts/pre-commit.
+catalog/overrides.yaml missing, unknown option, or no denylisted words with
+--require-denylist). Used by CI and by scripts/pre-commit.
 """
 import ipaddress
+import os
 import re
 import struct
 import subprocess
@@ -77,12 +82,12 @@ def files(args):
     return [ROOT / f for f in out.splitlines()]
 
 
-def load_denylist(root):
-    """root/.public-denylist の語（空行と # で始まる行を除く）。ファイルが無ければ空。"""
+def load_denylist(root, environ):
+    """禁止語：root/.public-denylist と環境変数 OMP_PUBLIC_DENYLIST（どちらも 1 行 1 語、空行と # で始まる行を除く）。重複は 1 つ。"""
     deny_file = root / ".public-denylist"
-    if not deny_file.exists():
-        return []
-    return [w.strip() for w in deny_file.read_text(encoding="utf-8").splitlines() if w.strip() and not w.startswith("#")]
+    text = (deny_file.read_text(encoding="utf-8") if deny_file.exists() else "") + "\n" + environ.get("OMP_PUBLIC_DENYLIST", "")
+    words = [w.strip() for w in text.splitlines() if w.strip() and not w.startswith("#")]
+    return list(dict.fromkeys(words))
 
 
 def load_secrets(root):
@@ -220,14 +225,24 @@ def check_text(text, deny):
 
 
 def main():
-    deny = load_denylist(ROOT)
+    options = [a for a in sys.argv[1:] if a.startswith("--")]
+    paths = [a for a in sys.argv[1:] if not a.startswith("--")]
+    for o in options:
+        if o != "--require-denylist":
+            print(f"check_public: unknown option {o}")
+            sys.exit(2)
+    deny = load_denylist(ROOT, os.environ)
+    if "--require-denylist" in options and not deny:
+        # 公開の前の検査で、禁止語を渡し忘れたまま「指摘 0 件」と出さないため
+        print("check_public: no denylisted words (.public-denylist or OMP_PUBLIC_DENYLIST); refusing to check for publishing")
+        sys.exit(2)
     try:
         secrets = load_secrets(ROOT)
     except SetupError as e:
         print(f"check_public: {e}")
         sys.exit(2)
     found, unchecked = [], []
-    for f in files(sys.argv[1:]):
+    for f in files(paths):
         rel = f.resolve().relative_to(ROOT).as_posix() if f.resolve().is_relative_to(ROOT) else str(f)
         if rel.startswith(SKIP_DIRS) or rel in SKIP_FILES or not f.is_file():
             continue
