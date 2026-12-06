@@ -17,8 +17,9 @@
 </script>
 </head>
 <body>
+<div class="verbadge" id="toolVersion" aria-label="版"></div>
 <header>
-  <div class="brand"><span class="brand-mark" aria-hidden="true">N</span><h1>Oh My Params</h1><span class="crumb"><select id="arch" class="arch" aria-label="対象のアーキテクチャ" title="対象のアーキテクチャ（NaC のデータモデル）"><option value="apic">APIC</option></select> <span id="toolVersion"></span></span></div>
+  <div class="brand"><span class="brand-mark" aria-hidden="true">N</span><h1>Oh My Params</h1><span class="crumb"><select id="arch" class="arch" aria-label="対象のアーキテクチャ" title="対象のアーキテクチャ（NaC のデータモデル）"><option value="apic">APIC</option></select></span></div>
   <nav>
     <button data-tab="tabConvert" class="on">変換結果</button>
     <button data-tab="tabDiagram">論理構成図</button>
@@ -92,7 +93,7 @@
       <label class="cmp-only" id="changedOnlyBox" hidden><input type="checkbox" id="optChangedOnly"> 変更のみ</label>
       <button class="b" id="toggleSheets" aria-controls="sheetPick" aria-expanded="true" title="グループとシートの一覧を開閉します">▾ シート一覧</button>
       <select id="sheetSelect" aria-label="シート" hidden></select>
-      <input type="search" id="filter" placeholder="このシートを絞り込み（部分一致）"><span class="path" id="sheetPath"></span>
+      <input type="search" id="filter" placeholder="このシートを絞り込み（部分一致）"><button class="b" id="colFilterClear" hidden title="列ごとの絞り込みをすべて解除します">列の絞り込みを解除</button><span class="path" id="sheetPath"></span>
     </div>
     <div class="status" id="status">YAML を読み込んでください。</div>
     <div class="refpanel" id="refPanel" hidden></div>

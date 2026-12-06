@@ -363,9 +363,9 @@
   $("sheetSelect").addEventListener("change", (e) => {
     const s = display.find((x) => x.id === e.target.value); if (!s) return;
     view.sheet = s.id; if (view.group && view.group !== s.group) view.group = "";
-    $("filter").value = filterText = ""; renderNav(); renderSheet();
+    $("filter").value = filterText = ""; colFilt = null; renderNav(); renderSheet();
   });
-  $("sheetbar").addEventListener("click", (e) => { const b = e.target.closest("[data-sheet]"); if (!b) return; view.sheet = b.dataset.sheet; refSel = null; renderRefPanel(); $("filter").value = filterText = ""; renderNav(); renderSheet(); });
+  $("sheetbar").addEventListener("click", (e) => { const b = e.target.closest("[data-sheet]"); if (!b) return; view.sheet = b.dataset.sheet; refSel = null; renderRefPanel(); $("filter").value = filterText = ""; colFilt = null; renderNav(); renderSheet(); });
   let filterTimer;
   $("filter").addEventListener("input", (e) => { clearTimeout(filterTimer); filterTimer = setTimeout(() => { filterText = e.target.value.trim().toLowerCase(); renderSheet(); }, 150); });
 
@@ -433,7 +433,7 @@
         const s = sheetById.get(id); if (!s) continue;
         const idx = s.rows.findIndex((r) => { const o = rowObject(s, r); return o.name === name && (!t || o.tenant === t || s.path === "tenants"); });
         if (idx < 0) continue;
-        view.tab = s.tab; view.group = ""; view.sheet = s.id; $("filter").value = filterText = "";
+        view.tab = s.tab; view.group = ""; view.sheet = s.id; $("filter").value = filterText = ""; colFilt = null;
         refSel = { sheet: s.id, row: idx };
         renderNav(); renderSheet(); renderRefPanel();
         let tries = 0;
@@ -445,6 +445,83 @@
     toast(T("参照先「{name}」は読み込んだ YAML にありません（APIC の既定のポリシーなど）", { name }));
     return false;
   }
+
+  // ---------- 列の絞り込み（Excel のオートフィルタと同じ形）：見出しの ▼ から値を選ぶ ----------
+  // colFilt：{ sheet, cols: Map(列番号 -> 表示する値の Set) }。別のシートに移ると解除（renderSheet で確認）
+  let colFilt = null;
+  const CF_BLANK = "\u0000blank";      // 空のセルを表す値
+  const CF_MAX_VALUES = 1000;          // 一覧に出す値の数の上限
+  // セルの値：改行で区切られた複数の値は別々に扱う（リストの値）
+  const cfValues = (c) => { const v = c ? String(c.v) : ""; return v === "" ? [CF_BLANK] : v.split("\n"); };
+  const colPass = (r, cols) => { for (const [j, set] of cols) if (!cfValues(r[j]).some((v) => set.has(v))) return false; return true; };
+  const cfLabel = (v) => (v === CF_BLANK ? T("（空白）") : v);
+  const cfPop = document.createElement("div");
+  cfPop.className = "cfpop"; cfPop.hidden = true;
+  document.body.appendChild(cfPop);
+  let cfState = null; // { col, values: [[v, n]], checked: Set }
+  function openColFilter(btn) {
+    const s = sheetById.get(view.sheet); if (!s) return;
+    const j = +btn.dataset.cf;
+    // 値の一覧は、この列以外の絞り込みを通った行から作る（Excel と同じ）
+    const others = new Map([...colFilt.cols].filter(([k]) => k !== j));
+    let rows = s.rows;
+    if (changedOnly()) rows = rows.filter((r) => r.ds);
+    if (filterText) rows = rows.filter((r) => r.some((c) => c.v.toLowerCase().includes(filterText)));
+    rows = rows.filter((r) => colPass(r, others));
+    const counts = new Map();
+    for (const r of rows) for (const v of new Set(cfValues(r[j]))) counts.set(v, (counts.get(v) || 0) + 1);
+    const values = [...counts].sort((a, b) => (a[0] === CF_BLANK) - (b[0] === CF_BLANK) || a[0].localeCompare(b[0], undefined, { numeric: true }));
+    const cur = colFilt.cols.get(j);
+    cfState = { col: j, values, checked: new Set(cur ? values.map((x) => x[0]).filter((v) => cur.has(v)) : values.map((x) => x[0])) };
+    cfPop.innerHTML = `<div class="hd">${esc(s.columns[j].h)}</div>
+      <input type="search" class="q" placeholder="${esc(T("値を検索"))}" aria-label="${esc(T("値を検索"))}">
+      <label class="all"><input type="checkbox" data-all> ${T("すべて選択")}</label>
+      <div class="list"></div>
+      <div class="ft"><button class="b" data-clear>${T("解除")}</button><span></span><button class="b" data-cancel>${T("キャンセル")}</button><button class="b primary" data-ok>OK</button></div>`;
+    renderColFilterList();
+    cfPop.hidden = false;
+    const rc = btn.getBoundingClientRect(), w = cfPop.offsetWidth, h = cfPop.offsetHeight;
+    cfPop.style.left = Math.max(8, Math.min(rc.left, innerWidth - w - 12)) + "px";
+    cfPop.style.top = (rc.bottom + 4 + h > innerHeight - 8 ? Math.max(8, rc.top - h - 4) : rc.bottom + 4) + "px";
+    cfPop.querySelector(".q").focus();
+  }
+  function renderColFilterList(fromSearch) {
+    const q = cfPop.querySelector(".q").value.trim().toLowerCase();
+    const shown = cfState.values.filter(([v]) => !q || cfLabel(v).toLowerCase().includes(q));
+    // 検索を入れたら、一致した値をすべて選んだ状態にする（Excel と同じ）。検索を消したら元の選択に戻す
+    if (fromSearch) { if (!cfState.saved) cfState.saved = new Set(cfState.checked); cfState.checked = q ? new Set(shown.map((x) => x[0])) : cfState.saved; if (!q) cfState.saved = null; }
+    const list = shown.slice(0, CF_MAX_VALUES);
+    cfPop.querySelector(".list").innerHTML = list.map(([v, n], i) => `<label><input type="checkbox" data-i="${cfState.values.findIndex((x) => x[0] === v)}"${cfState.checked.has(v) ? " checked" : ""}> <span class="${v === CF_BLANK ? "blank" : ""}">${esc(cfLabel(v))}</span><b>${n}</b></label>`).join("") +
+      (shown.length > list.length ? `<div class="more">${T("ほか {n} 件。検索で絞り込んでください", { n: shown.length - list.length })}</div>` : "") +
+      (shown.length ? "" : `<div class="more">${T("一致する値がありません")}</div>`);
+    const all = cfPop.querySelector("[data-all]"), on = shown.filter(([v]) => cfState.checked.has(v)).length;
+    all.checked = shown.length > 0 && on === shown.length; all.indeterminate = on > 0 && on < shown.length;
+    cfState.shown = shown.map(([v]) => v);
+  }
+  const closeColFilter = () => { cfPop.hidden = true; cfState = null; };
+  cfPop.addEventListener("input", (e) => { if (e.target.classList.contains("q")) renderColFilterList(true); });
+  cfPop.addEventListener("change", (e) => {
+    const t = e.target;
+    if (t.matches("[data-all]")) { for (const v of cfState.shown) t.checked ? cfState.checked.add(v) : cfState.checked.delete(v); renderColFilterList(); return; }
+    if (t.dataset.i !== undefined) { const v = cfState.values[+t.dataset.i][0]; t.checked ? cfState.checked.add(v) : cfState.checked.delete(v); renderColFilterList(); }
+  });
+  cfPop.addEventListener("click", (e) => {
+    if (e.target.closest("[data-cancel]")) return closeColFilter();
+    if (e.target.closest("[data-clear]")) { colFilt.cols.delete(cfState.col); closeColFilter(); return renderSheet(); }
+    if (!e.target.closest("[data-ok]")) return;
+    // 検索中に OK：検索に一致して選ばれている値だけを表示する（Excel と同じ）
+    const q = cfPop.querySelector(".q").value.trim();
+    const pick = new Set((q ? cfState.shown : cfState.values.map((x) => x[0])).filter((v) => cfState.checked.has(v)));
+    if (!q && pick.size === cfState.values.length) colFilt.cols.delete(cfState.col);
+    else colFilt.cols.set(cfState.col, pick);
+    closeColFilter(); renderSheet();
+  });
+  cfPop.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") closeColFilter();
+    if (e.key === "Enter" && e.target.classList.contains("q")) cfPop.querySelector("[data-ok]").click();
+  });
+  document.addEventListener("mousedown", (e) => { if (!cfPop.hidden && !cfPop.contains(e.target) && !e.target.closest("button.cf")) closeColFilter(); });
+  $("colFilterClear").addEventListener("click", () => { if (colFilt) colFilt.cols.clear(); renderSheet(); });
 
   let renderToken = 0;
   function renderSheet() {
@@ -464,11 +541,14 @@
     let rows = s.rows.map((r, i) => [r, i]);
     if (changedOnly()) rows = rows.filter(([r]) => r.ds);
     if (filterText) rows = rows.filter(([r]) => r.some((c) => c.v.toLowerCase().includes(filterText)));
+    if (!colFilt || colFilt.sheet !== s.id) colFilt = { sheet: s.id, cols: new Map() };
+    rows = rows.filter(([r]) => colPass(r, colFilt.cols));
+    $("colFilterClear").hidden = !colFilt.cols.size;
     const token = ++renderToken;
-    $("out").innerHTML = '<table class="grid"><thead><tr><th class="num">#</th>' + s.columns.map((c) => `<th>${esc(c.h)}</th>`).join("") + "</tr></thead><tbody></tbody></table>";
+    $("out").innerHTML = '<table class="grid"><thead><tr><th class="num">#</th>' + s.columns.map((c, j) => `<th>${esc(c.h)}${/ \(#\)$/.test(c.h) ? "" : `<button class="cf${colFilt.cols.has(j) ? " on" : ""}" data-cf="${j}" title="${esc(colFilt.cols.has(j) ? T("この列で絞り込み中（{n} 件の値）", { n: colFilt.cols.get(j).size }) : T("この列の値で絞り込む"))}" aria-label="${esc(T("この列の値で絞り込む"))}">▼</button>`}</th>`).join("") + "</tr></thead><tbody></tbody></table>";
     $("out").scrollTop = 0;
     const tbody = $("out").querySelector("tbody");
-    const base = T("{title}：{shown}{rows} 行 × {cols} 列", { title: s.title, shown: filterText || changedOnly() ? `${rows.length} / ` : "", rows: s.rows.length, cols: s.columns.length }) +
+    const base = T("{title}：{shown}{rows} 行 × {cols} 列", { title: s.title, shown: filterText || changedOnly() || colFilt.cols.size ? `${rows.length} / ` : "", rows: s.rows.length, cols: s.columns.length }) +
       (s.diff ? "   " + T("変更：追加 {a}・変更 {c}・削除 {d}", { a: s.diff.add, c: s.diff.chg, d: s.diff.del }) + (s.onlyBefore ? T("（変更後には無いシート）") : "") : "") +
       (errSrc.length ? "\n" + T("構文エラーのファイルを除外しています（{files}）", { files: I.list(errSrc.map((x) => x.name)) }) : "") + (notes.length ? "\n" + notes.join("\n") : "");
     const kind = errSrc.length ? "err" : "ok";
@@ -527,7 +607,7 @@
   function gotoHit(h) {
     if (!h) return;
     const s = display.find((x) => x.id === h.sheet); if (!s) return;
-    view.tab = s.tab; view.group = ""; view.sheet = s.id; $("filter").value = filterText = "";
+    view.tab = s.tab; view.group = ""; view.sheet = s.id; $("filter").value = filterText = ""; colFilt = null;
     $("gsRes").hidden = true;
     refSel = { sheet: s.id, row: h.row, col: h.col >= 0 ? h.col : undefined };
     renderNav(); renderSheet(); renderRefPanel();
@@ -620,6 +700,8 @@
   }
   // 件数のセルから子のシートへ移る（親の見出しで絞り込む）／行番号で詳細を開く
   $("out").addEventListener("click", (e) => {
+    const cfb = e.target.closest("button.cf");
+    if (cfb) { if (cfState && cfState.col === +cfb.dataset.cf && !cfPop.hidden) closeColFilter(); else openColFilter(cfb); return; }
     const ref = e.target.closest("a.ref[data-goto]");
     if (ref) { gotoObject(ref.dataset.goto, ref.dataset.name, ref.dataset.tenant); return; }
     const num = e.target.closest("td.num");
@@ -637,7 +719,7 @@
     const row = s.rows[+a.closest("tr").dataset.row];
     const keyCell = row.find((c, j) => !s.columns[j].ctx && c.v !== "");
     view.tab = child.tab; view.group = ""; view.sheet = child.id;
-    $("filter").value = filterText = keyCell ? keyCell.v.toLowerCase() : "";
+    $("filter").value = filterText = keyCell ? keyCell.v.toLowerCase() : ""; colFilt = null;
     renderNav(); renderSheet();
   });
 
@@ -805,7 +887,7 @@
   $("gdInfo").addEventListener("click", (e) => {
     const a = e.target.closest("[data-gsheet]"); if (!a) return; e.preventDefault();
     const s = sheets.find((x) => x.id === a.dataset.gsheet); if (!s) return;
-    view.tab = s.tab; view.group = ""; view.sheet = s.id; $("filter").value = filterText = "";
+    view.tab = s.tab; view.group = ""; view.sheet = s.id; $("filter").value = filterText = ""; colFilt = null;
     showTab("tabConvert"); renderNav(); renderSheet();
   });
 
