@@ -1,4 +1,4 @@
-Status: Approved
+Status: In Review
 
 # 公開する内容の検査：タスク
 
@@ -12,7 +12,7 @@ Status: Approved
 | 4 | IPv6 のアドレスを検査する | AC-1-3 | 1 |
 | 5 | PNG のメタデータを検査し、未検査のファイルを示す | AC-1-5 | 1 |
 | 6 | 環境変数の禁止語と、`--require-denylist` | AC-1-7、AC-1-8、AC-1-10 | 1 |
-| 7 | `--history` | AC-1-6 | 2〜6 |
+| 7 | `--history` と、履歴の許可リスト `tests/public-allowlist.txt`。今の履歴に残る架空の例（`docs/specs/public-check/mock.md` の版など）を許可リストに加える | AC-1-6、AC-1-11 | 2〜6 |
 | 8 | `pages.yml` と `ci.yml` に公開前の検査を入れ、`.gitignore` に `*:Zone.Identifier` を足す。`ci.yml`、`pages.yml`、`catalog-update.yml` で個別に実行している試験を `npm test` にそろえ、`tests/test_check_public.py` も CI で動くようにする。`PROJECT.md` 3 節と 9 節のコマンドと手順を更新する変更を、別の `docs/` ブランチで提案する | AC-1-9 | 6、7 |
 
 - タスク 1〜7 は、どれも `tests/check_public.py` を変えるため、並行して作業すると衝突します。1 つずつ順に行います。
