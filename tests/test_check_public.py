@@ -6,6 +6,7 @@
 """
 import importlib.util
 import os
+import shutil
 import struct
 import subprocess
 import sys
@@ -316,6 +317,113 @@ class Denylist(unittest.TestCase):
         code, out = run("--no-such-option")
         self.assertEqual(code, 2)
         self.assertIn("unknown option --no-such-option", out)
+
+
+def git(repo, *args, email="noreply@example.com"):
+    env = dict(os.environ, GIT_AUTHOR_NAME="Tester", GIT_AUTHOR_EMAIL=email, GIT_COMMITTER_NAME="Tester", GIT_COMMITTER_EMAIL="noreply@example.com")
+    return subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True, check=True, env=env).stdout.strip()
+
+
+class History(unittest.TestCase):
+    """履歴の検査（AC-1-6）と許可リスト（AC-1-11）。このリポジトリの履歴には依存せず、一時的なリポジトリで試す。"""
+
+    DENY = "Acme" + "Corp"
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.repo = Path(self.tmp.name)
+        git(self.repo, "init", "-q", "-b", "main")
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def commit(self, files, message="change", email="noreply@example.com"):
+        for name, text in files.items():
+            p = self.repo / name
+            if text is None:
+                p.unlink()
+            else:
+                p.parent.mkdir(parents=True, exist_ok=True)
+                p.write_text(text, encoding="utf-8")
+        git(self.repo, "add", "-A")
+        git(self.repo, "commit", "-q", "--allow-empty", "-m", message, email=email)
+        return git(self.repo, "rev-parse", "--short", "HEAD")
+
+    def run_copy(self, *args, env=None):
+        """一時的なリポジトリに置いたスクリプトの写しを実行する（写しはコミットしないので履歴に入らない）。"""
+        (self.repo / "tests").mkdir(exist_ok=True)
+        (self.repo / "catalog").mkdir(exist_ok=True)
+        shutil.copy(SCRIPT, self.repo / "tests/check_public.py")
+        shutil.copy(HERE.parent / "catalog/overrides.yaml", self.repo / "catalog/overrides.yaml")
+        e = {k: v for k, v in os.environ.items() if k != "OMP_PUBLIC_DENYLIST"}
+        e.update(env or {})
+        r = subprocess.run([sys.executable, str(self.repo / "tests/check_public.py"), *args], capture_output=True, text=True, env=e)
+        return r.returncode, r.stdout
+
+    def test_history(self):
+        c1 = self.commit({"notes.md": f"hello\nsee {self.DENY} here\n"})
+        self.commit({"notes.md": None})
+        c3 = self.commit({}, message=f"fix\n\nfor {self.DENY}", email=MAIL)
+        result = cp.check_history(self.repo, [self.DENY], SECRETS, {})
+        self.assertIn(f"{c1} notes.md:2: denylisted word", result["found"])
+        self.assertIn(f"{c3} commit message:3: denylisted word", result["found"])
+        self.assertIn(f"{c3} commit author e-mail", result["found"])
+        self.assertEqual(result["commits"], 3)
+        out = "\n".join(result["found"])
+        self.assertNotIn(MAIL, out)
+        self.assertNotIn(self.DENY, out)
+
+    def test_history_checks_like_files(self):
+        # 秘密の値、PNG のメタデータ、未検査のバイナリも、今のファイルと同じに扱う
+        c1 = self.commit({"data.nac.yaml": "apic:\n  fabric_policies:\n    config_passphrase: plain\n"})
+        (self.repo / "a.png").write_bytes(png((b"tEXt", b"k\x00v")))
+        (self.repo / "b.bin").write_bytes(b"\xff\xfe")
+        c2 = self.commit({})
+        result = cp.check_history(self.repo, [], SECRETS, {})
+        self.assertIn(f"{c1} data.nac.yaml:3: secret value in config_passphrase (use !env, !vault or sample-not-a-real-...)", result["found"])
+        self.assertIn(f"{c2} a.png: image metadata (tEXt)", result["found"])
+        self.assertEqual(result["unchecked"], [f"{c2} b.bin"])
+
+    def test_history_allowlist(self):
+        c1 = self.commit({"ex.md": f"example {PUBLIC_IP} at {self.DENY}\nplain\n"})
+        blob = git(self.repo, "rev-parse", f"{c1}:ex.md")
+        self.commit({"ex.md": None})
+        (self.repo / "tests").mkdir()
+        (self.repo / "tests/public-allowlist.txt").write_text(
+            f"# invented examples\n{blob} 1 invented address in a test document\n{'0' * 40} 1 not in history\n{blob} 2 nothing there\n", encoding="utf-8")
+        code, out = self.run_copy("--history", env={"OMP_PUBLIC_DENYLIST": self.DENY})
+        self.assertEqual(code, 1)
+        self.assertIn(f"{c1} ex.md:1: denylisted word", out)
+        self.assertNotIn("public IPv4", out)
+        self.assertIn("tests/public-allowlist.txt:3: no such file version in history", out)
+        self.assertIn("tests/public-allowlist.txt:4: nothing to allow at that line", out)
+        self.assertIn("check_public: 3 finding(s) in history (1 files in 2 commits; allowed: 1)", out)
+
+    def test_allowlist_format(self):
+        good = "a" * 40
+        for text in [f"{good} 1\n", f"{good[:39]} 1 reason\n", f"{good} 0 reason\n", f"{good} x reason\n"]:
+            with self.subTest(text):
+                p = self.repo / "allow.txt"
+                p.write_text(text, encoding="utf-8")
+                with self.assertRaises(cp.SetupError):
+                    cp.load_allowlist(p)
+        p.write_text(f"# c\n\n{good} 3 a reason\n", encoding="utf-8")
+        self.assertEqual(cp.load_allowlist(p), {(good, 3): 3})
+        self.commit({"x.md": "x\n"})
+        (self.repo / "tests").mkdir()
+        (self.repo / "tests/public-allowlist.txt").write_text(f"{good} 1\n", encoding="utf-8")
+        self.assertEqual(self.run_copy("--history")[0], 2)
+
+    def test_history_needs_full_repository(self):
+        with tempfile.TemporaryDirectory() as d:
+            with self.assertRaises(cp.SetupError):
+                cp.check_history(Path(d), [], SECRETS, {})
+        self.commit({"x.md": "x\n"})
+        self.commit({"x.md": "y\n"})
+        with tempfile.TemporaryDirectory() as d:
+            subprocess.run(["git", "clone", "-q", "--depth", "1", f"file://{self.repo}", d], check=True)
+            with self.assertRaises(cp.SetupError):
+                cp.check_history(Path(d), [], SECRETS, {})
 
 
 if __name__ == "__main__":

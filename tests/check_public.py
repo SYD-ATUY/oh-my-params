@@ -4,6 +4,8 @@
     python3 tests/check_public.py            # files tracked or staged in git
     python3 tests/check_public.py PATH...    # given files
     --require-denylist                       # fail (exit 2) when there are no denylisted words
+    --history                                # every version of every file in git history,
+                                             # and commit authors, committers and messages
 
 What it checks:
   * IPv4 addresses outside documentation (RFC 5737), private (RFC 1918),
@@ -24,9 +26,14 @@ What it checks:
   * text metadata in PNG images (tEXt, zTXt, iTXt, eXIf). Other binary files are
     listed as not checked; that alone does not fail.
 
+With --history, findings in history can be allowed in tests/public-allowlist.txt,
+one per line: <blob hash (40 hex)> <line> <reason>. Only public addresses and
+e-mail addresses can be allowed (invented examples that were committed by mistake);
+history is not rewritten for those. Unused entries are reported.
+
 Exit code 1 when something is found, 2 when the check cannot run (PyYAML or
-catalog/overrides.yaml missing, unknown option, or no denylisted words with
---require-denylist). Used by CI and by scripts/pre-commit.
+catalog/overrides.yaml missing, unknown option, no denylisted words with
+--require-denylist, a malformed allowlist, or --history outside a full git clone). Used by CI and by scripts/pre-commit.
 """
 import ipaddress
 import os
@@ -66,6 +73,10 @@ SECRET_TAGS = ("!env", "!vault")
 SAMPLE_SECRET = "sample-not-a-real-"
 SAMPLE_SERIAL = "SAMPLE"
 NULL_TAG = "tag:yaml.org,2002:null"
+ALLOWLIST = "tests/public-allowlist.txt"
+ALLOWLIST_RE = re.compile(r"^([0-9a-f]{40}) +([1-9][0-9]*) +(\S.*)$")
+# 許可できるのは、秘密ではなく架空の例の書き間違いでありうる指摘だけ。秘密の値・トークン・禁止語は取り除く
+ALLOWABLE = ("public IPv4 address", "public IPv6 address", "e-mail address")
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 # 作成ソフト、作者、元のパス、Exif（機器や位置）が入りうるチャンク
 PNG_TEXT_CHUNKS = (b"tEXt", b"zTXt", b"iTXt", b"eXIf")
@@ -189,6 +200,99 @@ def check_nac_data(text, secrets):
     return sorted(found)
 
 
+def load_allowlist(path):
+    """履歴の許可リスト：{(blob, 行): 許可リストの行番号}。書式の誤りは SetupError。"""
+    entries = {}
+    for n, raw in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        m = ALLOWLIST_RE.match(line)
+        if not m:
+            raise SetupError(f"{ALLOWLIST}:{n}: expected <blob hash (40 hex)> <line> <reason>")
+        key = (m.group(1), int(m.group(2)))
+        if key in entries:
+            raise SetupError(f"{ALLOWLIST}:{n}: same entry as line {entries[key]}")
+        entries[key] = n
+    return entries
+
+
+def git_out(repo, *args, stdin=None):
+    return subprocess.run(["git", "-C", str(repo), *args], input=stdin, capture_output=True, check=True).stdout
+
+
+def history_blobs(repo):
+    """履歴のすべての版のファイル：[(blob, パス, 中身)]。同じ中身は 1 回。パスは rev-list が最初に示したもの。"""
+    paths = {}
+    for line in git_out(repo, "rev-list", "--all", "--objects").decode("utf-8", "replace").splitlines():
+        oid, _, path = line.partition(" ")
+        if path and oid not in paths:
+            paths[oid] = path
+    if not paths:
+        return []
+    kinds = git_out(repo, "cat-file", "--batch-check=%(objectname) %(objecttype)", stdin="\n".join(paths).encode()).decode().split("\n")
+    blobs = [oid for oid, kind in (k.split(" ") for k in kinds if k) if kind == "blob"]
+    data = git_out(repo, "cat-file", "--batch", stdin="\n".join(blobs).encode())
+    out, i = [], 0
+    for oid in blobs:
+        # 各版は「<oid> blob <size>\n<中身>\n」の形で続く
+        header_end = data.index(b"\n", i)
+        size = int(data[i:header_end].split(b" ")[2])
+        start = header_end + 1
+        out.append((oid, paths[oid], data[start:start + size]))
+        i = start + size + 1
+    return out
+
+
+def check_history(repo, deny, secrets, allowlist):
+    """履歴の検査。{found, unchecked, allowed, files, commits}。浅い clone やリポジトリの外では SetupError。"""
+    try:
+        shallow = git_out(repo, "rev-parse", "--is-shallow-repository").decode().strip()
+    except (subprocess.CalledProcessError, OSError):
+        raise SetupError(f"--history needs a git repository ({repo})")
+    if shallow == "true":
+        raise SetupError("--history needs the full history; this is a shallow clone (use fetch-depth: 0)")
+    first_commit = {}
+
+    def introduced(oid):
+        # git log は新しい順なので、最後の行がその版を最初に入れたコミット
+        if oid not in first_commit:
+            first_commit[oid] = git_out(repo, "log", "--all", "--format=%h", f"--find-object={oid}").decode().split()[-1]
+        return first_commit[oid]
+
+    found, unchecked, used, present, files = [], [], set(), set(), 0
+    for oid, path, data in history_blobs(repo):
+        if path.startswith(SKIP_DIRS) or path in SKIP_FILES:
+            continue
+        files += 1
+        present.add(oid)
+        findings, checked = check_file(path, data, deny, secrets)
+        if not checked:
+            unchecked.append(f"{introduced(oid)} {path}")
+        for n, msg in findings:
+            if allowlist and (oid, n) in allowlist and msg.startswith(ALLOWABLE):
+                used.add((oid, n))
+                continue
+            found.append(f"{introduced(oid)} {path}: {msg}" if n is None else f"{introduced(oid)} {path}:{n}: {msg}")
+    allowed = 0
+    for key, n in sorted((allowlist or {}).items(), key=lambda e: e[1]):
+        if key in used:
+            allowed += 1
+        else:
+            found.append(f"{ALLOWLIST}:{n}: " + ("nothing to allow at that line" if key[0] in present else "no such file version in history"))
+
+    log = git_out(repo, "log", "--all", "--format=%h%x00%an%x00%ae%x00%cn%x00%ce%x00%B%x1e").decode("utf-8", "replace")
+    commits = [c.lstrip("\n").split("\x00") for c in log.split("\x1e") if c.strip()]
+    for h, an, ae, cn, ce, body in commits:
+        # メールアドレスは個人の情報なので、指摘に値を出さない
+        for who, name, mail in (("author", an, ae), ("committer", cn, ce)):
+            if not MAIL_OK.search(mail):
+                found.append(f"{h} commit {who} e-mail")
+            found += [f"{h} commit {who} name: {msg}" for _, msg in check_text(name, deny)]
+        found += [f"{h} commit message:{n}: {msg}" for n, msg in check_text(body, deny)]
+    return {"found": found, "unchecked": unchecked, "allowed": allowed, "files": files, "commits": len(commits)}
+
+
 def check_text(text, deny):
     """テキスト 1 つの指摘：[(行番号, 内容)]。ファイルにも履歴の版にも同じものを使う。"""
     deny_re = [re.compile(re.escape(w), re.I) for w in deny]
@@ -228,19 +332,31 @@ def main():
     options = [a for a in sys.argv[1:] if a.startswith("--")]
     paths = [a for a in sys.argv[1:] if not a.startswith("--")]
     for o in options:
-        if o != "--require-denylist":
+        if o not in ("--require-denylist", "--history"):
             print(f"check_public: unknown option {o}")
             sys.exit(2)
+    if "--history" in options and paths:
+        print("check_public: --history checks the whole history and takes no paths")
+        sys.exit(2)
     deny = load_denylist(ROOT, os.environ)
     if "--require-denylist" in options and not deny:
         # 公開の前の検査で、禁止語を渡し忘れたまま「指摘 0 件」と出さないため
         print("check_public: no denylisted words (.public-denylist or OMP_PUBLIC_DENYLIST); refusing to check for publishing")
         sys.exit(2)
+    no_deny = '' if deny else ' (no .public-denylist; only generic checks ran)'
     try:
         secrets = load_secrets(ROOT)
+        if "--history" in options:
+            allowlist = load_allowlist(ROOT / ALLOWLIST) if (ROOT / ALLOWLIST).exists() else None
+            result = check_history(ROOT, deny, secrets, allowlist)
     except SetupError as e:
         print(f"check_public: {e}")
         sys.exit(2)
+    if "--history" in options:
+        report(result["found"], result["unchecked"])
+        allowed = f"; allowed: {result['allowed']}" if allowlist is not None else ""
+        print(f"check_public: {len(result['found'])} finding(s) in history ({result['files']} files in {result['commits']} commits{allowed}){no_deny}")
+        sys.exit(1 if result["found"] else 0)
     found, unchecked = [], []
     for f in files(paths):
         rel = f.resolve().relative_to(ROOT).as_posix() if f.resolve().is_relative_to(ROOT) else str(f)
@@ -250,14 +366,18 @@ def main():
         if not checked:
             unchecked.append(rel)
         found += [f"{rel}: {msg}" if n is None else f"{rel}:{n}: {msg}" for n, msg in findings]
+    report(found, unchecked)
+    print(f"check_public: {len(found)} finding(s){no_deny}")
+    sys.exit(1 if found else 0)
+
+
+def report(found, unchecked):
     for x in found:
         print(x)
     if unchecked:
         print(f"not checked (binary): {len(unchecked)} file{'' if len(unchecked) == 1 else 's'}")
         for x in unchecked:
             print(f"  {x}")
-    print(f"check_public: {len(found)} finding(s){'' if deny else ' (no .public-denylist; only generic checks ran)'}")
-    sys.exit(1 if found else 0)
 
 
 if __name__ == "__main__":
