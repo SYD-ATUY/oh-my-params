@@ -137,6 +137,23 @@ class CheckText(unittest.TestCase):
         ])
         self.assertEqual(self.lines(text), [])
 
+    def test_ipv6(self):
+        # AC-1-3。文書用・ユニークローカル・リンクローカル・ループバック・マルチキャスト・未指定は許す
+        public = "2400:cb" + "00::1"
+        text = "\n".join([
+            "a 2001:db8::1", "b 2001:DB8:0:1::/64", "c fd00::1", "d fe80::1%eth0", "e ::1", "f ff02::1", "g ::",
+            f"server {public}",
+            f"prefix [{public}]:443",
+        ])
+        self.assertEqual(self.lines(text), [
+            (8, f"public IPv6 address {public} (use 2001:db8::/32)"),
+            (9, f"public IPv6 address {public} (use 2001:db8::/32)"),
+        ])
+
+    def test_not_ipv6(self):
+        # 2 つ以上の値の入ったグループを持たないもの、時刻、MAC、コードの :: は IPv6 として扱わない
+        self.assertEqual(self.lines("std::vector\n12:30:45\naa:bb:cc:dd:ee:ff\nx[::2]\nNote::\n"), [])
+
 
 SECRETS = cp.load_secrets(HERE.parent)
 

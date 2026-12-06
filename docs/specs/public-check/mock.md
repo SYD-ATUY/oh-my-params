@@ -12,7 +12,7 @@ tests/fixtures/sample/tenant_a.nac.yaml:72: secret value in password (use !env, 
 tests/fixtures/sample/node_policies.nac.yaml:7: serial number not starting with SAMPLE
 docs/notes.md:12: private key block
 docs/notes.md:30: access token (GitHub)
-docs/notes.md:41: public IPv6 address 2400:aaaa::1 (use 2001:db8::/32)
+docs/notes.md:41: public IPv6 address <address> (use 2001:db8::/32)
 docs/images/sheets.png: image metadata (tEXt)
 README.md:88: denylisted word
 not checked (binary): 1 file
