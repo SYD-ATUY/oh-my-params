@@ -243,6 +243,7 @@
   function chapters() { const l = I.getLang(); return cache[l] || (cache[l] = tr(RAW)); }
 
   // ---------- 起点の候補 ----------
+  const isMpodL3out = (t, l) => l.multipod === true || str(t.name) === "infra";
   function starts(apic, chapter) {
     const out = [];
     if (chapter === "access") {
@@ -258,10 +259,11 @@
         out.push({ key: JSON.stringify([str(t.name), str(ap.name), str(e.name)]), label: `${t.name} / ${ap.name} / ${e.name}` });
       }
     } else if (chapter === "l3out" || chapter === "mpod") {
-      // Multi-Pod の L3Out（infra・multipod: true）は ⑥ でたどる
+      // Multi-Pod の L3Out は ⑥ でたどる。multipod: true が無くても、infra テナントの L3Out は Multi-Pod 用とみなす
+      // （APIC のウィザードで作った L3Out を書き起こすと、multipod: true が抜けやすい）
       const mp = chapter === "mpod";
       for (const t of list(apic, "tenants")) for (const l of list(t, "l3outs")) {
-        if (!!l.multipod !== mp) continue;
+        if (isMpodL3out(t, l) !== mp) continue;
         let n = 0;
         for (const np of list(l, "node_profiles")) for (const ip of list(np, "interface_profiles")) list(ip, "interfaces").forEach((i, k) => {
           const pth = A.pathOf(i, null, null);
@@ -274,7 +276,7 @@
     } else if (chapter === "contract") {
       for (const t of list(apic, "tenants")) for (const c of list(t, "contracts")) out.push({ key: JSON.stringify([str(t.name), str(c.name)]), label: `${t.name} / ${c.name}` });
     } else if (chapter === "route") {
-      for (const t of list(apic, "tenants")) for (const l of list(t, "l3outs")) if (!l.multipod) out.push({ key: JSON.stringify([str(t.name), str(l.name)]), label: `${t.name} / ${l.name}` });
+      for (const t of list(apic, "tenants")) for (const l of list(t, "l3outs")) if (!isMpodL3out(t, l)) out.push({ key: JSON.stringify([str(t.name), str(l.name)]), label: `${t.name} / ${l.name}` });
     } else if (chapter === "mgmt") {
       for (const n of list(apic, "node_policies.nodes")) {
         const a = [n.oob_address !== undefined ? `OOB ${n.oob_address}` : "", n.inb_address !== undefined ? `INB ${n.inb_address}` : ""].filter(Boolean).join(" ");
@@ -582,12 +584,13 @@
     out.bgp = as !== undefined || rr.length || ext.length ? R(needExt ? "ng" : "ok", [item(`AS ${str(as)}`, [rr.length ? `RR: ${rr.join(", ")}` : I.t("RR の指定なし"), ext.length ? `external RR: ${ext.join(", ")}` : ""])], needExt ? I.t("peering_type が route_reflector なのに fabric_bgp_ext_rr が無い") : "")
       : R(needExt ? "ng" : "absent", [], needExt ? I.t("peering_type が route_reflector なのに fabric_bgp_ext_rr が無い") : "");
     if (!l) {
-      out.l3out = R("absent", [], I.t("multipod: true の L3Out なし"));
+      out.l3out = R("absent", [], I.t("infra テナントに L3Out なし（YAML に無い場合、APIC にだけある可能性）"));
       for (const b of ["node", "lif", "intf", "pg", "aaep", "rdom", "pool"]) out[b] = R("na", [], I.t("Multi-Pod の L3Out なし"));
       return out;
     }
     const okL = tn === "infra" && str(l.vrf) === "overlay-1";
-    out.l3out = R(okL ? "ok" : "ng", [item(l.name, [`tenant: ${tn}`, `vrf: ${str(l.vrf)}`, `domain: ${str(l.domain)}`, isMap(l.ospf) ? `ospf area: ${str(l.ospf.area)}` : ""])], okL ? "" : I.t("Multi-Pod の L3Out は infra テナント・vrf overlay-1"));
+    const note = !okL ? I.t("Multi-Pod の L3Out は infra テナント・vrf overlay-1") : l.multipod !== true ? I.t("multipod: true が無い（ウィザードで作った L3Out の書き起こしで抜けやすい）") : "";
+    out.l3out = R(note ? "ng" : "ok", [item(l.name, [`tenant: ${tn}`, `vrf: ${str(l.vrf)}`, `multipod: ${l.multipod === true}`, `domain: ${str(l.domain)}`, isMap(l.ospf) ? `ospf area: ${str(l.ospf.area)}` : ""])], note);
     const np = npn ? byName(l, "node_profiles", npn) : null, ip = np && byName(np, "interface_profiles", ipn);
     const intf = ip && list(ip, "interfaces")[k];
     if (!intf) {

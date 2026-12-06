@@ -837,6 +837,12 @@ for (const catalog of catalogs) {
     a.fabric_policies.external_connectivity_policy.peering_type = "route_reflector";
     const r = G.resolve(a, "mpod", G.starts(a, "mpod")[0].key, { newInterface: true });
     assert.strictEqual(r.lif.status, "ng"); assert.strictEqual(r.pod.status, "ng"); assert.strictEqual(r.bgp.status, "ng");
+    // multipod: true の無い infra の L3Out も ⑥ に出し、問題として示す（③ には出さない）
+    const c = sampleCopy();
+    delete tenantOf(c, "infra").l3outs[0].multipod;
+    assert.strictEqual(G.starts(c, "mpod").length, 2);
+    assert.ok(!G.starts(c, "l3out").some((x) => x.label.includes("L3OUT-IPN")) && !G.starts(c, "route").some((x) => x.label.includes("L3OUT-IPN")));
+    assert.strictEqual(G.resolve(c, "mpod", G.starts(c, "mpod")[0].key, { newInterface: true }).l3out.status, "ng");
     // Multi-Pod の L3Out が無いデータでも、Pod と BGP は表示する
     const b = { pod_policies: { pods: [{ id: 1, tep_pool: "10.0.0.0/16" }] } };
     const st = G.starts(b, "mpod");
