@@ -327,3 +327,18 @@ table.grid td.chg .now { display: block; }
 .brand .arch { font-family: var(--mono); font-size: 12px; padding: 1px 4px; margin-right: 6px; }
 .chip.warn { border-color: var(--amber, #e8590c); color: var(--amber, #e8590c); }
 .src .note { grid-column: 2 / -1; font-size: 11px; color: var(--dim); }
+
+/* 子のリスト：要約のセルと、ポインタを乗せたときの表 */
+table.grid td.cc { box-shadow: inset 3px 0 0 #e8590c; }
+.childpop { position: fixed; z-index: 60; max-width: min(720px, 90vw); max-height: 60vh; overflow: auto; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); box-shadow: 0 6px 24px rgba(0, 0, 0, .35); font-size: 12px; pointer-events: none; }
+.childpop .hd { padding: 6px 10px; color: var(--strong); font-weight: 600; border-bottom: 1px solid var(--line-soft); }
+.childpop .hd span { margin-left: 10px; color: var(--muted); font-weight: 400; font-family: var(--mono); }
+.childpop table { border-collapse: collapse; width: 100%; font-family: var(--mono); }
+.childpop th { text-align: left; padding: 4px 10px; color: var(--muted); font-weight: 400; border-bottom: 1px solid var(--line-soft); white-space: nowrap; }
+.childpop td { padding: 4px 10px; color: var(--ink); white-space: nowrap; border-bottom: 1px solid var(--line-soft); }
+.childpop tr.ds-add td { background: rgba(43, 138, 62, .12); }
+.childpop tr.ds-del td { background: rgba(201, 42, 42, .10); text-decoration: line-through; color: var(--dim); }
+.childpop td.chg { background: rgba(232, 89, 12, .16); }
+.childpop td.chg .was { display: block; color: var(--dim); text-decoration: line-through; }
+.childpop .ft { padding: 6px 10px; color: var(--muted); }
+table.grid td .nw { white-space: nowrap; }

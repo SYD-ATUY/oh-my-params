@@ -1,7 +1,7 @@
 /* 画面の処理。変換・確認・Excel 出力の本体は nac.js / sheets.js / checks.js / xlsx.js にある。 */
 (function () {
   "use strict";
-  const { nac: N, model: M, sheets: S, checks: K, xlsx: X, diagram: D, guide: G, diff: Df, refs: Rf, i18n: I } = window.OMP;
+  const { nac: N, model: M, sheets: S, checks: K, xlsx: X, diagram: D, guide: G, diff: Df, refs: Rf, childview: Cv, i18n: I } = window.OMP;
   const V = window.OMP.version;
   const T = I.t; // 翻訳（t は局所変数に使っている箇所があるため T）
   const CATALOGS = window.OMP_CATALOGS || [];
@@ -255,6 +255,8 @@
   // ---------- 変換 ----------
   let sheets = [], checks = [], notes = [], apic = {}, lastDefaults = {};
   // 比較モード：display は画面に出すシート（比較中は変更の印付き）、sheets は変更後そのもの（Excel・ガイド用）
+  // childIdx：子のシート id -> Map(親の rid -> 子の行)。sheetById：id -> シート
+  let childIdx = new Map(), sheetById = new Map();
   let display = [], diffRes = null, checksDiff = null, baseApic = null, baseSheets = [];
   const comparing = () => $("optCompare").checked && planSources.some((x) => !x.error);
   const view = store.get("view", { tab: "tenant", group: "", sheet: "" });
@@ -291,6 +293,7 @@
       checksDiff = Df.diffChecks(K.checkAll(bc.apic, model, bc.events, bb.unknown, bc.defaults), checks);
     }
     display = diffRes ? diffRes.sheets : sheets;
+    childIdx = Cv.index(display); sheetById = new Map(display.map((x) => [x.id, x]));
     const nChanges = diffRes ? diffRes.changes.length : 0;
     $("hdrCompare").hidden = !diffRes;
     if (diffRes) $("hdrCompare").textContent = T("比較中：変更 {n} 行", { n: Object.values(diffRes.summary).reduce((n, x) => n + x.add + x.chg + x.del, 0) });
@@ -366,6 +369,48 @@
   let filterTimer;
   $("filter").addEventListener("input", (e) => { clearTimeout(filterTimer); filterTimer = setTimeout(() => { filterText = e.target.value.trim().toLowerCase(); renderSheet(); }, 150); });
 
+  // ---------- 子のリスト：親の件数のセルに要約を出し、ポインタを乗せると子の行を見せる ----------
+  const kidsOf = (childId, row) => ((childIdx.get(childId) || new Map()).get(row && row.rid) || []);
+  function childTd(c, row) {
+    const cs = sheetById.get(c.child);
+    const sm = cs ? Cv.summary(cs, kidsOf(c.child, row)) : null;
+    const now = sm ? Cv.label(sm.text, sm.count) : c.v, was = sm ? Cv.label(sm.prevText, sm.prevCount) : c.v;
+    const shown = (t) => (t === "" ? T("（なし）") : t);
+    // 項目の途中では折り返さない（"node_id=101" が "node_i / d=101" に割れると読めない）
+    const items = (t) => esc(shown(t)).split(", ").map((x) => `<span class="nw">${x}</span>`).join(", ");
+    const link = `<a class="child" data-child="${esc(c.child)}">${items(now)}</a>`;
+    // 子の要約が変わった：変更前と変更後を並べる。要約に出ない列だけが変わった：印だけ付ける
+    if (sm && sm.changed && was !== now) return `<td class="chg" title="${esc(T("変更前：{a}\n変更後：{b}", { a: shown(was), b: shown(now) }))}"><span class="was">${items(was)}</span><span class="now">${link}</span></td>`;
+    if (sm && sm.changed) return `<td class="cc" title="${esc(T("子の行に変更があります"))}">${link}</td>`;
+    return `<td>${link}</td>`;
+  }
+  const pop = document.createElement("div");
+  pop.className = "childpop"; pop.hidden = true;
+  document.body.appendChild(pop);
+  function showChildPop(a) {
+    const s = sheetById.get(view.sheet), cs = sheetById.get(a.dataset.child), tr = a.closest("tr");
+    if (!s || !cs || !tr) return;
+    const row = s.rows[+tr.dataset.row];
+    const pv = Cv.preview(cs, kidsOf(cs.id, row));
+    if (!pv.rows.length || !pv.columns.length) { pop.hidden = true; return; }
+    const cell = (c) => {
+      const v = c.v === "" ? "" : esc(c.v);
+      return c.prev !== undefined ? `<td class="chg"><span class="was">${c.prev === "" ? T("（なし）") : esc(c.prev)}</span><span class="now">${c.v === "" ? T("（なし）") : v}</span></td>` : `<td>${v}</td>`;
+    };
+    pop.innerHTML = `<div class="hd">${esc(cs.title)}<span>${esc(String(row.rid || "").split("\u001f").join(" / "))}</span></div>` +
+      `<table><thead><tr>${pv.columns.map((h) => `<th>${esc(h)}</th>`).join("")}</tr></thead><tbody>` +
+      pv.rows.map((r) => `<tr${r.ds ? ` class="ds-${r.ds}"` : ""}>${r.cells.map(cell).join("")}</tr>`).join("") + "</tbody></table>" +
+      `<div class="ft">${pv.more > 0 ? T("ほか {n} 行。", { n: pv.more }) : ""}${T("クリックで子のシートへ移動します")}</div>`;
+    pop.hidden = false;
+    const rc = a.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight;
+    pop.style.left = Math.max(8, Math.min(rc.left, innerWidth - w - 12)) + "px";
+    pop.style.top = (rc.bottom + 6 + h > innerHeight - 8 ? Math.max(8, rc.top - h - 6) : rc.bottom + 6) + "px";
+  }
+  $("out").addEventListener("mouseover", (e) => { const a = e.target.closest("a.child"); if (a) showChildPop(a); });
+  $("out").addEventListener("mouseout", (e) => { const a = e.target.closest("a.child"); if (a && !a.contains(e.relatedTarget)) pop.hidden = true; });
+  $("out").addEventListener("scroll", () => { pop.hidden = true; });
+  $("out").addEventListener("click", () => { pop.hidden = true; });
+
   let renderToken = 0;
   function renderSheet() {
     const st = $("status");
@@ -394,7 +439,8 @@
     const kind = errSrc.length ? "err" : "ok";
     const legend = () => st.insertAdjacentHTML("beforeend", `<span class="legend"><i>${T("灰色斜体")}</i> ＝ ${T("既定値")}` +
       (s.diff ? `   <span class="la">■ ${T("追加")}</span> <span class="lc">■ ${T("変更（上：変更前・下：変更後）")}</span> <span class="lr">■ ${T("削除")}</span>` : "") + "</span>");
-    const td = (c) => {
+    const td = (c, row) => {
+      if (c.child) return childTd(c, row);
       const cls = [c.d ? "d" : "", c.k ? "k" : "", c.s ? "s" : "", c.t ? "t" : "", c.prev !== undefined ? "chg" : ""].filter(Boolean).join(" ");
       let v = c.child ? `<a class="child" data-child="${esc(c.child)}">${esc(c.v)}</a>` : esc(c.v);
       // 変更したセル：変更前（取り消し線）と変更後を並べる
@@ -407,7 +453,7 @@
       if (token !== renderToken) return; // 別のシートに切り替わったら中止
       const end = Math.min(i + CHUNK_ROWS, rows.length);
       let html = "";
-      for (; i < end; i++) html += `<tr data-row="${rows[i][1]}"${rows[i][0].ds ? ` class="ds-${rows[i][0].ds}"` : ""}><td class="num">${rows[i][1] + 1}</td>` + rows[i][0].map(td).join("") + "</tr>";
+      for (; i < end; i++) html += `<tr data-row="${rows[i][1]}"${rows[i][0].ds ? ` class="ds-${rows[i][0].ds}"` : ""}><td class="num">${rows[i][1] + 1}</td>` + rows[i][0].map((c) => td(c, rows[i][0])).join("") + "</tr>";
       tbody.insertAdjacentHTML("beforeend", html);
       if (i < rows.length) { setStatus(st, `${base}\n` + T("表示中… {i} / {n} 行", { i, n: rows.length }), kind); legend(); requestAnimationFrame(step); }
       else { setStatus(st, base, kind); legend(); }

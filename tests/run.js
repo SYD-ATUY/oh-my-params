@@ -18,6 +18,7 @@ const D = require(path.join(ROOT, "src/diagram.js"));
 const G = require(path.join(ROOT, "src/guide.js"));
 const Df = require(path.join(ROOT, "src/diff.js"));
 const Rf = require(path.join(ROOT, "src/refs.js"));
+const Cv = require(path.join(ROOT, "src/childview.js"));
 
 const overrides = yaml.load(fs.readFileSync(path.join(ROOT, "catalog/overrides.yaml"), "utf8"));
 const catalogs = fs.readdirSync(path.join(ROOT, "catalog")).filter((f) => /^nac-aci-.*\.json$/.test(f))
@@ -354,6 +355,59 @@ for (const catalog of catalogs) {
     }
     assert.ok(String(wb.getWorksheet("表紙").getCell("B20").value).includes("設定の正は YAML"));
     assert.ok(mk(false).worksheets.every((ws) => !ws.sheetProtection));
+  });
+
+  // ---------- 子のリスト：親のセルの要約と、ポインタを乗せたときの表 ----------
+  test("child view: a parent row finds its child rows, and few children are summarised", () => {
+    const idx = Cv.index(sample.sheets);
+    const pools = sample.sheets.find((s) => s.id === "access_policies.vlan_pools");
+    const ranges = sample.sheets.find((s) => s.id === "access_policies.vlan_pools.ranges");
+    const phys = pools.rows.find((r) => r.rid === "POOL-PHYS");
+    const kids = idx.get(ranges.id).get(phys.rid);
+    assert.strictEqual(kids.length, 1);
+    const sm = Cv.summary(ranges, kids);
+    assert.strictEqual(sm.text, "100–199");
+    assert.strictEqual(sm.changed, false);
+    assert.strictEqual(Cv.label(sm.text, sm.count), "100–199");
+  });
+  test("child view: more than three children keep the count; names and single values are used", () => {
+    const sheet = { columns: [{ h: "tenant", ctx: true }, { h: "name" }, { h: "descr" }], rows: [] };
+    const row = (n) => Object.assign([{ v: "T", d: false, k: true }, { v: n, d: false }, { v: "", d: false }], { rid: `T\u001fAP\u001f${n}` });
+    const four = ["a", "b", "c", "d"].map(row);
+    assert.strictEqual(Cv.summary(sheet, four.slice(0, 3)).text, "a, b, c");
+    const sm = Cv.summary(sheet, four);
+    assert.strictEqual(sm.text, null);
+    assert.strictEqual(Cv.label(sm.text, sm.count), "4");
+    const one = { columns: [{ h: "from" }, { h: "to" }], rows: [] };
+    assert.strictEqual(Cv.itemText(one, [{ v: "4", d: false }, { v: "4", d: false }], "after"), "4");
+    const ports = { columns: [{ h: "node_id" }, { h: "port" }, { h: "vlan" }] };
+    assert.strictEqual(Cv.itemText(ports, [{ v: "101", d: false }, { v: "1", d: false }, { v: "100", d: false }], "after"), "node_id=101 port=1");
+  });
+  test("child view: a planned change shows the summary before and after", () => {
+    const idx = Cv.index(dr.sheets);
+    const epgs = dr.sheets.find((s) => s.id === "tenants.application_profiles.endpoint_groups");
+    const ports = dr.sheets.find((s) => s.id === "tenants.application_profiles.endpoint_groups.static_ports");
+    const changedParents = epgs.rows.filter((r) => (idx.get(ports.id).get(r.rid) || []).some((k) => k.ds));
+    assert.ok(changedParents.length >= 1);
+    for (const r of changedParents) {
+      const sm = Cv.summary(ports, idx.get(ports.id).get(r.rid));
+      assert.strictEqual(sm.changed, true);
+      assert.notStrictEqual(Cv.label(sm.prevText, sm.prevCount), Cv.label(sm.text, sm.count));
+    }
+    // 変更の無い親は、変更前と変更後が同じ
+    const same = epgs.rows.find((r) => (idx.get(ports.id).get(r.rid) || []).length && !(idx.get(ports.id).get(r.rid)).some((k) => k.ds));
+    if (same) { const sm = Cv.summary(ports, idx.get(ports.id).get(same.rid)); assert.strictEqual(sm.prevText, sm.text); assert.strictEqual(sm.changed, false); }
+  });
+  test("child view: the hover table leaves out parent columns, defaults and counts", () => {
+    const ranges = sample.sheets.find((s) => s.id === "access_policies.vlan_pools.ranges");
+    const pv = Cv.preview(ranges, Cv.index(sample.sheets).get(ranges.id).get("POOL-PHYS"));
+    assert.deepStrictEqual(pv.columns, ["from", "to"]);
+    assert.strictEqual(pv.rows.length, 1);
+    assert.strictEqual(pv.more, 0);
+    const many = Array.from({ length: 12 }, (_, i) => Object.assign([{ v: String(i), d: false }], { rid: `P\u001f${i}` }));
+    const big = Cv.preview({ columns: [{ h: "id" }] }, many);
+    assert.strictEqual(big.rows.length, Cv.MAX_POP_ROWS);
+    assert.strictEqual(big.more, 12 - Cv.MAX_POP_ROWS);
   });
 
   // ---------- データモデルの追随 ----------
