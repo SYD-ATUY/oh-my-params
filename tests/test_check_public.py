@@ -89,6 +89,54 @@ class CheckText(unittest.TestCase):
         found = self.lines(f"one\nhost {word.upper()}-01\n", [word])
         self.assertEqual(found, [(2, "denylisted word")])
 
+    def test_private_key_and_tokens(self):
+        # AC-1-2、AC-1-10。本物と同じ形の文字列は、このファイルが検査に引っかからないよう組み立てる
+        dash = "-" * 5
+        tokens = {
+            "github": "gh" + "p_" + "A1b2" * 9,
+            "github_pat": "github" + "_pat_" + "A1b2_" * 6,
+            "aws": "AK" + "IA" + "ABCDEFGH23456789",
+            "slack": "xo" + "xb-" + "1234567890-abcdefghij",
+        }
+        text = "\n".join([
+            f"{dash}BEGIN RSA PRIVATE KEY{dash}",
+            "MIIEpAIBAAKCAQEA",
+            f"{dash}END RSA PRIVATE KEY{dash}",
+            f"{dash}BEGIN OPENSSH PRIVATE KEY{dash}",
+            f"token: {tokens['github']}",
+            f"GH_TOKEN={tokens['github_pat']}",
+            f"aws_access_key_id = {tokens['aws']}",
+            f"SLACK={tokens['slack']}",
+        ])
+        found = self.lines(text)
+        self.assertEqual(found, [
+            (1, "private key block"),
+            (4, "private key block"),
+            (5, "access token (GitHub)"),
+            (6, "access token (GitHub)"),
+            (7, "access token (AWS)"),
+            (8, "access token (Slack)"),
+        ])
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "notes.md"
+            p.write_text(text, encoding="utf-8")
+            code, out = run(p)
+        self.assertEqual(code, 1)
+        for t in tokens.values():
+            self.assertNotIn(t, out)
+
+    def test_not_tokens(self):
+        dash = "-" * 5
+        text = "\n".join([
+            f"{dash}BEGIN PUBLIC KEY{dash}",
+            f"{dash}BEGIN CERTIFICATE{dash}",
+            "ghp_example",
+            "AKIA_EXAMPLE",
+            "xoxb-short",
+            "privacy_key: sample-not-a-real-key",
+        ])
+        self.assertEqual(self.lines(text), [])
+
 
 SECRETS = cp.load_secrets(HERE.parent)
 
