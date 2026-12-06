@@ -43,5 +43,4 @@ Status: In Review
    - CI で `tests/test_check_public.py` は、まだ実行されない（タスク 8）
 4. spec・設計判断との差分、上流に戻すべき疑問点：承認していただく事項の 2
 5. Output 文書の再生成：不要（Output 文書はまだない）
-6. 範囲外で気づいた改善点：
-   - `scripts/pre-commit` と `npm test` に PyYAML が要るようになった。`PROJECT.md` 3 節の初回セットアップには書いてあるが、README の開発の手順にはない
+6. 範囲外で気づいた改善点：なし（`scripts/pre-commit` と `npm test` に PyYAML が要るようになったが、`PROJECT.md` 3 節と README の開発の手順に、すでに `pip install pyyaml` がある）
