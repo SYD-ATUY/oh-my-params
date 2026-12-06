@@ -1,4 +1,4 @@
-Status: In Review
+Status: Approved
 
 # 公開する内容の検査：タスク
 
