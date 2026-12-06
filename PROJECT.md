@@ -85,6 +85,7 @@ Status: In Review
 | Excel | 出力した `.xlsx` を Excel で開く（保護、書式、図の表示） | 人間 |
 | nac-aci の実際の振る舞い | nac-aci のソースを読む、または検証環境で `terraform plan` を実行する | ソースを読むのはエージェント。`terraform plan` は人間（検証環境があるかは未確認） |
 | 試作 | `proto/` のブランチでビルドした HTML を触る | 人間 |
+| CI | GitHub Actions のワークフローを実行し、Actions の画面で結果を見る（fork からの pull request、secret の有無など、手元で再現できない条件） | 人間（エージェントは、結果を見られる場合に記録に写す） |
 
 ## 4. プロジェクト固有の規則（必須。`AGENTS.md` 第 5 章）
 
