@@ -7,6 +7,8 @@
 What it checks:
   * IPv4 addresses outside documentation (RFC 5737), private (RFC 1918),
     loopback, link-local, multicast and 0.0.0.0/255.x ranges
+  * IPv6 addresses outside documentation (2001:db8::/32), unique local, link-local,
+    loopback, multicast and unspecified
   * e-mail addresses (except noreply / example domains)
   * words listed in .public-denylist (one per line, case-insensitive). That file
     is git-ignored: put customer names, site codes, host names, tenant names there.
@@ -34,6 +36,13 @@ ALLOWED_NETS = [ipaddress.ip_network(n) for n in (
     "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16",         # RFC 1918
     "127.0.0.0/8", "169.254.0.0/16", "224.0.0.0/4", "0.0.0.0/8", "255.0.0.0/8",
 )]
+ALLOWED_NETS6 = [ipaddress.ip_network(n) for n in (
+    "2001:db8::/32",                                         # RFC 3849 documentation
+    "fc00::/7", "fe80::/10", "::1/128", "ff00::/8", "::/128",
+)]
+# 候補を広めに拾い、ipaddress で確かめる。値の入ったグループが 1 つ以下のもの（::、::2）は、
+# コードの x[::2] などと区別できないため見ない
+IP6_RE = re.compile(r"(?<![\w:.])((?:[0-9A-Fa-f]{0,4}:){2,7}[0-9A-Fa-f]{0,4})(?:/\d{1,3})?(?![\w:.])")
 IP_RE = re.compile(r"(?<![\d.])((?:\d{1,3}\.){3}\d{1,3})(?:/\d{1,2})?(?![\d.])")
 MAIL_RE = re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+")
 MAIL_OK = re.compile(r"(noreply|no-reply|example\.(com|org|net))", re.I)
@@ -154,6 +163,15 @@ def check_text(text, deny):
                 continue
             if not any(ip in net for net in ALLOWED_NETS):
                 found.append((n, f"public IPv4 address {m.group(1)} (use 192.0.2.0/24, 198.51.100.0/24 or 203.0.113.0/24)"))
+        for m in IP6_RE.finditer(line):
+            if sum(1 for g in m.group(1).split(":") if g) < 2:
+                continue
+            try:
+                ip = ipaddress.IPv6Address(m.group(1))
+            except ValueError:
+                continue
+            if not any(ip in net for net in ALLOWED_NETS6):
+                found.append((n, f"public IPv6 address {m.group(1)} (use 2001:db8::/32)"))
         for m in MAIL_RE.finditer(line):
             if not MAIL_OK.search(m.group(0)):
                 found.append((n, f"e-mail address {m.group(0)}"))
