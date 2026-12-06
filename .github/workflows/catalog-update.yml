@@ -39,7 +39,7 @@ jobs:
       - name: Test with the new catalog
         if: steps.tag.outputs.exists != 'true'
         run: |
-          node tests/run.js || { echo "TESTS_FAILED=1" >> "$GITHUB_ENV"; printf '\n> **Tests failed with the new catalog.** See the workflow log.\n' >> report.txt; }
+          npm test || { echo "TESTS_FAILED=1" >> "$GITHUB_ENV"; printf '\n> **Tests failed with the new catalog.** See the workflow log.\n' >> report.txt; }
       - uses: peter-evans/create-pull-request@v6
         if: steps.tag.outputs.exists != 'true'
         with:

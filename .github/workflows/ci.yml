@@ -11,23 +11,31 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0            # the publishing check reads the whole history
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
       - run: pip install pyyaml
-      - run: node tests/run.js
+      - run: npm test
       - name: Smoke test on the official NaC examples
         run: |
           git clone --depth 1 https://github.com/netascode/nac-aci-comprehensive-example /tmp/ex-comp
           git clone --depth 1 https://github.com/netascode/nac-aci-simple-example /tmp/ex-simple
           node tests/smoke.js /tmp/ex-comp/data /tmp/ex-simple/data
-      - run: python3 tests/check_public.py
       - run: python3 build.py
       - uses: actions/upload-artifact@v4
         with:
           name: oh-my-params
           path: dist/oh-my-params.html
+      # Before a release: the whole history, with the denylist from the PUBLIC_DENYLIST secret.
+      # Fails when the secret is not set (pull requests from forks do not get secrets, so only tags run this).
+      - name: Check what gets published
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          OMP_PUBLIC_DENYLIST: ${{ secrets.PUBLIC_DENYLIST }}
+        run: python3 tests/check_public.py --history --require-denylist
       - name: Release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2

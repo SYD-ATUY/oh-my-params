@@ -9,3 +9,5 @@ dist/
 node_modules/
 __pycache__/
 .DS_Store
+# Windows adds these when files come from a download or a zip; they hold the source path (with the user name)
+*:Zone.Identifier
