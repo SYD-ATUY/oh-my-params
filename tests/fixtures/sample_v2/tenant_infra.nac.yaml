@@ -1,0 +1,23 @@
+# Sample data for tests and demos. All names are invented; addresses use the
+# documentation ranges (RFC 5737). Do not put real site data in this folder.
+apic:
+  tenants:
+    - name: infra
+      l3outs:
+        - name: L3OUT-IPN
+          vrf: overlay-1
+          domain: L3-IPN
+          multipod: true
+          ospf:
+            area: 0
+            area_type: regular
+          node_profiles:
+            - name: NP-SPINES
+              nodes:
+                - { node_id: 201, router_id: 203.0.113.211 }
+                - { node_id: 2201, pod_id: 2, router_id: 203.0.113.212 }
+              interface_profiles:
+                - name: IP-SPINES
+                  interfaces:
+                    - { node_id: 201, port: 32, vlan: 4, ip: 203.0.113.9/30 }
+                    - { node_id: 2201, pod_id: 2, port: 32, vlan: 4, ip: 203.0.113.13/30 }

@@ -791,6 +791,90 @@ for (const catalog of catalogs) {
     const r = G.resolve(a, "l3out", G.starts(a, "l3out")[0].key, {});
     assert.strictEqual(r.rdom.status, "ng"); assert.strictEqual(r.pool.status, "na");
   });
+  // 見本データを書き換えて使う（テストごとに複製）
+  const sampleCopy = () => JSON.parse(JSON.stringify(sample.comb.apic));
+  const tenantOf = (a, n) => a.tenants.find((t) => t.name === n);
+  test("guide: contract chapter traces providers, consumers, subjects and filter entries", () => {
+    const st = G.starts(sample.comb.apic, "contract").find((x) => x.label === "TENANT-A / CON-WEB");
+    const r = G.resolve(sample.comb.apic, "contract", st.key, {});
+    assert.deepStrictEqual(r.prov.items.map((i) => i.label), ["EPG TENANT-A/AP-1/EPG-WEB"]);
+    assert.ok(r.cons.items.some((i) => i.label === "External EPG TENANT-A/L3OUT-WAN/EXT-ALL"));
+    assert.deepStrictEqual(r.ent.items[0].lines, ["ip tcp dst 443"]);
+    assert.strictEqual(r.vrf.status, "ok");
+  });
+  test("guide: contract with consumers only, or across VRFs with scope context, is a problem", () => {
+    const a = sampleCopy();
+    const t = tenantOf(a, "TENANT-A");
+    t.application_profiles[0].endpoint_groups[0].contracts = {};
+    const key = G.starts(a, "contract").find((x) => x.label === "TENANT-A / CON-WEB").key;
+    assert.strictEqual(G.resolve(a, "contract", key, {}).prov.status, "ng");
+    const b = sampleCopy(), tb = tenantOf(b, "TENANT-A");
+    tb.vrfs.push({ name: "VRF-2" }); tb.bridge_domains.find((x) => x.name === "BD-DB").vrf = "VRF-2"; tb.l3outs[0].external_endpoint_groups[0].contracts = {};
+    assert.strictEqual(G.resolve(b, "contract", key, {}).vrf.status, "ng");
+  });
+  test("guide: a contract in common is used by tenants that have no contract of the same name", () => {
+    const a = sampleCopy();
+    a.tenants.push({ name: "common", contracts: [{ name: "SHARED", subjects: [{ name: "S", filters: [{ filter: "default" }] }] }] });
+    tenantOf(a, "TENANT-A").application_profiles[0].endpoint_groups[0].contracts.providers.push("SHARED");
+    tenantOf(a, "TENANT-A").application_profiles[0].endpoint_groups[1].contracts.consumers.push("SHARED");
+    const r = G.resolve(a, "contract", G.starts(a, "contract").find((x) => x.label === "common / SHARED").key, {});
+    assert.strictEqual(r.prov.status, "ok"); assert.strictEqual(r.cons.status, "ok");
+    assert.strictEqual(r.flt.status, "ok"); assert.strictEqual(r.ent.status, "na");
+  });
+  test("guide: Multi-Pod chapter traces a spine IPN subinterface to VLAN 4", () => {
+    const st = G.starts(sample.comb.apic, "mpod");
+    assert.strictEqual(st.length, 2);
+    assert.ok(!G.starts(sample.comb.apic, "l3out").some((x) => x.label.includes("L3OUT-IPN")));
+    const r = G.resolve(sample.comb.apic, "mpod", st[1].key, { newInterface: true });
+    assert.strictEqual(r.node.items[0].label, "Node 2201");
+    assert.ok(r.pool.items[0].lines.includes("VLAN 4 は範囲内"));
+    assert.deepStrictEqual(r.pg.items[0].lines, ["spine", "aaep: AAEP-IPN"]);
+  });
+  test("guide: Multi-Pod problems (VLAN not 4, missing data plane TEP, RR peering without external RR)", () => {
+    const a = sampleCopy();
+    tenantOf(a, "infra").l3outs[0].node_profiles[0].interface_profiles[0].interfaces[0].vlan = 5;
+    delete a.pod_policies.pods[1].data_plane_tep;
+    a.fabric_policies.external_connectivity_policy.peering_type = "route_reflector";
+    const r = G.resolve(a, "mpod", G.starts(a, "mpod")[0].key, { newInterface: true });
+    assert.strictEqual(r.lif.status, "ng"); assert.strictEqual(r.pod.status, "ng"); assert.strictEqual(r.bgp.status, "ng");
+    // Multi-Pod の L3Out が無いデータでも、Pod と BGP は表示する
+    const b = { pod_policies: { pods: [{ id: 1, tep_pool: "10.0.0.0/16" }] } };
+    const st = G.starts(b, "mpod");
+    assert.strictEqual(st.length, 1);
+    const rb = G.resolve(b, "mpod", st[0].key, {});
+    assert.strictEqual(rb.pod.status, "ok"); assert.strictEqual(rb.l3out.status, "absent"); assert.strictEqual(rb.ecp.status, "absent");
+  });
+  test("guide: management chapter follows OOB and in-band from a node", () => {
+    const st = G.starts(sample.comb.apic, "mgmt");
+    const r = G.resolve(sample.comb.apic, "mgmt", st.find((x) => x.label.startsWith("LEAF101")).key, {});
+    assert.strictEqual(r.ext.items[0].label, "EXT-MGMT"); assert.strictEqual(r.bd.items[0].label, "inb");
+    assert.strictEqual(G.resolve(sample.comb.apic, "mgmt", st.find((x) => x.label.startsWith("LEAF102")).key, {}).inb.status, "na");
+    const a = sampleCopy();
+    tenantOf(a, "mgmt").ext_mgmt_instances = [];
+    delete tenantOf(a, "mgmt").oob_endpoint_groups;
+    const ra = G.resolve(a, "mgmt", st[0].key, {});
+    // default の OOB EPG は APIC にあるので、未定義でも問題にしない（Contract が無ければ Consumer も問わない）
+    assert.strictEqual(ra.oob.status, "absent"); assert.strictEqual(ra.ext.status, "absent");
+    const b = sampleCopy();
+    tenantOf(b, "mgmt").ext_mgmt_instances = [];
+    assert.strictEqual(G.resolve(b, "mgmt", st[0].key, {}).ext.status, "ng");
+  });
+  test("guide: route control shows the export route map and flags ineffective settings", () => {
+    const st = G.starts(sample.comb.apic, "route");
+    assert.deepStrictEqual(st.map((x) => x.label), ["TENANT-A / L3OUT-WAN"]);
+    const r = G.resolve(sample.comb.apic, "route", st[0].key, {});
+    assert.strictEqual(r.rmap.items[0].label, "default-export");
+    assert.deepStrictEqual(r.match.items[0].lines, ["198.51.100.0/24"]);
+    assert.deepStrictEqual(r.set.items[0].lines, ["community: no-advertise"]);
+    const a = sampleCopy(), t = tenantOf(a, "TENANT-A");
+    t.l3outs[0].external_endpoint_groups[0].subnets[0].import_route_control = true;
+    delete t.l3outs[0].export_route_map;
+    t.bridge_domains[0].l3outs = [];
+    const ra = G.resolve(a, "route", st[0].key, {});
+    assert.strictEqual(ra.ext.status, "ng"); assert.strictEqual(ra.bd.status, "ng"); assert.strictEqual(ra.rmap.status, "absent");
+    t.l3outs[0].external_endpoint_groups[0].route_control_profiles = [{ name: "NOPE", direction: "export" }];
+    assert.strictEqual(G.resolve(a, "route", st[0].key, {}).rmap.status, "missing");
+  });
   test("issues: vPC with reversed node order is the same path", () => {
     const c = issues.checks.find((x) => x.id === "sp-dup");
     assert.ok(c.detail.some((d) => d.includes("Node101-102")));

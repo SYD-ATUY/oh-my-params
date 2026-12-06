@@ -24,6 +24,14 @@ Rewrite. The viewer is generated from a catalog of the nac-aci data model instea
   no longer matched to the leaf port of the same number; spine ports read from interface_policies or spine profiles,
   with leaf and spine modes decided separately
 - Guide: new chapter ③ L3Out (L3Out → External EPG → node → interface → PG → AAEP → L3 domain → VLAN pool), works for spines
+- Guide: four more chapters. ⑤ Contract (provider / consumer → contract → subject → filter → entry, imported contracts,
+  VRF enforcement and vzAny), ⑥ Multi-Pod / IPN (pods and data plane TEPs, fabric external connection, BGP between pods,
+  infra L3Out → spine → VLAN 4 subinterface → spine PG → AAEP → L3 domain → VLAN pool), ⑦ Management access (node
+  addresses → OOB EPG → OOB contract → filter ← external management instance; in-band EPG → BD / contract),
+  ⑧ Route control (BD subnets, L3Out, external EPG subnet flags, route maps → match / set rules). Settings that have no
+  effect are shown as problems (provider or consumer missing, scope context across VRFs, IPN VLAN not 4,
+  import route control without enforcement, public BD subnet without an L3Out)
+- Sample data adds a second pod with an infra L3Out, the mgmt tenant (OOB and in-band) and an export route map
 - YAML merge keys (<<) and anchors; VLAN pools with non-numeric ranges are not used for judging
 - More references (VMM domains, static port channel → PG, profiles, pod policy groups) and APIC built-ins (overlay-1, inb, oob)
 - Duplicate keys found when a key attribute is omitted (its default is used)
