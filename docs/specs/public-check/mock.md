@@ -1,4 +1,4 @@
-Status: In Review
+Status: Approved
 
 # 出力の文字のモック
 
