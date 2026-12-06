@@ -32,7 +32,7 @@ Status: In Review
      - `test_require_denylist`（AC-1-8）
      - 手動：検査を通らなければ公開しない（AC-1-9）
      - `docs/public-check-allowlist` が承認されたら：`test_history_allowlist`、`test_allowlist_format`（AC-1-11）
-   - 前提 A5（PNG のテキストのメタデータは、この 4 種類のチャンクだけに入る）は、仕様の読みに基づく。この 4 種類を入れた PNG で検出できることは試験で確かめたが、ほかのチャンクにテキストが入らないことは確かめていない
+   - 前提 A5（PNG のテキストのメタデータは、この 4 種類のチャンクだけに入る）は、仕様の読みに基づく。試験で入れたのは `tEXt` と `eXIf` だけで、`zTXt` と `iTXt` の検出は、同じ判定の一覧に入れただけで試験していない。ほかのチャンクにテキストが入らないことも確かめていない
    - 前提 A1〜A4 は未確認
    - JPEG、GIF、SVG などの画像は、今のリポジトリにない。JPEG と GIF は「未検査」として示す。SVG はテキストとして検査する
    - CI で `tests/test_check_public.py` は、まだ実行されない（タスク 8）
