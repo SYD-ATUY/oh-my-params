@@ -1,0 +1,11 @@
+# Findings in git history that are allowed (tests/check_public.py --history).
+# One per line: <blob hash (40 hex)> <line> <reason>. Only public addresses and
+# e-mail addresses can be allowed: invented examples committed by mistake.
+# Secrets, tokens, private keys, denylisted words and serial numbers are never
+# allowed here; remove them from history instead. Entries go through review
+# like any other change (docs/specs/public-check/spec.md, AC-1-11).
+
+c442b9312125b1cc6d9ba9396cc989a38e03ad1a 15 invented IPv6 address in the output mock (docs/specs/public-check/mock.md, first version)
+845962e213937a128a783f8c1ab5a15e39b2b906 15 invented IPv6 address in the output mock (docs/specs/public-check/mock.md, approved version)
+7adfc081d4a77db058f62dc8651765aee296c074 14 invented IPv6 address quoted in a review record (docs/reviews/2026-12-06-feat-public-check-4.md, first version)
+7adfc081d4a77db058f62dc8651765aee296c074 34 part of an invented address quoted from a test (docs/reviews/2026-12-06-feat-public-check-4.md, first version)
