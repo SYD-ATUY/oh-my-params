@@ -2,7 +2,7 @@ Status: In Review
 
 # docs/project-md
 
-- 承認の対象：`7f7b689`（`docs/project-md`。`ddb7d2e` と `7f7b689` の 2 コミット）
+- 承認の対象：`2f7238c`（`docs/project-md`。`ddb7d2e`、`7f7b689`、`2f7238c` の 3 コミット。`0ab58cf` は記録の追加）
 - 変更の区分：重要（理由：開発上の取り決め（`AGENTS.md`、`PROJECT.md`）を定める。`PROJECT.md` 7 節）
 
 ## 承認していただく事項
@@ -14,7 +14,7 @@ Status: In Review
 
 ## 報告
 
-1. 変更内容：`AGENTS.md` の導入、`PROJECT.md` の新規作成、レビューの記録の雛形（タスク：なし）。2026-12-06 の人間の決定を反映した（コミットメッセージは英語、既存の機能の要件は遡らない）。
+1. 変更内容：`AGENTS.md` の導入、`PROJECT.md` の新規作成、レビューの記録の雛形（タスク：なし）。2026-12-06 の人間の決定を反映した（コミットメッセージは英語、既存の機能の要件は遡らない）。`docs/spec-public-check` で使う確かめ方の区分「CI」を 3 節に加えた。
 2. 確認方法と結果：
    - `node tests/run.js`：197 件成功、失敗 0（`main` の内容）
    - `python3 tests/check_public.py`：指摘 0 件（`.public-denylist` なし。一般の検査だけ）
