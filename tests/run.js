@@ -410,6 +410,31 @@ for (const catalog of catalogs) {
     assert.strictEqual(big.more, 12 - Cv.MAX_POP_ROWS);
   });
 
+  // ---------- 参照：手書きの表と、名前から推定したポリシーの参照 ----------
+  test("references: policy attributes of interface policy groups point to their policy lists", () => {
+    const refs = model.references();
+    const llp = refs.find((r) => r.from === "access_policies.leaf_interface_policy_groups.link_level_policy");
+    assert.ok(llp, "link_level_policy is a reference");
+    assert.strictEqual(llp.to, "access_policies.interface_policies.link_level_policies");
+    assert.strictEqual(llp.inferred, true);
+    // 手書きの表にあるものは重ねない
+    assert.strictEqual(refs.filter((r) => r.from === "access_policies.leaf_interface_policy_groups.aaep").length, 1);
+    // 候補が複数ある名前は推定しない
+    assert.ok(!refs.some((r) => r.from === "fabric_policies.vmware_vmm_domains.vcenters.credential_policy"));
+    assert.ok(refs.filter((r) => r.inferred).length >= 50);
+  });
+  test("references: the reference panel lists inferred references, checks do not report them as missing", () => {
+    const outs = Rf.referents(sample.comb.apic, model, "access_policies.leaf_interface_policy_groups", "PG-SERVER", "");
+    assert.ok(outs.some((x) => x.attr === "cdp_policy" && x.name === "CDP-ON"));
+    const users = Rf.referrers(sample.comb.apic, model, "access_policies.interface_policies.cdp_policies", "CDP-ON", "");
+    assert.ok(users.some((x) => x.name === "PG-SERVER"));
+    // APIC の既定のポリシー名を書いても、参照切れにはしない
+    const docs = [{ doc: { apic: { access_policies: { leaf_interface_policy_groups: [{ name: "PG-X", type: "access", link_level_policy: "system-link-level-10G-auto" }] } } }, source: "x.yaml" }];
+    const comb = N.combine(docs, (mp, it, i) => model.label(mp, it, i));
+    const checks = C.checkAll(comb.apic, model, comb.events, [], comb.defaults);
+    assert.ok(!checks.some((c) => (c.detail || []).some((d) => String(d).includes("system-link-level-10G-auto"))));
+  });
+
   // ---------- データモデルの追随 ----------
   test("catalog diff: 2.0.0 → 2.1.0 lists the changed default of fabric_isis_bfd", () => {
     const r = require("child_process").spawnSync("python3", [path.join(ROOT, "catalog/diff.py"), path.join(ROOT, "catalog/nac-aci-2.0.0.json"), path.join(ROOT, "catalog/nac-aci-2.1.0.json")], { encoding: "utf8" });

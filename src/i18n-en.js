@@ -231,6 +231,7 @@
     "削除：{list}": "Removed: {list}",
     "区分": "Level",
     "参照しているが定義が見つからない": "referenced but not defined",
+    "参照先「{name}」は読み込んだ YAML にありません（APIC の既定のポリシーなど）": "\"{name}\" is not in the loaded YAML (it may be a default policy on the APIC)",
     "参照先のデータを読み込んでいない（別ファイルの可能性）": "the referenced data is not loaded (maybe in another file)",
     "参照先（この行が指しているもの）": "Refers to (what this row points to)",
     "同じキー（名前・ID など）の要素が複数あります": "Several items have the same key (name, ID, ...)",

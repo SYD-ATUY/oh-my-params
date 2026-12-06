@@ -411,6 +411,41 @@
   $("out").addEventListener("scroll", () => { pop.hidden = true; });
   $("out").addEventListener("click", () => { pop.hidden = true; });
 
+  // ---------- 参照の値から参照先へ：表のセルと参照の欄の両方で使う ----------
+  // 列 j が参照（model.references() の from）なら、その参照先のパス。シートごとに一度だけ作る
+  const refColsCache = new WeakMap();
+  function refColsOf(s) {
+    if (refColsCache.has(s)) return refColsCache.get(s);
+    const m = new Map();
+    if (s && s.kind === "list" && model) {
+      const refs = new Map(model.references().map((r) => [r.from, r]));
+      s.columns.forEach((c, j) => { if (!c.ctx) { const r = refs.get(`${s.path}.${c.h}`); if (r) m.set(j, [].concat(r.to)); } });
+    }
+    refColsCache.set(s, m);
+    return m;
+  }
+  // 値（複数は改行区切り）を、参照先へ移るリンクにする
+  const refLinks = (to, v, tenant) => String(v).split("\n").map((x) => (x === "" ? "" : `<a class="ref" data-goto="${esc(to.join("|"))}" data-name="${esc(x)}" data-tenant="${esc(tenant || "")}">${esc(x)}</a>`)).join("\n");
+  /** 参照先の行へ移る。paths は候補のシート（| 区切り）。テナント内の参照は、同じテナントを先に、無ければ common を探す */
+  function gotoObject(paths, name, tenant) {
+    for (const t of tenant ? [tenant, "common", ""] : [""]) {
+      for (const id of String(paths).split("|")) {
+        const s = sheetById.get(id); if (!s) continue;
+        const idx = s.rows.findIndex((r) => { const o = rowObject(s, r); return o.name === name && (!t || o.tenant === t || s.path === "tenants"); });
+        if (idx < 0) continue;
+        view.tab = s.tab; view.group = ""; view.sheet = s.id; $("filter").value = filterText = "";
+        refSel = { sheet: s.id, row: idx };
+        renderNav(); renderSheet(); renderRefPanel();
+        let tries = 0;
+        const find = () => { const tr = $("out").querySelector(`tr[data-row="${idx}"]`); if (tr) { tr.scrollIntoView({ block: "center" }); renderSheetSel(); } else if (tries++ < 60) requestAnimationFrame(find); };
+        find();
+        return true;
+      }
+    }
+    toast(T("参照先「{name}」は読み込んだ YAML にありません（APIC の既定のポリシーなど）", { name }));
+    return false;
+  }
+
   let renderToken = 0;
   function renderSheet() {
     const st = $("status");
@@ -439,10 +474,11 @@
     const kind = errSrc.length ? "err" : "ok";
     const legend = () => st.insertAdjacentHTML("beforeend", `<span class="legend"><i>${T("灰色斜体")}</i> ＝ ${T("既定値")}` +
       (s.diff ? `   <span class="la">■ ${T("追加")}</span> <span class="lc">■ ${T("変更（上：変更前・下：変更後）")}</span> <span class="lr">■ ${T("削除")}</span>` : "") + "</span>");
-    const td = (c, row) => {
+    const refCols = refColsOf(s);
+    const td = (c, row, j) => {
       if (c.child) return childTd(c, row);
       const cls = [c.d ? "d" : "", c.k ? "k" : "", c.s ? "s" : "", c.t ? "t" : "", c.prev !== undefined ? "chg" : ""].filter(Boolean).join(" ");
-      let v = c.child ? `<a class="child" data-child="${esc(c.child)}">${esc(c.v)}</a>` : esc(c.v);
+      let v = c.child ? `<a class="child" data-child="${esc(c.child)}">${esc(c.v)}</a>` : refCols.has(j) && !c.d && !c.s && !c.t ? refLinks(refCols.get(j), c.v, rowObject(s, row).tenant) : esc(c.v);
       // 変更したセル：変更前（取り消し線）と変更後を並べる
       if (c.prev !== undefined) v = `<span class="was">${c.prev === "" ? T("（なし）") : esc(c.prev)}</span><span class="now">${c.v === "" ? T("（なし）") : v}</span>`;
       const tip = c.prev !== undefined ? ` title="${esc(T("変更前：{a}\n変更後：{b}", { a: c.prev === "" ? T("（なし）") : c.prev, b: c.v === "" ? T("（なし）") : c.v }))}"` : "";
@@ -453,7 +489,7 @@
       if (token !== renderToken) return; // 別のシートに切り替わったら中止
       const end = Math.min(i + CHUNK_ROWS, rows.length);
       let html = "";
-      for (; i < end; i++) html += `<tr data-row="${rows[i][1]}"${rows[i][0].ds ? ` class="ds-${rows[i][0].ds}"` : ""}><td class="num">${rows[i][1] + 1}</td>` + rows[i][0].map((c) => td(c, rows[i][0])).join("") + "</tr>";
+      for (; i < end; i++) html += `<tr data-row="${rows[i][1]}"${rows[i][0].ds ? ` class="ds-${rows[i][0].ds}"` : ""}><td class="num">${rows[i][1] + 1}</td>` + rows[i][0].map((c, j) => td(c, rows[i][0], j)).join("") + "</tr>";
       tbody.insertAdjacentHTML("beforeend", html);
       if (i < rows.length) { setStatus(st, `${base}\n` + T("表示中… {i} / {n} 行", { i, n: rows.length }), kind); legend(); requestAnimationFrame(step); }
       else { setStatus(st, base, kind); legend(); }
@@ -539,7 +575,7 @@
     p.hidden = false;
     const none = `<div class="none">${T("なし（参照の表にある関係の範囲）")}</div>`;
     p.innerHTML = `<h3>${esc(T("{where}：{attr}", { where: s.title, attr: (o.tenant && o.path !== "tenants" ? o.tenant + " / " : "") + o.name }))}<button class="b icon x" data-close title="${T("閉じる")}">✕</button></h3>${prov}
-      <h4>${T("参照先（この行が指しているもの）")}</h4>${outs.length ? "<ul>" + outs.map((x) => `<li>${esc(x.attr)}: ${link(x.to[0], x.name, o.tenant, x.name)}</li>`).join("") + "</ul>" : none}
+      <h4>${T("参照先（この行が指しているもの）")}</h4>${outs.length ? "<ul>" + outs.map((x) => `<li>${esc(x.attr)}: ${link(x.to.join("|"), x.name, o.tenant, x.name)}</li>`).join("") + "</ul>" : none}
       <h4>${T("影響範囲（この行を参照しているもの・{n} 件）", { n: Rf.count(imp) })}</h4>${imp.length ? tree(imp) : none}`;
   }
   // 出どころ：その値を書いたファイルと行（複数あるときは上書きの順。最後が採用された値）
@@ -575,13 +611,8 @@
   $("refPanel").addEventListener("click", (e) => {
     if (e.target.closest("[data-close]")) { refSel = null; renderRefPanel(); renderSheetSel(); return; }
     const a = e.target.closest("[data-goto]"); if (!a) return;
-    const s = display.find((x) => x.id === a.dataset.goto); if (!s) return toast(T("そのシートは表示中のデータにありません"));
-    // 移動先の行を探して選択する（見出しが一致する行）
-    const idx = s.rows.findIndex((r) => { const o = rowObject(s, r); return o.name === a.dataset.name && (!a.dataset.tenant || o.tenant === a.dataset.tenant || s.path === "tenants"); });
-    view.tab = s.tab; view.group = ""; view.sheet = s.id; $("filter").value = filterText = "";
-    refSel = idx >= 0 ? { sheet: s.id, row: idx } : null;
-    renderNav(); renderSheet(); renderRefPanel();
-    if (idx >= 0) setTimeout(() => { const tr = $("out").querySelector(`tr[data-row="${idx}"]`); if (tr) tr.scrollIntoView({ block: "center" }); renderSheetSel(); }, 60);
+    if (!String(a.dataset.goto).split("|").some((id) => sheetById.has(id))) return toast(T("そのシートは表示中のデータにありません"));
+    gotoObject(a.dataset.goto, a.dataset.name, a.dataset.tenant);
   });
   function renderSheetSel() {
     $("out").querySelectorAll("tr.sel").forEach((x) => x.classList.remove("sel"));
@@ -589,6 +620,8 @@
   }
   // 件数のセルから子のシートへ移る（親の見出しで絞り込む）／行番号で詳細を開く
   $("out").addEventListener("click", (e) => {
+    const ref = e.target.closest("a.ref[data-goto]");
+    if (ref) { gotoObject(ref.dataset.goto, ref.dataset.name, ref.dataset.tenant); return; }
     const num = e.target.closest("td.num");
     if (num) { refSel = { sheet: view.sheet, row: +num.closest("tr").dataset.row }; renderRefPanel(); renderSheetSel(); return; }
     // データのセル：出どころ（と、その行の参照）を出す。件数のリンクは下の処理へ

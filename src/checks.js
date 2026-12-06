@@ -76,6 +76,7 @@
     add("error", "dup-key", t("同じキー（名前・ID など）の要素が複数あります"), dupKeys);
 
     // ---------- 参照切れ ----------
+    // 手書きの表だけを使う。名前から推定した参照（model.references() の inferred）は、APIC の既定のポリシー名を書くことがあり、参照切れと誤って出るため
     for (const ref of (model.ov.references || [])) {
       const [srcPath, attr] = [ref.from.slice(0, ref.from.lastIndexOf(".")), ref.from.slice(ref.from.lastIndexOf(".") + 1)];
       const targets = arr(ref.to);

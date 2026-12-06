@@ -346,3 +346,5 @@ table.grid td.cc { box-shadow: inset 3px 0 0 #e8590c; }
 .childpop td.chg .was { display: block; color: var(--dim); text-decoration: line-through; }
 .childpop .ft { padding: 6px 10px; color: var(--muted); }
 table.grid td .nw { white-space: nowrap; }
+table.grid td a.ref { color: var(--value); text-decoration: underline dotted; cursor: pointer; }
+table.grid td a.ref:hover { text-decoration: underline; }
