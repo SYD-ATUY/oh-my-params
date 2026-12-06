@@ -11,7 +11,7 @@ Status: In Review
 2. 承認済みの `docs/specs/public-check/mock.md` の、意味を変えない修正（`AGENTS.md` 2.5。文書の再承認なしに、この記録の承認で直す）。モックに例として書いた公開の IPv6 アドレスを、新しい検査が指摘するため、置き字にした：
 
    ```diff
-   -docs/notes.md:41: public IPv6 address 2400:aaaa::1 (use 2001:db8::/32)
+   -docs/notes.md:41: public IPv6 address <例の公開アドレス。この記録が検査に引っかかるため書かない> (use 2001:db8::/32)
    +docs/notes.md:41: public IPv6 address <address> (use 2001:db8::/32)
    ```
 
@@ -31,7 +31,7 @@ Status: In Review
    - 試験を先に書き、`test_ipv6` が失敗することを確かめてから実装した
    - 実装した直後のリポジトリ全体の検査で、2 件の指摘が出た。どちらも直してある：
      - `mock.md` の例のアドレス（事項 2）
-     - 試験のコードの中で組み立てた文字列の断片（`"cb00::1"`）。分け方を変えた
+     - 試験のコードの中で組み立てた文字列の断片（アドレスの後半だけを引用符で囲んだもの）。分け方を変えた
    - `npm test`：`tests/run.js` 197 件成功、`tests/test_check_public.py` 26 件成功、リポジトリ全体の `check_public` 指摘 0 件
    - `python3 build.py`：成功（PyYAML は scratchpad の仮想環境のもの）
 3. 動作を検証していない部分：
