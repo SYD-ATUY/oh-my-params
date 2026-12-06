@@ -10,8 +10,13 @@ What it checks:
   * e-mail addresses (except noreply / example domains)
   * words listed in .public-denylist (one per line, case-insensitive). That file
     is git-ignored: put customer names, site codes, host names, tenant names there.
+  * in NaC data (YAML with apic: or defaults: at the top): secret attributes
+    (catalog/overrides.yaml secrets, as the viewer masks them) whose value is not
+    !env, !vault or sample-not-a-real-..., and serial numbers not starting with SAMPLE.
+    Secret values are never printed.
 
-Exit code 1 when something is found. Used by CI and by scripts/pre-commit.
+Exit code 1 when something is found, 2 when the check cannot run (PyYAML or
+catalog/overrides.yaml missing). Used by CI and by scripts/pre-commit.
 """
 import ipaddress
 import re
@@ -30,6 +35,15 @@ ALLOWED_NETS = [ipaddress.ip_network(n) for n in (
 IP_RE = re.compile(r"(?<![\d.])((?:\d{1,3}\.){3}\d{1,3})(?:/\d{1,2})?(?![\d.])")
 MAIL_RE = re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+")
 MAIL_OK = re.compile(r"(noreply|no-reply|example\.(com|org|net))", re.I)
+NAC_ROOT_RE = re.compile(r"^(apic|defaults):", re.M)
+SECRET_TAGS = ("!env", "!vault")
+SAMPLE_SECRET = "sample-not-a-real-"
+SAMPLE_SERIAL = "SAMPLE"
+NULL_TAG = "tag:yaml.org,2002:null"
+
+
+class SetupError(Exception):
+    """検査を始められない。秘密の判定なしに「指摘 0 件」と出さないよう、止める。"""
 
 
 def files(args):
@@ -45,6 +59,78 @@ def load_denylist(root):
     if not deny_file.exists():
         return []
     return [w.strip() for w in deny_file.read_text(encoding="utf-8").splitlines() if w.strip() and not w.startswith("#")]
+
+
+def load_secrets(root):
+    """秘密の属性の判定：(属性名のパターン, パス)。画面の伏せ字（src/model.js の isSecret）と同じ一覧を使う。"""
+    try:
+        import yaml
+    except ImportError:
+        raise SetupError("PyYAML is required (pip install pyyaml)")
+    try:
+        s = yaml.safe_load((root / "catalog/overrides.yaml").read_text(encoding="utf-8"))["secrets"]
+        return [re.compile(x) for x in s["attr_patterns"]], set(s["paths"])
+    except (OSError, KeyError, TypeError, yaml.YAMLError) as e:
+        raise SetupError(f"cannot read secrets from catalog/overrides.yaml ({e.__class__.__name__})")
+
+
+def check_content(name, text, deny, secrets):
+    """ファイル 1 つ（名前と内容）の指摘：[(行番号, 内容)]。NaC のデータなら秘密の値とシリアル番号も見る。"""
+    found = check_text(text, deny)
+    if name.endswith((".yaml", ".yml")) and NAC_ROOT_RE.search(text):
+        found += check_nac_data(text, secrets)
+    return sorted(found, key=lambda f: f[0])
+
+
+def check_nac_data(text, secrets):
+    """NaC のデータの秘密の値とシリアル番号。行の正規表現ではフローの書き方（{ password: x }）を取りこぼすため、ノードの木で見る。"""
+    import yaml
+    from yaml.nodes import MappingNode, ScalarNode, SequenceNode
+    attr_res, paths = secrets
+    try:
+        docs = list(yaml.compose_all(text, Loader=yaml.SafeLoader))
+    except yaml.YAMLError as e:
+        mark = getattr(e, "problem_mark", None)
+        return [(mark.line + 1 if mark else 1, "NaC data that cannot be read as YAML")]
+    found = set()  # マージキー（<<）で同じノードを何度もたどるため、重複を除く
+
+    def allowed_secret(node):
+        return node.tag in SECRET_TAGS or node.tag == NULL_TAG or node.value == "" or str(node.value).startswith(SAMPLE_SECRET)
+
+    def walk(node, path):
+        # path はデータモデル上のパス（apic: の下から。リストの要素は数えない。src/model.js と同じ）
+        if isinstance(node, SequenceNode):
+            for item in node.value:
+                walk(item, path)
+            return
+        if not isinstance(node, MappingNode):
+            return
+        for k, v in node.value:
+            attr = str(k.value)
+            if attr == "<<":
+                walk(v, path)
+                continue
+            full = f"{path}.{attr}" if path else attr
+            if full in paths or path in paths or any(r.search(attr) for r in attr_res):
+                values = [v] if isinstance(v, ScalarNode) else [x for x in v.value if isinstance(x, ScalarNode)] if isinstance(v, SequenceNode) else []
+                for x in values:
+                    if not allowed_secret(x):
+                        found.add((x.start_mark.line + 1, f"secret value in {attr} (use !env, !vault or {SAMPLE_SECRET}...)"))
+            if attr == "serial_number" and isinstance(v, ScalarNode) and not str(v.value).startswith(SAMPLE_SERIAL):
+                found.add((v.start_mark.line + 1, f"serial number not starting with {SAMPLE_SERIAL}"))
+            walk(v, full)
+
+    for doc in docs:
+        if not isinstance(doc, MappingNode):
+            continue
+        for k, v in doc.value:
+            if k.value == "apic":
+                walk(v, "")
+            elif k.value == "defaults" and isinstance(v, MappingNode):
+                for k2, v2 in v.value:
+                    if k2.value == "apic":
+                        walk(v2, "")
+    return sorted(found)
 
 
 def check_text(text, deny):
@@ -70,6 +156,11 @@ def check_text(text, deny):
 
 def main():
     deny = load_denylist(ROOT)
+    try:
+        secrets = load_secrets(ROOT)
+    except SetupError as e:
+        print(f"check_public: {e}")
+        sys.exit(2)
     found = []
     for f in files(sys.argv[1:]):
         rel = f.resolve().relative_to(ROOT).as_posix() if f.resolve().is_relative_to(ROOT) else str(f)
@@ -79,7 +170,7 @@ def main():
             text = f.read_text(encoding="utf-8")
         except UnicodeDecodeError:
             continue
-        found += [f"{rel}:{n}: {msg}" for n, msg in check_text(text, deny)]
+        found += [f"{rel}:{n}: {msg}" for n, msg in check_content(rel, text, deny, secrets)]
     for x in found:
         print(x)
     print(f"check_public: {len(found)} finding(s){'' if deny else ' (no .public-denylist; only generic checks ran)'}")

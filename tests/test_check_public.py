@@ -90,6 +90,79 @@ class CheckText(unittest.TestCase):
         self.assertEqual(found, [(2, "denylisted word")])
 
 
+SECRETS = cp.load_secrets(HERE.parent)
+
+
+class NacData(unittest.TestCase):
+    """NaC のデータの YAML の秘密の値とシリアル番号（AC-1-1、AC-1-4、AC-1-10）。"""
+
+    def lines(self, text, name="data.nac.yaml"):
+        return cp.check_content(name, text, [], SECRETS)
+
+    def test_secret_value_in_nac_yaml(self):
+        value = "real-looking-" + "value"
+        text = f"apic:\n  tenants:\n    - name: T\n      password: {value}\n      bgp_peers:\n        - {{ ip: 192.0.2.1, auth_key: {value} }}\n"
+        self.assertEqual(self.lines(text), [
+            (4, "secret value in password (use !env, !vault or sample-not-a-real-...)"),
+            (6, "secret value in auth_key (use !env, !vault or sample-not-a-real-...)"),
+        ])
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "t.nac.yaml"
+            p.write_text(text, encoding="utf-8")
+            code, out = run(p)
+        self.assertEqual(code, 1)
+        self.assertNotIn(value, out)
+
+    def test_secret_allowed_forms(self):
+        text = (
+            "apic:\n  fabric_policies:\n    config_passphrase: !env PASS\n"
+            "    pod_policies:\n      snmp_policies:\n        - name: S\n"
+            "          communities: [!vault secret/x, sample-not-a-real-community, !env C]\n"
+            "  tenants:\n    - name: T\n      password: sample-not-a-real-password\n      token: \"\"\n      private_key:\n"
+        )
+        self.assertEqual(self.lines(text), [])
+
+    def test_secret_paths_from_overrides(self):
+        # communities は名前のパターンに当たらず、overrides.yaml の paths でだけ秘密になる
+        text = (
+            "apic:\n  fabric_policies:\n    pod_policies:\n      snmp_policies:\n        - name: S\n"
+            "          communities:\n            - site-community\n            - name: other-community\n"
+        )
+        self.assertEqual([n for n, _ in self.lines(text)], [7, 8])
+
+    def test_secret_under_defaults(self):
+        text = "defaults:\n  apic:\n    fabric_policies:\n      config_passphrase: plain\n"
+        self.assertEqual([n for n, _ in self.lines(text)], [4])
+
+    def test_secret_through_merge_key(self):
+        text = "x: &peer { password: plain }\napic:\n  tenants:\n    - name: T\n      <<: *peer\n"
+        self.assertEqual([n for n, _ in self.lines(text)], [1])
+
+    def test_unparsable_nac_yaml(self):
+        self.assertEqual(self.lines("apic:\n  tenants: [\n"), [(3, "NaC data that cannot be read as YAML")])
+
+    def test_serial_number(self):
+        serial = "FDO" + "12345678"
+        text = f"apic:\n  node_policies:\n    nodes:\n      - {{ id: 101, serial_number: SAMPLE0101 }}\n      - {{ id: 102, serial_number: {serial} }}\n"
+        self.assertEqual(self.lines(text), [(5, "serial number not starting with SAMPLE")])
+
+    def test_other_yaml_is_not_nac_data(self):
+        self.assertEqual(self.lines("jobs:\n  x:\n    key: plain\n    password: plain\n", "ci.yml"), [])
+
+    def test_text_checks_also_apply(self):
+        self.assertEqual(self.lines(f"apic:\n  x: {PUBLIC_IP}\n"), [(2, f"public IPv4 address {PUBLIC_IP} (use 192.0.2.0/24, 198.51.100.0/24 or 203.0.113.0/24)")])
+
+    def test_fixtures_have_no_findings(self):
+        for p in sorted((HERE / "fixtures").rglob("*.yaml")):
+            with self.subTest(p.name):
+                self.assertEqual(self.lines(p.read_text(encoding="utf-8"), p.name), [])
+
+    def test_missing_overrides_stops(self):
+        with tempfile.TemporaryDirectory() as d:
+            with self.assertRaises(cp.SetupError):
+                cp.load_secrets(Path(d))
+
+
 class Denylist(unittest.TestCase):
     def test_reads_words_ignoring_blank_and_comment_lines(self):
         with tempfile.TemporaryDirectory() as d:
