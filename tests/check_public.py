@@ -18,12 +18,15 @@ What it checks:
   * private key blocks (PEM) and access tokens of a known shape (GitHub, AWS
     access key IDs, Slack) in any text file.
     Secret values and tokens are never printed.
+  * text metadata in PNG images (tEXt, zTXt, iTXt, eXIf). Other binary files are
+    listed as not checked; that alone does not fail.
 
 Exit code 1 when something is found, 2 when the check cannot run (PyYAML or
 catalog/overrides.yaml missing). Used by CI and by scripts/pre-commit.
 """
 import ipaddress
 import re
+import struct
 import subprocess
 import sys
 from pathlib import Path
@@ -58,6 +61,9 @@ SECRET_TAGS = ("!env", "!vault")
 SAMPLE_SECRET = "sample-not-a-real-"
 SAMPLE_SERIAL = "SAMPLE"
 NULL_TAG = "tag:yaml.org,2002:null"
+PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
+# 作成ソフト、作者、元のパス、Exif（機器や位置）が入りうるチャンク
+PNG_TEXT_CHUNKS = (b"tEXt", b"zTXt", b"iTXt", b"eXIf")
 
 
 class SetupError(Exception):
@@ -90,6 +96,33 @@ def load_secrets(root):
         return [re.compile(x) for x in s["attr_patterns"]], set(s["paths"])
     except (OSError, KeyError, TypeError, yaml.YAMLError) as e:
         raise SetupError(f"cannot read secrets from catalog/overrides.yaml ({e.__class__.__name__})")
+
+
+def check_file(name, data, deny, secrets):
+    """ファイル 1 つ（名前とバイト列）：(指摘, 検査できたか)。PNG はメタデータだけを見る。行の無い指摘は行番号が None。"""
+    if data.startswith(PNG_SIGNATURE):
+        kinds = png_text_chunks(data)
+        return ([(None, f"image metadata ({k})") for k in kinds], True) if kinds is not None else ([], False)
+    try:
+        text = data.decode("utf-8")
+    except UnicodeDecodeError:
+        return [], False
+    return check_content(name, text, deny, secrets), True
+
+
+def png_text_chunks(data):
+    """PNG のテキストのメタデータのチャンクの種類（出てきた順、重複なし）。途中で切れた PNG は None。"""
+    kinds, i = [], len(PNG_SIGNATURE)
+    while i + 8 <= len(data):
+        length, kind = struct.unpack(">I4s", data[i:i + 8])
+        if i + 12 + length > len(data):
+            return None
+        if kind in PNG_TEXT_CHUNKS and kind.decode() not in kinds:
+            kinds.append(kind.decode())
+        if kind == b"IEND":
+            return kinds
+        i += 12 + length
+    return None
 
 
 def check_content(name, text, deny, secrets):
@@ -193,18 +226,21 @@ def main():
     except SetupError as e:
         print(f"check_public: {e}")
         sys.exit(2)
-    found = []
+    found, unchecked = [], []
     for f in files(sys.argv[1:]):
         rel = f.resolve().relative_to(ROOT).as_posix() if f.resolve().is_relative_to(ROOT) else str(f)
         if rel.startswith(SKIP_DIRS) or rel in SKIP_FILES or not f.is_file():
             continue
-        try:
-            text = f.read_text(encoding="utf-8")
-        except UnicodeDecodeError:
-            continue
-        found += [f"{rel}:{n}: {msg}" for n, msg in check_content(rel, text, deny, secrets)]
+        findings, checked = check_file(rel, f.read_bytes(), deny, secrets)
+        if not checked:
+            unchecked.append(rel)
+        found += [f"{rel}: {msg}" if n is None else f"{rel}:{n}: {msg}" for n, msg in findings]
     for x in found:
         print(x)
+    if unchecked:
+        print(f"not checked (binary): {len(unchecked)} file{'' if len(unchecked) == 1 else 's'}")
+        for x in unchecked:
+            print(f"  {x}")
     print(f"check_public: {len(found)} finding(s){'' if deny else ' (no .public-denylist; only generic checks ran)'}")
     sys.exit(1 if found else 0)
 

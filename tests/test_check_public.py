@@ -5,10 +5,12 @@
 引っかからないよう、実行時に組み立てる。
 """
 import importlib.util
+import struct
 import subprocess
 import sys
 import tempfile
 import unittest
+import zlib
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -20,6 +22,14 @@ spec.loader.exec_module(cp)
 
 PUBLIC_IP = "8.8." + "4.4"
 MAIL = "someone" + "@" + "corp.test"
+
+
+def png(*chunks):
+    """チャンク（種類, 中身）を並べた PNG。IHDR と IEND は付ける。"""
+    def chunk(kind, body):
+        return struct.pack(">I", len(body)) + kind + body + struct.pack(">I", zlib.crc32(kind + body))
+    ihdr = struct.pack(">IIBBBBB", 1, 1, 8, 0, 0, 0, 0)
+    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr) + b"".join(chunk(k, b) for k, b in chunks) + chunk(b"IEND", b"")
 
 
 def run(*paths):
@@ -60,6 +70,34 @@ class CommandLine(unittest.TestCase):
         p = self.dir / "image.bin"
         p.write_bytes(b"\xff\xfe\x00" + PUBLIC_IP.encode())
         self.assertEqual(run(p)[0], 0)
+
+    def test_png_metadata(self):
+        # AC-1-5
+        bad = self.dir / "bad.png"
+        bad.write_bytes(png((b"tEXt", b"Author\x00someone"), (b"eXIf", b"MM\x00*"), (b"tEXt", b"Software\x00x")))
+        clean = self.dir / "clean.png"
+        clean.write_bytes(png((b"IDAT", zlib.compress(b"\x00\x00"))))
+        self.assertEqual(cp.check_file(bad.name, bad.read_bytes(), [], None), ([(None, "image metadata (tEXt)"), (None, "image metadata (eXIf)")], True))
+        self.assertEqual(cp.check_file(clean.name, clean.read_bytes(), [], None), ([], True))
+        code, out = run(bad, clean)
+        self.assertEqual(code, 1)
+        self.assertIn(f"{bad}: image metadata (tEXt)\n{bad}: image metadata (eXIf)\n", out)
+        self.assertNotIn("someone", out)
+
+    def test_binary_not_checked(self):
+        # AC-1-5。検査できないファイルは指摘とは別に示し、それだけでは失敗しない
+        a, b = self.dir / "manual.pdf", self.dir / "broken.png"
+        a.write_bytes(b"%PDF-1.7\n\xff\xfe")
+        b.write_bytes(png()[:20])  # 途中で切れた PNG
+        code, out = run(a, b)
+        self.assertEqual(code, 0)
+        self.assertIn(f"not checked (binary): 2 files\n  {a}\n  {b}\n", out)
+        self.assertIn("check_public: 0 finding(s)", out)
+
+    def test_repository_images_have_no_metadata(self):
+        for p in sorted((HERE.parent / "docs/images").rglob("*.png")):
+            with self.subTest(p.name):
+                self.assertEqual(cp.check_file(p.name, p.read_bytes(), [], None), ([], True))
 
 
 class CheckText(unittest.TestCase):
