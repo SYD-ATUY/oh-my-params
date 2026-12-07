@@ -20,7 +20,7 @@ Status: Approved
 
 | # | 前提 | 確かめ方 | 状態 |
 | --- | --- | --- | --- |
-| C1 | job ごとの `permissions` は、ワークフロー全体の `permissions` を、その job について置き換える | GitHub のドキュメント。CI でタグを push する | 未確認 |
-| C2 | `actions/download-artifact@v8` は、同じ実行の別の job が `actions/upload-artifact@v7` で上げた成果物を取れる | CI でタグを push する | 未確認 |
-| C3 | `persist-credentials: false` でも、`--history` の検査（手元の git だけを読む）は動く | CI でタグを push する。手元では、認証なしの clone で `--history` を実行する | 未確認 |
-| C4 | `softprops/action-gh-release` は、checkout の認証の情報ではなく、自分の `token`（既定は `GITHUB_TOKEN`）でリリースを作る | アクションのドキュメント。CI でタグを push する | 未確認 |
+| C1 | job ごとの `permissions` は、ワークフロー全体の `permissions` を、その job について置き換える | GitHub のドキュメント。CI でタグを push する | 確認済み（2026-12-07。CI の実行 `47743711540` の `test` の job の権限は `Contents: read` と `Metadata: read`、CI の実行 `47759583414`（タグ `v2.0.0`、コミット `0f9c2d2`） の `release` の job の権限は `Contents: write`） |
+| C2 | `actions/download-artifact@v8` は、同じ実行の別の job が `actions/upload-artifact@v7` で上げた成果物を取れる | CI でタグを push する | 確認済み（2026-12-07、CI の実行 `47759583414`（タグ `v2.0.0`、コミット `0f9c2d2`）。`release` の job が `test` の job の成果物を取り、リリースに添付したファイルは、成果物と SHA-256 が一致した） |
+| C3 | `persist-credentials: false` でも、`--history` の検査（手元の git だけを読む）は動く | CI でタグを push する。手元では、認証なしの clone で `--history` を実行する | 確認済み（2026-12-07、CI の実行 `47759583414`（タグ `v2.0.0`、コミット `0f9c2d2`）。`persist-credentials: false` の checkout で、公開前の検査（`--history --require-denylist`）が 0 件で通った） |
+| C4 | `softprops/action-gh-release` は、checkout の認証の情報ではなく、自分の `token`（既定は `GITHUB_TOKEN`）でリリースを作る | アクションのドキュメント。CI でタグを push する | 確認済み（2026-12-07、CI の実行 `47759583414`（タグ `v2.0.0`、コミット `0f9c2d2`）。`persist-credentials: false` のまま、`action-gh-release` がリリースを作り、ファイルを添付した） |
