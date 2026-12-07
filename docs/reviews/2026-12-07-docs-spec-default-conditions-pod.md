@@ -18,7 +18,7 @@ Status: In Review
    - 例の YAML（`pod_id: 2` のノードとインターフェースを持つ L3Out。値は例の値）でシートを作った。`pod_id` の列に 2、YAML に無い `pod` の列に既定値 1（灰色）が並んだ。前提 H5 は正しい
    - nac-aci 2.1.0 の `.tf` の該当行を読んだ：ノードとインターフェースは `pod_id` を読み、既定値は `pod` のキーから取る。`tenants.l3outs.nodes.interfaces` は親のノードの `pod_id` を読む。SR-MPLS・VXLAN の受け皿は `defaults.yaml` に無い `…interfaces.pod`（`defaults.yaml` のキーは `pod_id`）
    - 同梱のカタログ 2.1.0・2.0.0 の両方で、`pod` は既定値 1、`pod_id` は属性として載っていることを確かめた
-   - 広い問題の候補：nac-aci 2.1.0 を取得し、`catalog/extract.py` の写しに出力を 1 か所足して実行した（作った カタログは同梱のものと一致）。`defaults.yaml` にあって、抽出が YAML から読まれると見つけなかった属性のうち、シートに列として出るものは 32。抜き打ちで 9 個を `.tf` で確かめ、本当に読まれないもの（`fabric_policies.fabric_bgp_rr.pod_id`、`access_policies.physical_domains.allocation`）と、抽出の読み落とし（`…next_hops.type` は読まれている）が混ざっていた。ほかのパスでは読まれる名前のもの（`router_id_as_loopback`、`target_dscp` など）もあった
+   - 広い問題の候補：nac-aci 2.1.0 を取得し、`catalog/extract.py` の写しに出力を 1 か所足して実行した（作ったカタログは同梱のものと一致）。`defaults.yaml` にあって、抽出が YAML から読まれると見つけなかった属性のうち、シートに列として出るものは 32。抜き打ちで 9 個を `.tf` で確かめ、本当に読まれないもの（`fabric_policies.fabric_bgp_rr.pod_id`、`access_policies.physical_domains.allocation`）と、抽出の読み落とし（`…next_hops.type` は読まれている）が混ざっていた。ほかのパスでは読まれる名前のもの（`router_id_as_loopback`、`target_dscp` など）もあった
    - `npm test`（終了コード 0）、`python3 build.py`：成功
 3. 動作を検証していない部分：
    - 32 の候補は、1 つずつは確かめていない（別の課題）
