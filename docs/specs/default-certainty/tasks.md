@@ -1,4 +1,4 @@
-Status: In Review
+Status: Approved
 
 # 既定値の確かさ（出どころと版）：タスク
 

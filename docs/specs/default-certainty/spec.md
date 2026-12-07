@@ -1,4 +1,4 @@
-Status: In Review
+Status: Approved
 
 # 既定値の確かさを区別して示す（出どころと版）
 
