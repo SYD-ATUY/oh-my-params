@@ -1,8 +1,8 @@
-Status: Approved
+Status: In Review
 
 # 秘密の値と、公開の安全性を試験で見張る
 
-要件：`docs/requirements.md` の 5 節（AC-5-1〜AC-5-5）
+要件：`docs/requirements.md` の 5 節（AC-5-1〜AC-5-6）
 
 ## 振る舞い
 
@@ -49,6 +49,13 @@ Status: Approved
 - 見つけたら失敗にするもの：`fetch(`、`XMLHttpRequest`、`WebSocket`、`EventSource`、`sendBeacon`、`importScripts`、`new Worker(`、`src=` と `href=`（`<link>`）と CSS の `url(` と `@import` のうち `http:` / `https:` / `//` で始まるもの
 - 人が押して開くリンク（`<a href="https://...">`）は、自動の読み込みではないので対象外です
 
+### 秘密の値の変更を差分に示す（AC-5-6）
+
+- 今の差分（`src/diff.js`）は、セルの表示の値で比べるので、伏せた秘密の値は、変更前も変更後も `********` で同じになり、変更として出ない。
+- 秘密の属性のセル（伏せたセル）に、元の値から作った「比べるための値」を持たせる。持たせ方は、列挙されない属性（`Object.defineProperty` の `enumerable: false`）にする。`Object.assign` のコピー、`JSON.stringify`、Excel の書き出し（表示の値 `v` を使う）には乗らない。
+- 差分は、変更前と変更後の両方が秘密のセルのときは、この値で比べる。それ以外は今のとおり表示の値で比べる。
+- 変更として出すときの表示は、変更前も変更後も `********`。画面では変更したセルとして色が付き、CLI のレポートと Excel の変更一覧には、その属性の行が出る。
+
 ## 前提と確かめ方
 
 | # | 前提 | 確かめ方 | 状態 |
@@ -57,4 +64,5 @@ Status: Approved
 | E2 | Excel は、文字列のセルの中身を数式として計算しない | 人間が、書き出した Excel を Excel で開く | 未確認 |
 | E3 | `hash_key` とタグの `key` は秘密ではなく、ほかの `key` は秘密の鍵である | nac-aci のソースで使い道を読む | 確認済み（2026-12-07、nac-aci の main。`modules/terraform-aci-port-channel-policy/variables.tf` の `hash_key` は選べる値が `src-ip` などのハッシュの種類。`aci_tenants.tf` と `modules/terraform-aci-endpoint-group/variables.tf` で、`tag_annotations` は `{ key, value }` のタグで、`key` は 64 文字までの名前） |
 | E4 | 外部との通信は、上に挙げた API と書き方でしか起きない（ブラウザの機能として） | MDN などの資料と照らし合わせる | 未確認 |
+| E6 | 列挙されない属性は、`Object.assign`、スプレッド構文、`JSON.stringify` に乗らない（JavaScript の仕様） | 単体試験（AC-5-3 の試験で、出力に元の値が出ないことを見張る） | 未確認 |
 | E5 | 同梱の ExcelJS は、Node.js で、書き出したブックを読み戻せる（`xlsx.load`） | 単体試験 | 未確認 |

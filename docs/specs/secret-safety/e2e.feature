@@ -1,4 +1,4 @@
-# Status: Approved
+# Status: In Review
 # language: ja
 # 注記の形（PROJECT.md 8 節の案）：@AC-<節>-<番号> のタグと、直前の行の "# test:" または "# manual:"
 
@@ -37,6 +37,14 @@
     前提 見本データと、秘密の値を変えた変更想定のデータがある
     もし 伏せ字を有効にして、シート、Excel、CLI の Markdown と HTML のレポート、出どころの一覧を作る
     ならば どれにも sample-not-a-real- で始まる値が現れない
+
+  # test: tests/run.js "secrets: a change of a secret value is shown without the value"
+  @AC-5-6 @AC-5-3
+  シナリオ: 秘密の値だけの変更も、値を出さずに差分に示す
+    前提 見本データと、BGP の peer の password の値だけを変えた変更想定のデータがある
+    もし 伏せ字を有効にして、差分（シートの比較、CLI の Markdown と HTML のレポート）を作る
+    ならば password の変更が示される
+    かつ 変更前も変更後も ******** で、元の値はどこにも出ない
 
   # test: tests/run.js "xlsx: values starting with = + - @ are written as text"
   @AC-5-4
