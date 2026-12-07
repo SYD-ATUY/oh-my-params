@@ -1,4 +1,4 @@
-Status: In Review
+Status: Approved
 
 # CI のアクションの更新：実装の方針
 
