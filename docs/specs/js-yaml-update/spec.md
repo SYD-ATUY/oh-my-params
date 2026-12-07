@@ -1,4 +1,4 @@
-Status: In Review
+Status: Approved
 
 # 同梱の js-yaml の既知の脆弱性を直す
 

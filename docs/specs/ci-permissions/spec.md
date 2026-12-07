@@ -1,4 +1,4 @@
-Status: In Review
+Status: Approved
 
 # CI の権限を最小にする
 
