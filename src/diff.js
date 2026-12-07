@@ -7,6 +7,9 @@
   "use strict";
 
   const cellKey = (c) => (c ? c.v : "");
+  // 比べる値：伏せたセルは、表示（********）ではなく元の値で比べる（AC-5-6）。表示には使わない。
+  // 印を付けた配列にして、ふつうのセルの値（文字列）と取り違えないようにする
+  const cmpKey = (c) => (c && c.s && c.cmp !== undefined ? JSON.stringify(["secret", c.cmp]) : cellKey(c));
 
   /**
    * before / after：buildSheets()（＋auxSheets）の結果のシート配列
@@ -46,8 +49,9 @@
           cols.forEach((c, j) => {
             // 子の件数の列（"subnets (#)" など）は比べない：子のシート側で追加・削除として出るため
             if (/ \(#\)$/.test(c.h)) return;
-            const bv = cellKey(pick(br, bIdx, c.h)), av = cellKey(pick(r, aIdx, c.h));
-            if (bv !== av) {
+            const bc = pick(br, bIdx, c.h), ac = pick(r, aIdx, c.h);
+            const bv = cellKey(bc), av = cellKey(ac);
+            if (cmpKey(bc) !== cmpKey(ac)) {
               changed = true;
               out[j].prev = bv;
               changes.push({ sheet: base.id, title: base.title, rid: rowLabel(a, r), kind: "chg", col: c.h, before: bv, after: av });
