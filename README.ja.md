@@ -5,7 +5,7 @@
 NaC は ACI を YAML で管理でき、自動化には向いています。一方で人が読むには難しさがあります。大事な値は多くのファイルに分かれ、半分は書いていないモジュールの既定値で、2 行の差分が別テナントのポートに影響することもあります。
 Oh My Params は YAML を、ネットワークエンジニアが読み慣れた形（パラメータシート・論理構成図・設定の場所のガイド）にし、`terraform apply` の前に変更の影響を示します。
 
-**[デモを試す](https://OWNER.github.io/oh-my-params/?demo=compare&lang=ja)**（架空の見本データで、ブラウザ内だけで動きます） · [English](README.md)
+**[デモを試す](https://syd-atuy.github.io/oh-my-params/?demo=compare&lang=ja)**（架空の見本データで、ブラウザ内だけで動きます） · [English](README.md)
 
 ![パラメータシートと値の出どころ](docs/images/ja/sheets.png)
 
@@ -74,7 +74,7 @@ Static Port・EPG・L3Out インターフェース・Pod を選ぶと、読み�
 
 ## 使い方
 
-1. [Releases](../../releases) から `oh-my-params.html` をダウンロードし、Chrome か Edge で開きます（[デモページ](https://OWNER.github.io/oh-my-params/?lang=ja)でも使えます）。**見本データを読み込む** を押すと、手元のデータが無くても試せます。
+1. [Releases](../../releases) から `oh-my-params.html` をダウンロードし、Chrome か Edge で開きます（[デモページ](https://syd-atuy.github.io/oh-my-params/?lang=ja)でも使えます）。**見本データを読み込む** を押すと、手元のデータが無くても試せます。
 2. `*.nac.yaml` ファイル、またはデータのフォルダごと左の欄にドロップします。ファイルは上から順に結合します（後のファイルが優先。フォルダはパスの昇順）。NaC と同じ順です。
 3. **Tenant** / **Fabric** のシート、**確認事項**、**論理構成図**、**ガイド** を見ます。
 4. 変更をレビューするときは、**変更想定と比べる** にチェックを入れ、2 つ目の欄に変更後のデータをドロップします。
@@ -91,7 +91,7 @@ Static Port・EPG・L3Out インターフェース・Pod を選ぶと、読み�
 Node.js 18 以上が必要です。`npm install` は不要です。
 
 ```sh
-git clone https://github.com/OWNER/oh-my-params && cd oh-my-params
+git clone https://github.com/SYD-ATUY/oh-my-params && cd oh-my-params
 
 node bin/omp.js build data/ -o params.xlsx                 # Excel（論理構成図なし）
 node bin/omp.js check data/ --fail-on error                # error があれば終了コード 1
