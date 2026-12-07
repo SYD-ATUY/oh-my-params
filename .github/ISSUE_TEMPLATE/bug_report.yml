@@ -1,0 +1,61 @@
+name: Bug report
+description: Something is wrong in the sheets, checks, diagram, guide, Excel output or the command line.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Do not paste real configuration.** Issues are public. Real tenant, host, site or customer names,
+        addresses and secrets must not appear here, not even partly or masked by hand.
+        Show the problem with the bundled sample data (**Load sample data**) or with a small, invented YAML example
+        (names like `TENANT-A`, addresses from 192.0.2.0/24, 198.51.100.0/24 or 203.0.113.0/24).
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what you saw instead.
+    validations:
+      required: true
+  - type: textarea
+    id: example
+    attributes:
+      label: Invented YAML that shows the problem
+      description: The smallest example you can make. Leave empty if the bundled sample data shows it.
+      render: yaml
+  - type: input
+    id: omp-version
+    attributes:
+      label: Oh My Params version
+      description: Shown at the bottom right of the page, or in the first line of `node bin/omp.js`.
+      placeholder: "2.0.0"
+    validations:
+      required: true
+  - type: input
+    id: nac-version
+    attributes:
+      label: nac-aci module version
+      description: The `version` of the nac-aci module in your Terraform files, and the catalog the tool chose.
+      placeholder: "2.1.0"
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where
+      options:
+        - Browser (downloaded HTML file)
+        - Browser (demo page)
+        - Command line (omp build / check / diff)
+        - CI (pull request review)
+    validations:
+      required: true
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and OS
+      description: For the browser; for example Chrome 140 on Windows 11.
+  - type: checkboxes
+    id: no-real-data
+    attributes:
+      label: Data
+      options:
+        - label: This issue contains no real configuration, names, addresses or secrets.
+          required: true
