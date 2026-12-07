@@ -850,6 +850,54 @@ for (const catalog of catalogs) {
     assert.deepStrictEqual(Rf.referrers(a, model, "tenants.vrfs", "SHARED", "common").map((x) => x.name).sort(), ["B1", "B2"]);
     assert.deepStrictEqual(Rf.referrers(a, model, "tenants.vrfs", "SHARED", "T2").map((x) => x.name), ["B2"]);
   });
+  test("default conditions: every candidate from the module is listed", () => {
+    // AC-7-1：nac-aci の .tf から抜き出した候補（scripts/default-condition-candidates.py）のうち、シートに既定値が出るものは、
+    // overrides の default_conditions・default_inherited か、理由を付けた対象外の一覧のどれかに載っていること
+    if (catalog.source.version !== newest) return;
+    const text = fs.readFileSync(path.join(__dirname, "default-condition-candidates.txt"), "utf8");
+    assert.ok(text.includes(`nac-aci ${newest} `), "the candidates were made from the newest catalog's nac-aci; run the script on it");
+    const rows = text.split(/\r?\n/).filter((l) => l && !l.startsWith("#")).map((l) => l.split("\t"));
+    assert.ok(rows.length > 0 && rows.every((r) => r.length === 3 && ["branch", "inherited"].includes(r[0])), "kind<TAB>path<TAB>place");
+    const excluded = yaml.load(fs.readFileSync(path.join(__dirname, "default-condition-excluded.yaml"), "utf8"));
+    const m = new Model(catalog, overrides);
+    const shown = (p, a) => {
+      const meta = (m.attrs(p) || {})[a];
+      return !!(meta && !meta.list && a !== "name_suffix" && !m.ignored(p, a) && !m.node(p ? `${p}.${a}` : a) && m.defaultOf(p, a, null));
+    };
+    const cond = overrides.default_conditions || {}, inh = overrides.default_inherited || {};
+    // default_key で別の名前のキーから既定値を読むもの（L3Out の pod_id は pod）も、そのキーの候補を受け持つ
+    const listed = (p, a) => !!((cond[p] || {})[a] || (inh[p] || {})[a] || Object.values(inh[p] || {}).some((x) => x && x.default_key === a));
+    const missing = [];
+    for (const [, full] of rows) {
+      const p = full.split(".").slice(0, -1).join("."), a = full.split(".").pop();
+      if (shown(p, a) && !listed(p, a) && !excluded[full]) missing.push(full);
+    }
+    assert.deepStrictEqual([...new Set(missing)], [], "add these to default_conditions / default_inherited, or to tests/default-condition-excluded.yaml with a reason");
+    const all = new Set(rows.map((r) => r[1]));
+    for (const [k, why] of Object.entries(excluded)) {
+      assert.ok(all.has(k), `${k} is excluded but is no longer a candidate`);
+      assert.ok(typeof why === "string" && why.length > 10, `${k} needs a reason`);
+    }
+  });
+  test("default conditions: the lists name attributes the catalog has", () => {
+    // 書き誤りに気づくため：属性、条件の属性、既定値を読むキーが、どの版のカタログにもあること
+    const m = new Model(catalog, overrides);
+    for (const [p, attrs] of Object.entries(overrides.default_conditions || {})) {
+      for (const [a, c] of Object.entries(attrs)) {
+        assert.ok(m.defaultOf(p, a, null), `${p}.${a} has no default`);
+        assert.ok(c.when || c.unless, `${p}.${a} needs when or unless`);
+        for (const k of Object.keys(Object.assign({}, c.when, c.unless))) assert.ok(k in (m.attrs(p) || {}), `${p}.${k} is not an attribute`);
+      }
+    }
+    for (const [p, attrs] of Object.entries(overrides.default_inherited || {})) {
+      for (const [a, x] of Object.entries(attrs)) {
+        assert.ok(a in (m.attrs(p) || {}), `${p}.${a} is not an attribute`);
+        const from = typeof x === "string" ? x : x.from;
+        assert.ok(typeof from === "string" && from.length > 0, `${p}.${a} needs the text of what comes first`);
+        assert.ok(m.defaultOf(p, (x && x.default_key) || a, null), `${p}.${(x && x.default_key) || a} has no default`);
+      }
+    }
+  });
   test("refs: reference-like attributes not in the table match the recorded list", () => {
     // AC-6-2：参照らしいのに、参照の表にも推定にもない属性の一覧を、tests/reference-candidates.txt と比べる。
     // nac-aci の新しい版で増えたり減ったりしたら知らせる（参照の表に加えるか、一覧を更新するかを記録で決める）

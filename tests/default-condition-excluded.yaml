@@ -1,0 +1,11 @@
+# Candidates in tests/default-condition-candidates.txt that the sheets display correctly as they are,
+# with the reason (docs/specs/default-conditions). Each must still be a candidate.
+access_policies.vlan_pools.allocation: The VLAN pool sheet uses it plainly; the condition is on the domains that refer to the pool.
+node_policies.nodes.pod: The node sheet uses it plainly; other objects look it up.
+node_policies.inb_endpoint_group: A fabric-wide setting used plainly; the condition is on which management EPG a policy uses.
+node_policies.oob_endpoint_group: A fabric-wide setting used plainly; the condition is on which management EPG a policy uses.
+node_policies.update_groups.scheduler: Used when no scheduler is written, which is what a default means; the other branch only adds the name suffix.
+tenants.services.l4l7_devices.copy_device: The L4-L7 device sheet uses it plainly; the condition is on service graph templates that refer to the device.
+tenants.services.l4l7_devices.function: The L4-L7 device sheet uses it plainly; the condition is on service graph templates that refer to the device.
+tenants.services.l4l7_devices.managed: The L4-L7 device sheet uses it plainly; the condition is on service graph templates that refer to the device.
+tenants.l3outs.nodes.interfaces.pod: No pod_id is written on these interfaces; the pod comes from the parent node, and the pod column is not shown.
