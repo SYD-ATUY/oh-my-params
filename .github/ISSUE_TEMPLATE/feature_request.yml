@@ -1,0 +1,39 @@
+name: Feature request
+description: Suggest a change or a new feature.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The project's direction is **From Spreadsheets to Source of Truth**: the YAML in Git is the source of truth,
+        and everything this tool produces is generated, read-only output. Requests that help teams stop maintaining
+        spreadsheets by hand fit best. Editing sheets and importing them back is deliberately out of scope.
+
+        **Do not paste real configuration.** Use invented names and documentation addresses in examples.
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: What you are trying to do, and what gets in the way today (in review, approval, operation, ...).
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What you would like
+      description: How it could work. Screens, report contents or command-line options are welcome.
+    validations:
+      required: true
+  - type: textarea
+    id: example
+    attributes:
+      label: Invented YAML example
+      description: Optional. A small, invented example that the feature would use.
+      render: yaml
+  - type: checkboxes
+    id: no-real-data
+    attributes:
+      label: Data
+      options:
+        - label: This request contains no real configuration, names, addresses or secrets.
+          required: true

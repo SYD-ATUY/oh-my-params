@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Try the demo
+    url: https://syd-atuy.github.io/oh-my-params/?demo
+    about: Runs in your browser with invented sample data; check whether the behaviour shows there too.
