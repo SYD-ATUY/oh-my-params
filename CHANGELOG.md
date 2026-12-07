@@ -1,5 +1,21 @@
 # Changelog
 
+## 2.0.1 (2026-12-07)
+
+Fixes for the handling of secret values.
+
+- Fix: with masking on, the provenance panel showed the YAML source line of a masked value, and of any other value
+  on the same line (for example a flow mapping with a BGP password). Lines that contain a secret attribute are no
+  longer shown; the file and line number still are
+- Fix: a change of only a secret value showed as "no change" in comparisons, reports and the Excel change list.
+  It is now shown as a change, masked on both sides (`********` → `********`)
+- Fix: key IDs (`auth_key_id`), public keys (`ssh_public_key`), port-channel hash types (`hash_key`) and tag names
+  (`key` in `tag_annotations` / `tag_selectors`) are no longer masked. Secret patterns match the end of an attribute
+  name; `secrets.except` in `catalog/overrides.yaml` lists names and paths that are not secret
+- Tests now watch that sample secrets appear in no output (sheets, Excel, reports, provenance), that values such as
+  `=1+1` are written to Excel as text, and that the viewer and bundled libraries make no network requests
+- README: a vision line, why the tool exists, a migration model and the five jobs a spreadsheet used to do
+
 ## 2.0.0 (2026-12-07)
 
 Rewrite. The viewer is generated from a catalog of the nac-aci data model instead of hand-written sheets.
