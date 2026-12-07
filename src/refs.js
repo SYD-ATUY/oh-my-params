@@ -2,7 +2,7 @@
  * 参照の向きを両方から引く（影響範囲の確認用）。
  *   referrers：このオブジェクトを参照しているもの（「これを変えたら何に影響するか」）
  *   referents ：このオブジェクトが参照しているもの
- * 参照の関係は overrides.yaml の references（確認事項の参照切れと同じ表）。
+ * 参照の関係は model.references()：overrides.yaml の references に、名前から推定したポリシーの参照を足したもの。
  * テナント内の参照は、同じテナントか common のものを指す（APIC と同じ解決のしかた）。
  */
 (function (root) {
@@ -33,7 +33,7 @@
   /** path（例 tenants.bridge_domains）の name を参照しているもの */
   function referrers(apic, model, path, name, tenant) {
     const out = [];
-    for (const ref of model.ov.references || []) {
+    for (const ref of model.references()) {
       if (!arr(ref.to).includes(path)) continue;
       const [srcPath, attr] = split(ref.from);
       const an = anchorOf(model, srcPath);
@@ -57,7 +57,7 @@
     let self = null;
     C.each(apic, path, (x, ctx) => { if (!self && isMap(x) && model.label(path, x, 0) === String(name) && (ctx.tenant || "") === (tenant || "")) self = x; }, model);
     if (!self) return out;
-    for (const ref of model.ov.references || []) {
+    for (const ref of model.references()) {
       const [srcPath, attr] = split(ref.from);
       const an = anchorOf(model, srcPath);
       if (an.list !== path) continue;

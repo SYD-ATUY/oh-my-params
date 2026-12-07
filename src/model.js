@@ -35,6 +35,33 @@
 
     node(path) { return this.nodes[path]; }
     isList(path) { const n = this.nodes[path]; return !!n && n.kind === "list"; }
+    /**
+     * 参照の表：overrides.yaml の references（手書き）に、名前から確実に分かるものを足す。
+     * 推定の規則：リストの要素の属性「〜_policy」が、同じ最上位区分の「〜_policies」リストを指す（候補が 1 つのときだけ）。
+     * 例：access_policies.leaf_interface_policy_groups.link_level_policy -> access_policies.interface_policies.link_level_policies
+     * 推定した参照は inferred: true。参照切れの確認には使わない（APIC が持つ既定のポリシー名を書くことがあるため）。
+     */
+    references() {
+      if (this._refs) return this._refs;
+      const hand = (this.ov.references || []).slice();
+      const known = new Set(hand.map((r) => r.from));
+      const byLast = new Map();
+      for (const [p, n] of Object.entries(this.nodes)) if (n.kind === "list") { const k = p.slice(p.lastIndexOf(".") + 1); if (!byLast.has(k)) byLast.set(k, []); byLast.get(k).push(p); }
+      const root = (p) => p.split(".")[0];
+      for (const [p, n] of Object.entries(this.nodes)) {
+        if (n.kind !== "list") continue;
+        for (const a of Object.keys(n.attrs || {})) {
+          const from = `${p}.${a}`;
+          if (!a.endsWith("_policy") || known.has(from) || this.nodes[from]) continue;
+          let to = (byLast.get(a.slice(0, -1) + "ies") || []).filter((t) => t !== p);
+          const same = to.filter((t) => root(t) === root(p));
+          if (same.length) to = same;
+          if (to.length !== 1) continue; // 候補が複数なら推定しない
+          hand.push({ from, to: to[0], scope: root(p) === "tenants" && root(to[0]) === "tenants" ? "tenant" : "global", inferred: true });
+        }
+      }
+      return (this._refs = hand);
+    }
     attrs(path) { const n = this.nodes[path]; return n ? n.attrs : {}; }
     ignored(path, attr) { const ig = this.ov.ignore_attrs && this.ov.ignore_attrs[path]; return !!ig && ig.includes(attr); }
     // 項目を識別する属性

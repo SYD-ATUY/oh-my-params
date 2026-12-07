@@ -10,3 +10,9 @@ apic:
       - id: 102
         interfaces:
           - { port: 10, policy_group: PG-VPC-HOST1 }
+      - id: 201
+        interfaces:
+          - { port: 32, policy_group: PG-IPN, description: to-ipn }
+      - id: 2201
+        interfaces:
+          - { port: 32, policy_group: PG-IPN, description: to-ipn }

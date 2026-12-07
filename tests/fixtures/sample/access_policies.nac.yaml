@@ -9,13 +9,18 @@ apic:
       - name: POOL-L3
         ranges:
           - { from: 3000, to: 3009 }
+      - name: POOL-IPN
+        ranges:
+          - { from: 4, to: 4 }
     physical_domains:
       - { name: PHYS-SERVERS, vlan_pool: POOL-PHYS }
     routed_domains:
       - { name: L3-WAN, vlan_pool: POOL-L3 }
+      - { name: L3-IPN, vlan_pool: POOL-IPN }
     aaeps:
       - { name: AAEP-SERVERS, physical_domains: [PHYS-SERVERS] }
       - { name: AAEP-WAN, routed_domains: [L3-WAN] }
+      - { name: AAEP-IPN, routed_domains: [L3-IPN] }
     interface_policies:
       cdp_policies:
         - { name: CDP-ON, admin_state: true }
@@ -27,3 +32,5 @@ apic:
       - { name: PG-SERVER, type: access, aaep: AAEP-SERVERS, cdp_policy: CDP-ON }
       - { name: PG-WAN, type: access, aaep: AAEP-WAN }
       - { name: PG-VPC-HOST1, type: vpc, aaep: AAEP-SERVERS, lldp_policy: LLDP-ON, port_channel_policy: LACP-ACTIVE }
+    spine_interface_policy_groups:
+      - { name: PG-IPN, aaep: AAEP-IPN }

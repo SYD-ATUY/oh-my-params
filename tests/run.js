@@ -18,6 +18,7 @@ const D = require(path.join(ROOT, "src/diagram.js"));
 const G = require(path.join(ROOT, "src/guide.js"));
 const Df = require(path.join(ROOT, "src/diff.js"));
 const Rf = require(path.join(ROOT, "src/refs.js"));
+const Cv = require(path.join(ROOT, "src/childview.js"));
 
 const overrides = yaml.load(fs.readFileSync(path.join(ROOT, "catalog/overrides.yaml"), "utf8"));
 const catalogs = fs.readdirSync(path.join(ROOT, "catalog")).filter((f) => /^nac-aci-.*\.json$/.test(f))
@@ -354,6 +355,84 @@ for (const catalog of catalogs) {
     }
     assert.ok(String(wb.getWorksheet("表紙").getCell("B20").value).includes("設定の正は YAML"));
     assert.ok(mk(false).worksheets.every((ws) => !ws.sheetProtection));
+  });
+
+  // ---------- 子のリスト：親のセルの要約と、ポインタを乗せたときの表 ----------
+  test("child view: a parent row finds its child rows, and few children are summarised", () => {
+    const idx = Cv.index(sample.sheets);
+    const pools = sample.sheets.find((s) => s.id === "access_policies.vlan_pools");
+    const ranges = sample.sheets.find((s) => s.id === "access_policies.vlan_pools.ranges");
+    const phys = pools.rows.find((r) => r.rid === "POOL-PHYS");
+    const kids = idx.get(ranges.id).get(phys.rid);
+    assert.strictEqual(kids.length, 1);
+    const sm = Cv.summary(ranges, kids);
+    assert.strictEqual(sm.text, "100–199");
+    assert.strictEqual(sm.changed, false);
+    assert.strictEqual(Cv.label(sm.text, sm.count), "100–199");
+  });
+  test("child view: more than three children keep the count; names and single values are used", () => {
+    const sheet = { columns: [{ h: "tenant", ctx: true }, { h: "name" }, { h: "descr" }], rows: [] };
+    const row = (n) => Object.assign([{ v: "T", d: false, k: true }, { v: n, d: false }, { v: "", d: false }], { rid: `T\u001fAP\u001f${n}` });
+    const four = ["a", "b", "c", "d"].map(row);
+    assert.strictEqual(Cv.summary(sheet, four.slice(0, 3)).text, "a, b, c");
+    const sm = Cv.summary(sheet, four);
+    assert.strictEqual(sm.text, null);
+    assert.strictEqual(Cv.label(sm.text, sm.count), "4");
+    const one = { columns: [{ h: "from" }, { h: "to" }], rows: [] };
+    assert.strictEqual(Cv.itemText(one, [{ v: "4", d: false }, { v: "4", d: false }], "after"), "4");
+    const ports = { columns: [{ h: "node_id" }, { h: "port" }, { h: "vlan" }] };
+    assert.strictEqual(Cv.itemText(ports, [{ v: "101", d: false }, { v: "1", d: false }, { v: "100", d: false }], "after"), "node_id=101 port=1");
+  });
+  test("child view: a planned change shows the summary before and after", () => {
+    const idx = Cv.index(dr.sheets);
+    const epgs = dr.sheets.find((s) => s.id === "tenants.application_profiles.endpoint_groups");
+    const ports = dr.sheets.find((s) => s.id === "tenants.application_profiles.endpoint_groups.static_ports");
+    const changedParents = epgs.rows.filter((r) => (idx.get(ports.id).get(r.rid) || []).some((k) => k.ds));
+    assert.ok(changedParents.length >= 1);
+    for (const r of changedParents) {
+      const sm = Cv.summary(ports, idx.get(ports.id).get(r.rid));
+      assert.strictEqual(sm.changed, true);
+      assert.notStrictEqual(Cv.label(sm.prevText, sm.prevCount), Cv.label(sm.text, sm.count));
+    }
+    // 変更の無い親は、変更前と変更後が同じ
+    const same = epgs.rows.find((r) => (idx.get(ports.id).get(r.rid) || []).length && !(idx.get(ports.id).get(r.rid)).some((k) => k.ds));
+    if (same) { const sm = Cv.summary(ports, idx.get(ports.id).get(same.rid)); assert.strictEqual(sm.prevText, sm.text); assert.strictEqual(sm.changed, false); }
+  });
+  test("child view: the hover table leaves out parent columns, defaults and counts", () => {
+    const ranges = sample.sheets.find((s) => s.id === "access_policies.vlan_pools.ranges");
+    const pv = Cv.preview(ranges, Cv.index(sample.sheets).get(ranges.id).get("POOL-PHYS"));
+    assert.deepStrictEqual(pv.columns, ["from", "to"]);
+    assert.strictEqual(pv.rows.length, 1);
+    assert.strictEqual(pv.more, 0);
+    const many = Array.from({ length: 12 }, (_, i) => Object.assign([{ v: String(i), d: false }], { rid: `P\u001f${i}` }));
+    const big = Cv.preview({ columns: [{ h: "id" }] }, many);
+    assert.strictEqual(big.rows.length, Cv.MAX_POP_ROWS);
+    assert.strictEqual(big.more, 12 - Cv.MAX_POP_ROWS);
+  });
+
+  // ---------- 参照：手書きの表と、名前から推定したポリシーの参照 ----------
+  test("references: policy attributes of interface policy groups point to their policy lists", () => {
+    const refs = model.references();
+    const llp = refs.find((r) => r.from === "access_policies.leaf_interface_policy_groups.link_level_policy");
+    assert.ok(llp, "link_level_policy is a reference");
+    assert.strictEqual(llp.to, "access_policies.interface_policies.link_level_policies");
+    assert.strictEqual(llp.inferred, true);
+    // 手書きの表にあるものは重ねない
+    assert.strictEqual(refs.filter((r) => r.from === "access_policies.leaf_interface_policy_groups.aaep").length, 1);
+    // 候補が複数ある名前は推定しない
+    assert.ok(!refs.some((r) => r.from === "fabric_policies.vmware_vmm_domains.vcenters.credential_policy"));
+    assert.ok(refs.filter((r) => r.inferred).length >= 50);
+  });
+  test("references: the reference panel lists inferred references, checks do not report them as missing", () => {
+    const outs = Rf.referents(sample.comb.apic, model, "access_policies.leaf_interface_policy_groups", "PG-SERVER", "");
+    assert.ok(outs.some((x) => x.attr === "cdp_policy" && x.name === "CDP-ON"));
+    const users = Rf.referrers(sample.comb.apic, model, "access_policies.interface_policies.cdp_policies", "CDP-ON", "");
+    assert.ok(users.some((x) => x.name === "PG-SERVER"));
+    // APIC の既定のポリシー名を書いても、参照切れにはしない
+    const docs = [{ doc: { apic: { access_policies: { leaf_interface_policy_groups: [{ name: "PG-X", type: "access", link_level_policy: "system-link-level-10G-auto" }] } } }, source: "x.yaml" }];
+    const comb = N.combine(docs, (mp, it, i) => model.label(mp, it, i));
+    const checks = C.checkAll(comb.apic, model, comb.events, [], comb.defaults);
+    assert.ok(!checks.some((c) => (c.detail || []).some((d) => String(d).includes("system-link-level-10G-auto"))));
   });
 
   // ---------- データモデルの追随 ----------
@@ -711,6 +790,96 @@ for (const catalog of catalogs) {
     a.tenants[0].l3outs.push({ name: "L", domain: "RD", node_profiles: [{ name: "NP", nodes: [{ node_id: 101 }], interface_profiles: [{ name: "IF", interfaces: [{ node_id: 101, port: 1, ip: "192.0.2.9/30" }] }] }] });
     const r = G.resolve(a, "l3out", G.starts(a, "l3out")[0].key, {});
     assert.strictEqual(r.rdom.status, "ng"); assert.strictEqual(r.pool.status, "na");
+  });
+  // 見本データを書き換えて使う（テストごとに複製）
+  const sampleCopy = () => JSON.parse(JSON.stringify(sample.comb.apic));
+  const tenantOf = (a, n) => a.tenants.find((t) => t.name === n);
+  test("guide: contract chapter traces providers, consumers, subjects and filter entries", () => {
+    const st = G.starts(sample.comb.apic, "contract").find((x) => x.label === "TENANT-A / CON-WEB");
+    const r = G.resolve(sample.comb.apic, "contract", st.key, {});
+    assert.deepStrictEqual(r.prov.items.map((i) => i.label), ["EPG TENANT-A/AP-1/EPG-WEB"]);
+    assert.ok(r.cons.items.some((i) => i.label === "External EPG TENANT-A/L3OUT-WAN/EXT-ALL"));
+    assert.deepStrictEqual(r.ent.items[0].lines, ["ip tcp dst 443"]);
+    assert.strictEqual(r.vrf.status, "ok");
+  });
+  test("guide: contract with consumers only, or across VRFs with scope context, is a problem", () => {
+    const a = sampleCopy();
+    const t = tenantOf(a, "TENANT-A");
+    t.application_profiles[0].endpoint_groups[0].contracts = {};
+    const key = G.starts(a, "contract").find((x) => x.label === "TENANT-A / CON-WEB").key;
+    assert.strictEqual(G.resolve(a, "contract", key, {}).prov.status, "ng");
+    const b = sampleCopy(), tb = tenantOf(b, "TENANT-A");
+    tb.vrfs.push({ name: "VRF-2" }); tb.bridge_domains.find((x) => x.name === "BD-DB").vrf = "VRF-2"; tb.l3outs[0].external_endpoint_groups[0].contracts = {};
+    assert.strictEqual(G.resolve(b, "contract", key, {}).vrf.status, "ng");
+  });
+  test("guide: a contract in common is used by tenants that have no contract of the same name", () => {
+    const a = sampleCopy();
+    a.tenants.push({ name: "common", contracts: [{ name: "SHARED", subjects: [{ name: "S", filters: [{ filter: "default" }] }] }] });
+    tenantOf(a, "TENANT-A").application_profiles[0].endpoint_groups[0].contracts.providers.push("SHARED");
+    tenantOf(a, "TENANT-A").application_profiles[0].endpoint_groups[1].contracts.consumers.push("SHARED");
+    const r = G.resolve(a, "contract", G.starts(a, "contract").find((x) => x.label === "common / SHARED").key, {});
+    assert.strictEqual(r.prov.status, "ok"); assert.strictEqual(r.cons.status, "ok");
+    assert.strictEqual(r.flt.status, "ok"); assert.strictEqual(r.ent.status, "na");
+  });
+  test("guide: Multi-Pod chapter traces a spine IPN subinterface to VLAN 4", () => {
+    const st = G.starts(sample.comb.apic, "mpod");
+    assert.strictEqual(st.length, 2);
+    assert.ok(!G.starts(sample.comb.apic, "l3out").some((x) => x.label.includes("L3OUT-IPN")));
+    const r = G.resolve(sample.comb.apic, "mpod", st[1].key, { newInterface: true });
+    assert.strictEqual(r.node.items[0].label, "Node 2201");
+    assert.ok(r.pool.items[0].lines.includes("VLAN 4 は範囲内"));
+    assert.deepStrictEqual(r.pg.items[0].lines, ["spine", "aaep: AAEP-IPN"]);
+  });
+  test("guide: Multi-Pod problems (VLAN not 4, missing data plane TEP, RR peering without external RR)", () => {
+    const a = sampleCopy();
+    tenantOf(a, "infra").l3outs[0].node_profiles[0].interface_profiles[0].interfaces[0].vlan = 5;
+    delete a.pod_policies.pods[1].data_plane_tep;
+    a.fabric_policies.external_connectivity_policy.peering_type = "route_reflector";
+    const r = G.resolve(a, "mpod", G.starts(a, "mpod")[0].key, { newInterface: true });
+    assert.strictEqual(r.lif.status, "ng"); assert.strictEqual(r.pod.status, "ng"); assert.strictEqual(r.bgp.status, "ng");
+    // multipod: true の無い infra の L3Out も ⑥ に出し、問題として示す（③ には出さない）
+    const c = sampleCopy();
+    delete tenantOf(c, "infra").l3outs[0].multipod;
+    assert.strictEqual(G.starts(c, "mpod").length, 2);
+    assert.ok(!G.starts(c, "l3out").some((x) => x.label.includes("L3OUT-IPN")) && !G.starts(c, "route").some((x) => x.label.includes("L3OUT-IPN")));
+    assert.strictEqual(G.resolve(c, "mpod", G.starts(c, "mpod")[0].key, { newInterface: true }).l3out.status, "ng");
+    // Multi-Pod の L3Out が無いデータでも、Pod と BGP は表示する
+    const b = { pod_policies: { pods: [{ id: 1, tep_pool: "10.0.0.0/16" }] } };
+    const st = G.starts(b, "mpod");
+    assert.strictEqual(st.length, 1);
+    const rb = G.resolve(b, "mpod", st[0].key, {});
+    assert.strictEqual(rb.pod.status, "ok"); assert.strictEqual(rb.l3out.status, "absent"); assert.strictEqual(rb.ecp.status, "absent");
+  });
+  test("guide: management chapter follows OOB and in-band from a node", () => {
+    const st = G.starts(sample.comb.apic, "mgmt");
+    const r = G.resolve(sample.comb.apic, "mgmt", st.find((x) => x.label.startsWith("LEAF101")).key, {});
+    assert.strictEqual(r.ext.items[0].label, "EXT-MGMT"); assert.strictEqual(r.bd.items[0].label, "inb");
+    assert.strictEqual(G.resolve(sample.comb.apic, "mgmt", st.find((x) => x.label.startsWith("LEAF102")).key, {}).inb.status, "na");
+    const a = sampleCopy();
+    tenantOf(a, "mgmt").ext_mgmt_instances = [];
+    delete tenantOf(a, "mgmt").oob_endpoint_groups;
+    const ra = G.resolve(a, "mgmt", st[0].key, {});
+    // default の OOB EPG は APIC にあるので、未定義でも問題にしない（Contract が無ければ Consumer も問わない）
+    assert.strictEqual(ra.oob.status, "absent"); assert.strictEqual(ra.ext.status, "absent");
+    const b = sampleCopy();
+    tenantOf(b, "mgmt").ext_mgmt_instances = [];
+    assert.strictEqual(G.resolve(b, "mgmt", st[0].key, {}).ext.status, "ng");
+  });
+  test("guide: route control shows the export route map and flags ineffective settings", () => {
+    const st = G.starts(sample.comb.apic, "route");
+    assert.deepStrictEqual(st.map((x) => x.label), ["TENANT-A / L3OUT-WAN"]);
+    const r = G.resolve(sample.comb.apic, "route", st[0].key, {});
+    assert.strictEqual(r.rmap.items[0].label, "default-export");
+    assert.deepStrictEqual(r.match.items[0].lines, ["198.51.100.0/24"]);
+    assert.deepStrictEqual(r.set.items[0].lines, ["community: no-advertise"]);
+    const a = sampleCopy(), t = tenantOf(a, "TENANT-A");
+    t.l3outs[0].external_endpoint_groups[0].subnets[0].import_route_control = true;
+    delete t.l3outs[0].export_route_map;
+    t.bridge_domains[0].l3outs = [];
+    const ra = G.resolve(a, "route", st[0].key, {});
+    assert.strictEqual(ra.ext.status, "ng"); assert.strictEqual(ra.bd.status, "ng"); assert.strictEqual(ra.rmap.status, "absent");
+    t.l3outs[0].external_endpoint_groups[0].route_control_profiles = [{ name: "NOPE", direction: "export" }];
+    assert.strictEqual(G.resolve(a, "route", st[0].key, {}).rmap.status, "missing");
   });
   test("issues: vPC with reversed node order is the same path", () => {
     const c = issues.checks.find((x) => x.id === "sp-dup");

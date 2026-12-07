@@ -1,7 +1,12 @@
 apic:
   fabric_policies:
     fabric_bgp_as: 65001
-    fabric_bgp_rr: [201]
+    fabric_bgp_rr: [201, 2201]
+    external_connectivity_policy:
+      name: ECP-MULTIPOD
+      fabric_id: 1
+      site_id: 1
+      peering_type: full_mesh
     date_time_format:
       display_format: utc
     pod_policies:

@@ -1,7 +1,7 @@
 /* 画面の処理。変換・確認・Excel 出力の本体は nac.js / sheets.js / checks.js / xlsx.js にある。 */
 (function () {
   "use strict";
-  const { nac: N, model: M, sheets: S, checks: K, xlsx: X, diagram: D, guide: G, diff: Df, refs: Rf, i18n: I } = window.OMP;
+  const { nac: N, model: M, sheets: S, checks: K, xlsx: X, diagram: D, guide: G, diff: Df, refs: Rf, childview: Cv, i18n: I } = window.OMP;
   const V = window.OMP.version;
   const T = I.t; // 翻訳（t は局所変数に使っている箇所があるため T）
   const CATALOGS = window.OMP_CATALOGS || [];
@@ -228,7 +228,27 @@
   });
   $("clearAll").addEventListener("click", () => { sources = []; $("paste").value = ""; rebuild(); });
 
+  // ---------- INPUT ペインを左へ畳む（シートを広く表示する）。状態はブラウザに覚える ----------
+  function setInputCollapsed(on) {
+    $("tabConvert").classList.toggle("collapsed", on);
+    $("openInput").hidden = !on;
+    $("closeInput").setAttribute("aria-expanded", String(!on));
+    $("openInput").setAttribute("aria-expanded", String(!on));
+    store.set("inputCollapsed", on);
+    updateRail();
+  }
+  // 畳んだ帯に、読み込んだファイルの数を出す（比較中は「現在 / 変更後」）
+  function updateRail() {
+    const n = sources.length, m = planSources.length;
+    $("railCount").textContent = $("optCompare").checked ? `${n} / ${m}` : String(n);
+    $("openInput").title = T("INPUT を開く") + "\n" + T("{n} ファイル", { n }) + ($("optCompare").checked ? "\n" + T("変更後：{n} ファイル", { n: m }) : "");
+  }
+  $("closeInput").addEventListener("click", () => setInputCollapsed(true));
+  $("openInput").addEventListener("click", () => setInputCollapsed(false));
+  setInputCollapsed(!!store.get("inputCollapsed", false));
+
   function renderSources() {
+    updateRail();
     $("sources").innerHTML = sourceList(sources);
     $("baseBox").hidden = !$("optCompare").checked;
     $("sourcesBase").innerHTML = sourceList(planSources);
@@ -255,6 +275,8 @@
   // ---------- 変換 ----------
   let sheets = [], checks = [], notes = [], apic = {}, lastDefaults = {};
   // 比較モード：display は画面に出すシート（比較中は変更の印付き）、sheets は変更後そのもの（Excel・ガイド用）
+  // childIdx：子のシート id -> Map(親の rid -> 子の行)。sheetById：id -> シート
+  let childIdx = new Map(), sheetById = new Map();
   let display = [], diffRes = null, checksDiff = null, baseApic = null, baseSheets = [];
   const comparing = () => $("optCompare").checked && planSources.some((x) => !x.error);
   const view = store.get("view", { tab: "tenant", group: "", sheet: "" });
@@ -291,6 +313,7 @@
       checksDiff = Df.diffChecks(K.checkAll(bc.apic, model, bc.events, bb.unknown, bc.defaults), checks);
     }
     display = diffRes ? diffRes.sheets : sheets;
+    childIdx = Cv.index(display); sheetById = new Map(display.map((x) => [x.id, x]));
     const nChanges = diffRes ? diffRes.changes.length : 0;
     $("hdrCompare").hidden = !diffRes;
     if (diffRes) $("hdrCompare").textContent = T("比較中：変更 {n} 行", { n: Object.values(diffRes.summary).reduce((n, x) => n + x.add + x.chg + x.del, 0) });
@@ -360,11 +383,165 @@
   $("sheetSelect").addEventListener("change", (e) => {
     const s = display.find((x) => x.id === e.target.value); if (!s) return;
     view.sheet = s.id; if (view.group && view.group !== s.group) view.group = "";
-    $("filter").value = filterText = ""; renderNav(); renderSheet();
+    $("filter").value = filterText = ""; colFilt = null; renderNav(); renderSheet();
   });
-  $("sheetbar").addEventListener("click", (e) => { const b = e.target.closest("[data-sheet]"); if (!b) return; view.sheet = b.dataset.sheet; refSel = null; renderRefPanel(); $("filter").value = filterText = ""; renderNav(); renderSheet(); });
+  $("sheetbar").addEventListener("click", (e) => { const b = e.target.closest("[data-sheet]"); if (!b) return; view.sheet = b.dataset.sheet; refSel = null; renderRefPanel(); $("filter").value = filterText = ""; colFilt = null; renderNav(); renderSheet(); });
   let filterTimer;
   $("filter").addEventListener("input", (e) => { clearTimeout(filterTimer); filterTimer = setTimeout(() => { filterText = e.target.value.trim().toLowerCase(); renderSheet(); }, 150); });
+
+  // ---------- 子のリスト：親の件数のセルに要約を出し、ポインタを乗せると子の行を見せる ----------
+  const kidsOf = (childId, row) => ((childIdx.get(childId) || new Map()).get(row && row.rid) || []);
+  function childTd(c, row) {
+    const cs = sheetById.get(c.child);
+    const sm = cs ? Cv.summary(cs, kidsOf(c.child, row)) : null;
+    const now = sm ? Cv.label(sm.text, sm.count) : c.v, was = sm ? Cv.label(sm.prevText, sm.prevCount) : c.v;
+    const shown = (t) => (t === "" ? T("（なし）") : t);
+    // 項目の途中では折り返さない（"node_id=101" が "node_i / d=101" に割れると読めない）
+    const items = (t) => esc(shown(t)).split(", ").map((x) => `<span class="nw">${x}</span>`).join(", ");
+    const link = `<a class="child" data-child="${esc(c.child)}">${items(now)}</a>`;
+    // 子の要約が変わった：変更前と変更後を並べる。要約に出ない列だけが変わった：印だけ付ける
+    if (sm && sm.changed && was !== now) return `<td class="chg" title="${esc(T("変更前：{a}\n変更後：{b}", { a: shown(was), b: shown(now) }))}"><span class="was">${items(was)}</span><span class="now">${link}</span></td>`;
+    if (sm && sm.changed) return `<td class="cc" title="${esc(T("子の行に変更があります"))}">${link}</td>`;
+    return `<td>${link}</td>`;
+  }
+  const pop = document.createElement("div");
+  pop.className = "childpop"; pop.hidden = true;
+  document.body.appendChild(pop);
+  function showChildPop(a) {
+    const s = sheetById.get(view.sheet), cs = sheetById.get(a.dataset.child), tr = a.closest("tr");
+    if (!s || !cs || !tr) return;
+    const row = s.rows[+tr.dataset.row];
+    const pv = Cv.preview(cs, kidsOf(cs.id, row));
+    if (!pv.rows.length || !pv.columns.length) { pop.hidden = true; return; }
+    const cell = (c) => {
+      const v = c.v === "" ? "" : esc(c.v);
+      return c.prev !== undefined ? `<td class="chg"><span class="was">${c.prev === "" ? T("（なし）") : esc(c.prev)}</span><span class="now">${c.v === "" ? T("（なし）") : v}</span></td>` : `<td>${v}</td>`;
+    };
+    pop.innerHTML = `<div class="hd">${esc(cs.title)}<span>${esc(String(row.rid || "").split("\u001f").join(" / "))}</span></div>` +
+      `<table><thead><tr>${pv.columns.map((h) => `<th>${esc(h)}</th>`).join("")}</tr></thead><tbody>` +
+      pv.rows.map((r) => `<tr${r.ds ? ` class="ds-${r.ds}"` : ""}>${r.cells.map(cell).join("")}</tr>`).join("") + "</tbody></table>" +
+      `<div class="ft">${pv.more > 0 ? T("ほか {n} 行。", { n: pv.more }) : ""}${T("クリックで子のシートへ移動します")}</div>`;
+    pop.hidden = false;
+    const rc = a.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight;
+    pop.style.left = Math.max(8, Math.min(rc.left, innerWidth - w - 12)) + "px";
+    pop.style.top = (rc.bottom + 6 + h > innerHeight - 8 ? Math.max(8, rc.top - h - 6) : rc.bottom + 6) + "px";
+  }
+  $("out").addEventListener("mouseover", (e) => { const a = e.target.closest("a.child"); if (a) showChildPop(a); });
+  $("out").addEventListener("mouseout", (e) => { const a = e.target.closest("a.child"); if (a && !a.contains(e.relatedTarget)) pop.hidden = true; });
+  $("out").addEventListener("scroll", () => { pop.hidden = true; });
+  $("out").addEventListener("click", () => { pop.hidden = true; });
+
+  // ---------- 参照の値から参照先へ：表のセルと参照の欄の両方で使う ----------
+  // 列 j が参照（model.references() の from）なら、その参照先のパス。シートごとに一度だけ作る
+  const refColsCache = new WeakMap();
+  function refColsOf(s) {
+    if (refColsCache.has(s)) return refColsCache.get(s);
+    const m = new Map();
+    if (s && s.kind === "list" && model) {
+      const refs = new Map(model.references().map((r) => [r.from, r]));
+      s.columns.forEach((c, j) => { if (!c.ctx) { const r = refs.get(`${s.path}.${c.h}`); if (r) m.set(j, [].concat(r.to)); } });
+    }
+    refColsCache.set(s, m);
+    return m;
+  }
+  // 値（複数は改行区切り）を、参照先へ移るリンクにする
+  const refLinks = (to, v, tenant) => String(v).split("\n").map((x) => (x === "" ? "" : `<a class="ref" data-goto="${esc(to.join("|"))}" data-name="${esc(x)}" data-tenant="${esc(tenant || "")}">${esc(x)}</a>`)).join("\n");
+  /** 参照先の行へ移る。paths は候補のシート（| 区切り）。テナント内の参照は、同じテナントを先に、無ければ common を探す */
+  function gotoObject(paths, name, tenant) {
+    for (const t of tenant ? [tenant, "common", ""] : [""]) {
+      for (const id of String(paths).split("|")) {
+        const s = sheetById.get(id); if (!s) continue;
+        const idx = s.rows.findIndex((r) => { const o = rowObject(s, r); return o.name === name && (!t || o.tenant === t || s.path === "tenants"); });
+        if (idx < 0) continue;
+        view.tab = s.tab; view.group = ""; view.sheet = s.id; $("filter").value = filterText = ""; colFilt = null;
+        refSel = { sheet: s.id, row: idx };
+        renderNav(); renderSheet(); renderRefPanel();
+        let tries = 0;
+        const find = () => { const tr = $("out").querySelector(`tr[data-row="${idx}"]`); if (tr) { tr.scrollIntoView({ block: "center" }); renderSheetSel(); } else if (tries++ < 60) requestAnimationFrame(find); };
+        find();
+        return true;
+      }
+    }
+    toast(T("参照先「{name}」は読み込んだ YAML にありません（APIC の既定のポリシーなど）", { name }));
+    return false;
+  }
+
+  // ---------- 列の絞り込み（Excel のオートフィルタと同じ形）：見出しの ▼ から値を選ぶ ----------
+  // colFilt：{ sheet, cols: Map(列番号 -> 表示する値の Set) }。別のシートに移ると解除（renderSheet で確認）
+  let colFilt = null;
+  const CF_BLANK = "\u0000blank";      // 空のセルを表す値
+  const CF_MAX_VALUES = 1000;          // 一覧に出す値の数の上限
+  // セルの値：改行で区切られた複数の値は別々に扱う（リストの値）
+  const cfValues = (c) => { const v = c ? String(c.v) : ""; return v === "" ? [CF_BLANK] : v.split("\n"); };
+  const colPass = (r, cols) => { for (const [j, set] of cols) if (!cfValues(r[j]).some((v) => set.has(v))) return false; return true; };
+  const cfLabel = (v) => (v === CF_BLANK ? T("（空白）") : v);
+  const cfPop = document.createElement("div");
+  cfPop.className = "cfpop"; cfPop.hidden = true;
+  document.body.appendChild(cfPop);
+  let cfState = null; // { col, values: [[v, n]], checked: Set }
+  function openColFilter(btn) {
+    const s = sheetById.get(view.sheet); if (!s) return;
+    const j = +btn.dataset.cf;
+    // 値の一覧は、この列以外の絞り込みを通った行から作る（Excel と同じ）
+    const others = new Map([...colFilt.cols].filter(([k]) => k !== j));
+    let rows = s.rows;
+    if (changedOnly()) rows = rows.filter((r) => r.ds);
+    if (filterText) rows = rows.filter((r) => r.some((c) => c.v.toLowerCase().includes(filterText)));
+    rows = rows.filter((r) => colPass(r, others));
+    const counts = new Map();
+    for (const r of rows) for (const v of new Set(cfValues(r[j]))) counts.set(v, (counts.get(v) || 0) + 1);
+    const values = [...counts].sort((a, b) => (a[0] === CF_BLANK) - (b[0] === CF_BLANK) || a[0].localeCompare(b[0], undefined, { numeric: true }));
+    const cur = colFilt.cols.get(j);
+    cfState = { col: j, values, checked: new Set(cur ? values.map((x) => x[0]).filter((v) => cur.has(v)) : values.map((x) => x[0])) };
+    cfPop.innerHTML = `<div class="hd">${esc(s.columns[j].h)}</div>
+      <input type="search" class="q" placeholder="${esc(T("値を検索"))}" aria-label="${esc(T("値を検索"))}">
+      <label class="all"><input type="checkbox" data-all> ${T("すべて選択")}</label>
+      <div class="list"></div>
+      <div class="ft"><button class="b" data-clear>${T("解除")}</button><span></span><button class="b" data-cancel>${T("キャンセル")}</button><button class="b primary" data-ok>OK</button></div>`;
+    renderColFilterList();
+    cfPop.hidden = false;
+    const rc = btn.getBoundingClientRect(), w = cfPop.offsetWidth, h = cfPop.offsetHeight;
+    cfPop.style.left = Math.max(8, Math.min(rc.left, innerWidth - w - 12)) + "px";
+    cfPop.style.top = (rc.bottom + 4 + h > innerHeight - 8 ? Math.max(8, rc.top - h - 4) : rc.bottom + 4) + "px";
+    cfPop.querySelector(".q").focus();
+  }
+  function renderColFilterList(fromSearch) {
+    const q = cfPop.querySelector(".q").value.trim().toLowerCase();
+    const shown = cfState.values.filter(([v]) => !q || cfLabel(v).toLowerCase().includes(q));
+    // 検索を入れたら、一致した値をすべて選んだ状態にする（Excel と同じ）。検索を消したら元の選択に戻す
+    if (fromSearch) { if (!cfState.saved) cfState.saved = new Set(cfState.checked); cfState.checked = q ? new Set(shown.map((x) => x[0])) : cfState.saved; if (!q) cfState.saved = null; }
+    const list = shown.slice(0, CF_MAX_VALUES);
+    cfPop.querySelector(".list").innerHTML = list.map(([v, n], i) => `<label><input type="checkbox" data-i="${cfState.values.findIndex((x) => x[0] === v)}"${cfState.checked.has(v) ? " checked" : ""}> <span class="${v === CF_BLANK ? "blank" : ""}">${esc(cfLabel(v))}</span><b>${n}</b></label>`).join("") +
+      (shown.length > list.length ? `<div class="more">${T("ほか {n} 件。検索で絞り込んでください", { n: shown.length - list.length })}</div>` : "") +
+      (shown.length ? "" : `<div class="more">${T("一致する値がありません")}</div>`);
+    const all = cfPop.querySelector("[data-all]"), on = shown.filter(([v]) => cfState.checked.has(v)).length;
+    all.checked = shown.length > 0 && on === shown.length; all.indeterminate = on > 0 && on < shown.length;
+    cfState.shown = shown.map(([v]) => v);
+  }
+  const closeColFilter = () => { cfPop.hidden = true; cfState = null; };
+  cfPop.addEventListener("input", (e) => { if (e.target.classList.contains("q")) renderColFilterList(true); });
+  cfPop.addEventListener("change", (e) => {
+    const t = e.target;
+    if (t.matches("[data-all]")) { for (const v of cfState.shown) t.checked ? cfState.checked.add(v) : cfState.checked.delete(v); renderColFilterList(); return; }
+    if (t.dataset.i !== undefined) { const v = cfState.values[+t.dataset.i][0]; t.checked ? cfState.checked.add(v) : cfState.checked.delete(v); renderColFilterList(); }
+  });
+  cfPop.addEventListener("click", (e) => {
+    if (e.target.closest("[data-cancel]")) return closeColFilter();
+    if (e.target.closest("[data-clear]")) { colFilt.cols.delete(cfState.col); closeColFilter(); return renderSheet(); }
+    if (!e.target.closest("[data-ok]")) return;
+    // 検索中に OK：検索に一致して選ばれている値だけを表示する（Excel と同じ）
+    const q = cfPop.querySelector(".q").value.trim();
+    const pick = new Set((q ? cfState.shown : cfState.values.map((x) => x[0])).filter((v) => cfState.checked.has(v)));
+    if (!q && pick.size === cfState.values.length) colFilt.cols.delete(cfState.col);
+    else colFilt.cols.set(cfState.col, pick);
+    closeColFilter(); renderSheet();
+  });
+  cfPop.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") closeColFilter();
+    if (e.key === "Enter" && e.target.classList.contains("q")) cfPop.querySelector("[data-ok]").click();
+  });
+  document.addEventListener("mousedown", (e) => { if (!cfPop.hidden && !cfPop.contains(e.target) && !e.target.closest("button.cf")) closeColFilter(); });
+  $("colFilterClear").addEventListener("click", () => { if (colFilt) colFilt.cols.clear(); renderSheet(); });
 
   let renderToken = 0;
   function renderSheet() {
@@ -384,19 +561,24 @@
     let rows = s.rows.map((r, i) => [r, i]);
     if (changedOnly()) rows = rows.filter(([r]) => r.ds);
     if (filterText) rows = rows.filter(([r]) => r.some((c) => c.v.toLowerCase().includes(filterText)));
+    if (!colFilt || colFilt.sheet !== s.id) colFilt = { sheet: s.id, cols: new Map() };
+    rows = rows.filter(([r]) => colPass(r, colFilt.cols));
+    $("colFilterClear").hidden = !colFilt.cols.size;
     const token = ++renderToken;
-    $("out").innerHTML = '<table class="grid"><thead><tr><th class="num">#</th>' + s.columns.map((c) => `<th>${esc(c.h)}</th>`).join("") + "</tr></thead><tbody></tbody></table>";
+    $("out").innerHTML = '<table class="grid"><thead><tr><th class="num">#</th>' + s.columns.map((c, j) => `<th>${esc(c.h)}${/ \(#\)$/.test(c.h) ? "" : `<button class="cf${colFilt.cols.has(j) ? " on" : ""}" data-cf="${j}" title="${esc(colFilt.cols.has(j) ? T("この列で絞り込み中（{n} 件の値）", { n: colFilt.cols.get(j).size }) : T("この列の値で絞り込む"))}" aria-label="${esc(T("この列の値で絞り込む"))}">▼</button>`}</th>`).join("") + "</tr></thead><tbody></tbody></table>";
     $("out").scrollTop = 0;
     const tbody = $("out").querySelector("tbody");
-    const base = T("{title}：{shown}{rows} 行 × {cols} 列", { title: s.title, shown: filterText || changedOnly() ? `${rows.length} / ` : "", rows: s.rows.length, cols: s.columns.length }) +
+    const base = T("{title}：{shown}{rows} 行 × {cols} 列", { title: s.title, shown: filterText || changedOnly() || colFilt.cols.size ? `${rows.length} / ` : "", rows: s.rows.length, cols: s.columns.length }) +
       (s.diff ? "   " + T("変更：追加 {a}・変更 {c}・削除 {d}", { a: s.diff.add, c: s.diff.chg, d: s.diff.del }) + (s.onlyBefore ? T("（変更後には無いシート）") : "") : "") +
       (errSrc.length ? "\n" + T("構文エラーのファイルを除外しています（{files}）", { files: I.list(errSrc.map((x) => x.name)) }) : "") + (notes.length ? "\n" + notes.join("\n") : "");
     const kind = errSrc.length ? "err" : "ok";
     const legend = () => st.insertAdjacentHTML("beforeend", `<span class="legend"><i>${T("灰色斜体")}</i> ＝ ${T("既定値")}` +
       (s.diff ? `   <span class="la">■ ${T("追加")}</span> <span class="lc">■ ${T("変更（上：変更前・下：変更後）")}</span> <span class="lr">■ ${T("削除")}</span>` : "") + "</span>");
-    const td = (c) => {
+    const refCols = refColsOf(s);
+    const td = (c, row, j) => {
+      if (c.child) return childTd(c, row);
       const cls = [c.d ? "d" : "", c.k ? "k" : "", c.s ? "s" : "", c.t ? "t" : "", c.prev !== undefined ? "chg" : ""].filter(Boolean).join(" ");
-      let v = c.child ? `<a class="child" data-child="${esc(c.child)}">${esc(c.v)}</a>` : esc(c.v);
+      let v = c.child ? `<a class="child" data-child="${esc(c.child)}">${esc(c.v)}</a>` : refCols.has(j) && !c.d && !c.s && !c.t ? refLinks(refCols.get(j), c.v, rowObject(s, row).tenant) : esc(c.v);
       // 変更したセル：変更前（取り消し線）と変更後を並べる
       if (c.prev !== undefined) v = `<span class="was">${c.prev === "" ? T("（なし）") : esc(c.prev)}</span><span class="now">${c.v === "" ? T("（なし）") : v}</span>`;
       const tip = c.prev !== undefined ? ` title="${esc(T("変更前：{a}\n変更後：{b}", { a: c.prev === "" ? T("（なし）") : c.prev, b: c.v === "" ? T("（なし）") : c.v }))}"` : "";
@@ -407,7 +589,7 @@
       if (token !== renderToken) return; // 別のシートに切り替わったら中止
       const end = Math.min(i + CHUNK_ROWS, rows.length);
       let html = "";
-      for (; i < end; i++) html += `<tr data-row="${rows[i][1]}"${rows[i][0].ds ? ` class="ds-${rows[i][0].ds}"` : ""}><td class="num">${rows[i][1] + 1}</td>` + rows[i][0].map(td).join("") + "</tr>";
+      for (; i < end; i++) html += `<tr data-row="${rows[i][1]}"${rows[i][0].ds ? ` class="ds-${rows[i][0].ds}"` : ""}><td class="num">${rows[i][1] + 1}</td>` + rows[i][0].map((c, j) => td(c, rows[i][0], j)).join("") + "</tr>";
       tbody.insertAdjacentHTML("beforeend", html);
       if (i < rows.length) { setStatus(st, `${base}\n` + T("表示中… {i} / {n} 行", { i, n: rows.length }), kind); legend(); requestAnimationFrame(step); }
       else { setStatus(st, base, kind); legend(); }
@@ -445,7 +627,7 @@
   function gotoHit(h) {
     if (!h) return;
     const s = display.find((x) => x.id === h.sheet); if (!s) return;
-    view.tab = s.tab; view.group = ""; view.sheet = s.id; $("filter").value = filterText = "";
+    view.tab = s.tab; view.group = ""; view.sheet = s.id; $("filter").value = filterText = ""; colFilt = null;
     $("gsRes").hidden = true;
     refSel = { sheet: s.id, row: h.row, col: h.col >= 0 ? h.col : undefined };
     renderNav(); renderSheet(); renderRefPanel();
@@ -493,7 +675,7 @@
     p.hidden = false;
     const none = `<div class="none">${T("なし（参照の表にある関係の範囲）")}</div>`;
     p.innerHTML = `<h3>${esc(T("{where}：{attr}", { where: s.title, attr: (o.tenant && o.path !== "tenants" ? o.tenant + " / " : "") + o.name }))}<button class="b icon x" data-close title="${T("閉じる")}">✕</button></h3>${prov}
-      <h4>${T("参照先（この行が指しているもの）")}</h4>${outs.length ? "<ul>" + outs.map((x) => `<li>${esc(x.attr)}: ${link(x.to[0], x.name, o.tenant, x.name)}</li>`).join("") + "</ul>" : none}
+      <h4>${T("参照先（この行が指しているもの）")}</h4>${outs.length ? "<ul>" + outs.map((x) => `<li>${esc(x.attr)}: ${link(x.to.join("|"), x.name, o.tenant, x.name)}</li>`).join("") + "</ul>" : none}
       <h4>${T("影響範囲（この行を参照しているもの・{n} 件）", { n: Rf.count(imp) })}</h4>${imp.length ? tree(imp) : none}`;
   }
   // 出どころ：その値を書いたファイルと行（複数あるときは上書きの順。最後が採用された値）
@@ -529,13 +711,8 @@
   $("refPanel").addEventListener("click", (e) => {
     if (e.target.closest("[data-close]")) { refSel = null; renderRefPanel(); renderSheetSel(); return; }
     const a = e.target.closest("[data-goto]"); if (!a) return;
-    const s = display.find((x) => x.id === a.dataset.goto); if (!s) return toast(T("そのシートは表示中のデータにありません"));
-    // 移動先の行を探して選択する（見出しが一致する行）
-    const idx = s.rows.findIndex((r) => { const o = rowObject(s, r); return o.name === a.dataset.name && (!a.dataset.tenant || o.tenant === a.dataset.tenant || s.path === "tenants"); });
-    view.tab = s.tab; view.group = ""; view.sheet = s.id; $("filter").value = filterText = "";
-    refSel = idx >= 0 ? { sheet: s.id, row: idx } : null;
-    renderNav(); renderSheet(); renderRefPanel();
-    if (idx >= 0) setTimeout(() => { const tr = $("out").querySelector(`tr[data-row="${idx}"]`); if (tr) tr.scrollIntoView({ block: "center" }); renderSheetSel(); }, 60);
+    if (!String(a.dataset.goto).split("|").some((id) => sheetById.has(id))) return toast(T("そのシートは表示中のデータにありません"));
+    gotoObject(a.dataset.goto, a.dataset.name, a.dataset.tenant);
   });
   function renderSheetSel() {
     $("out").querySelectorAll("tr.sel").forEach((x) => x.classList.remove("sel"));
@@ -543,6 +720,10 @@
   }
   // 件数のセルから子のシートへ移る（親の見出しで絞り込む）／行番号で詳細を開く
   $("out").addEventListener("click", (e) => {
+    const cfb = e.target.closest("button.cf");
+    if (cfb) { if (cfState && cfState.col === +cfb.dataset.cf && !cfPop.hidden) closeColFilter(); else openColFilter(cfb); return; }
+    const ref = e.target.closest("a.ref[data-goto]");
+    if (ref) { gotoObject(ref.dataset.goto, ref.dataset.name, ref.dataset.tenant); return; }
     const num = e.target.closest("td.num");
     if (num) { refSel = { sheet: view.sheet, row: +num.closest("tr").dataset.row }; renderRefPanel(); renderSheetSel(); return; }
     // データのセル：出どころ（と、その行の参照）を出す。件数のリンクは下の処理へ
@@ -558,7 +739,7 @@
     const row = s.rows[+a.closest("tr").dataset.row];
     const keyCell = row.find((c, j) => !s.columns[j].ctx && c.v !== "");
     view.tab = child.tab; view.group = ""; view.sheet = child.id;
-    $("filter").value = filterText = keyCell ? keyCell.v.toLowerCase() : "";
+    $("filter").value = filterText = keyCell ? keyCell.v.toLowerCase() : ""; colFilt = null;
     renderNav(); renderSheet();
   });
 
@@ -726,7 +907,7 @@
   $("gdInfo").addEventListener("click", (e) => {
     const a = e.target.closest("[data-gsheet]"); if (!a) return; e.preventDefault();
     const s = sheets.find((x) => x.id === a.dataset.gsheet); if (!s) return;
-    view.tab = s.tab; view.group = ""; view.sheet = s.id; $("filter").value = filterText = "";
+    view.tab = s.tab; view.group = ""; view.sheet = s.id; $("filter").value = filterText = ""; colFilt = null;
     showTab("tabConvert"); renderNav(); renderSheet();
   });
 

@@ -30,6 +30,13 @@ apic:
                 consumers: [CON-WEB]
               static_ports:
                 - { node_id: 101, port: 1, vlan: 110, mode: native }
+      policies:
+        match_rules:
+          - name: MATCH-WEB
+            prefixes:
+              - { ip: 198.51.100.0/24 }
+        set_rules:
+          - { name: SET-COMMUNITY, community: "no-advertise" }
       filters:
         - name: FLT-HTTPS
           entries:
@@ -63,6 +70,13 @@ apic:
                       ip: 203.0.113.1/30
                       bgp_peers:
                         - { ip: 203.0.113.2, remote_as: 65010, password: sample-not-a-real-password }
+          export_route_map:
+            contexts:
+              - name: WEB-ONLY
+                action: permit
+                order: 10
+                match_rules: [MATCH-WEB]
+                set_rule: SET-COMMUNITY
           external_endpoint_groups:
             - name: EXT-ALL
               contracts:

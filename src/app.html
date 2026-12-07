@@ -17,8 +17,9 @@
 </script>
 </head>
 <body>
+<div class="verbadge" id="toolVersion" aria-label="版"></div>
 <header>
-  <div class="brand"><span class="brand-mark" aria-hidden="true">N</span><h1>Oh My Params</h1><span class="crumb"><select id="arch" class="arch" aria-label="対象のアーキテクチャ" title="対象のアーキテクチャ（NaC のデータモデル）"><option value="apic">APIC</option></select> <span id="toolVersion"></span></span></div>
+  <div class="brand"><span class="brand-mark" aria-hidden="true">N</span><h1>Oh My Params</h1><span class="crumb"><select id="arch" class="arch" aria-label="対象のアーキテクチャ" title="対象のアーキテクチャ（NaC のデータモデル）"><option value="apic">APIC</option></select></span></div>
   <nav>
     <button data-tab="tabConvert" class="on">変換結果</button>
     <button data-tab="tabDiagram">論理構成図</button>
@@ -40,8 +41,9 @@
 
 <!-- ============ 変換結果 ============ -->
 <section class="tab on" id="tabConvert">
-  <div class="panel">
-    <div class="head"><h2><b>INPUT</b> NaC YAML</h2><button class="b" id="clearAll">すべて外す</button></div>
+  <div class="panel" id="inputPanel">
+    <button class="rail" id="openInput" hidden title="INPUT を開く" aria-controls="inputPanel" aria-expanded="false"><span class="arr">▶</span><span class="lbl">INPUT</span><span class="cnt" id="railCount"></span></button>
+    <div class="head"><h2><b>INPUT</b> NaC YAML</h2><button class="b" id="clearAll">すべて外す</button><button class="b icon" id="closeInput" title="INPUT を左へ畳み、シートを広く表示します" aria-controls="inputPanel" aria-expanded="true">◀</button></div>
     <div class="body">
       <label class="drop" id="drop" for="file">
         <span data-i18n><b>*.nac.yaml</b> またはフォルダをここにドロップ<br>またはクリックして選択（複数可）</span>
@@ -92,7 +94,7 @@
       <label class="cmp-only" id="changedOnlyBox" hidden><input type="checkbox" id="optChangedOnly"> 変更のみ</label>
       <button class="b" id="toggleSheets" aria-controls="sheetPick" aria-expanded="true" title="グループとシートの一覧を開閉します">▾ シート一覧</button>
       <select id="sheetSelect" aria-label="シート" hidden></select>
-      <input type="search" id="filter" placeholder="このシートを絞り込み（部分一致）"><span class="path" id="sheetPath"></span>
+      <input type="search" id="filter" placeholder="このシートを絞り込み（部分一致）"><button class="b" id="colFilterClear" hidden title="列ごとの絞り込みをすべて解除します">列の絞り込みを解除</button><span class="path" id="sheetPath"></span>
     </div>
     <div class="status" id="status">YAML を読み込んでください。</div>
     <div class="refpanel" id="refPanel" hidden></div>

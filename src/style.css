@@ -69,7 +69,9 @@ header { display: flex; align-items: center; gap: 22px; margin: 14px 18px 0; pad
 .brand { display: flex; align-items: center; gap: 12px; white-space: nowrap; }
 .brand-mark { width: 22px; height: 22px; border: 1.5px solid var(--accent); border-radius: 4px; display: grid; place-items: center; font-family: var(--mono); font-size: 11px; font-weight: 700; color: var(--accent); }
 .brand h1 { font-family: var(--mono); font-size: 15px; font-weight: 700; letter-spacing: .1em; margin: 0; color: var(--strong); }
-.brand .crumb { font-family: var(--mono); font-size: 12px; color: var(--muted); padding-left: 14px; border-left: 1px solid var(--line); }
+.brand { flex-shrink: 0; }
+/* 版の表示がメニューに重ならないように、区切りの中を横並びにして幅を確保する */
+.brand .crumb { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; flex-shrink: 0; font-family: var(--mono); font-size: 12px; color: var(--muted); padding-left: 14px; border-left: 1px solid var(--line); }
 nav { display: flex; align-items: center; gap: 4px; }
 nav button { font-family: var(--mono); font-size: 12px; color: var(--muted); background: transparent; border: 1px solid transparent; border-radius: 3px; padding: 4px 10px; cursor: pointer; }
 nav button:hover { color: var(--ink); }
@@ -176,6 +178,8 @@ input[type=checkbox] { accent-color: var(--accent); }
 .toast.show { opacity: 1; transform: none; }
 
 @media (max-width: 1100px) { .hdr-right .chip { display: none; } }
+/* 900〜1100px：見出しの行に収まらないときは折り返す（ブランドの欄は縮めない） */
+@media (max-width: 1100px) { header { height: auto; min-height: 48px; flex-wrap: wrap; row-gap: 6px; padding-top: 6px; padding-bottom: 6px; } }
 @media (max-width: 900px) {
   header { height: auto; flex-wrap: wrap; gap: 8px 16px; padding: 8px 12px; }
   .tab { height: auto; }
@@ -320,10 +324,59 @@ table.grid td.chg .now { display: block; }
 @media (max-width: 1500px) { #hdrLocal { display: none; } }
 @media (max-width: 1250px) { #hdrCatalog { display: none; } }
 @media (max-width: 1500px) { header { gap: 12px; } .hdr-right { gap: 6px; } nav button { padding-left: 8px; padding-right: 8px; } }
-@media (max-width: 1500px) { #toolVersion { display: none; } }
 .sample-row { display: flex; align-items: center; gap: 10px; margin: 8px 0 4px; }
 .hint-inline { font-size: 12px; color: var(--dim); }
 /* 対象のアーキテクチャ（今は APIC のみ。NaC の他のデータモデルに対応したら選択肢を足す） */
 .brand .arch { font-family: var(--mono); font-size: 12px; padding: 1px 4px; margin-right: 6px; }
 .chip.warn { border-color: var(--amber, #e8590c); color: var(--amber, #e8590c); }
 .src .note { grid-column: 2 / -1; font-size: 11px; color: var(--dim); }
+
+/* 子のリスト：要約のセルと、ポインタを乗せたときの表 */
+table.grid td.cc { box-shadow: inset 3px 0 0 #e8590c; }
+.childpop { position: fixed; z-index: 60; max-width: min(720px, 90vw); max-height: 60vh; overflow: auto; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); box-shadow: 0 6px 24px rgba(0, 0, 0, .35); font-size: 12px; pointer-events: none; }
+.childpop .hd { padding: 6px 10px; color: var(--strong); font-weight: 600; border-bottom: 1px solid var(--line-soft); }
+.childpop .hd span { margin-left: 10px; color: var(--muted); font-weight: 400; font-family: var(--mono); }
+.childpop table { border-collapse: collapse; width: 100%; font-family: var(--mono); }
+.childpop th { text-align: left; padding: 4px 10px; color: var(--muted); font-weight: 400; border-bottom: 1px solid var(--line-soft); white-space: nowrap; }
+.childpop td { padding: 4px 10px; color: var(--ink); white-space: nowrap; border-bottom: 1px solid var(--line-soft); }
+.childpop tr.ds-add td { background: rgba(43, 138, 62, .12); }
+.childpop tr.ds-del td { background: rgba(201, 42, 42, .10); text-decoration: line-through; color: var(--dim); }
+.childpop td.chg { background: rgba(232, 89, 12, .16); }
+.childpop td.chg .was { display: block; color: var(--dim); text-decoration: line-through; }
+.childpop .ft { padding: 6px 10px; color: var(--muted); }
+table.grid td .nw { white-space: nowrap; }
+table.grid td a.ref { color: var(--value); text-decoration: underline dotted; cursor: pointer; }
+table.grid td a.ref:hover { text-decoration: underline; }
+
+/* 版：画面の右下（通知はこれより手前に出る） */
+.verbadge { position: fixed; right: 12px; bottom: 8px; z-index: 5; padding: 0 4px; border-radius: 3px; background: var(--bg); font-family: var(--mono); font-size: 11px; color: var(--dim); pointer-events: none; }
+/* 列の絞り込み：見出しの ▼ と、値を選ぶ小窓 */
+table.grid th button.cf { margin-left: 6px; padding: 0 4px; font-size: 9px; line-height: 14px; color: var(--dim); background: transparent; border: 1px solid transparent; border-radius: 3px; cursor: pointer; vertical-align: 1px; }
+table.grid th button.cf:hover { color: var(--ink); border-color: var(--line); }
+table.grid th button.cf.on { color: var(--bg); background: var(--blue); border-color: var(--blue); }
+.cfpop { position: fixed; z-index: 70; width: 300px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); box-shadow: 0 6px 24px rgba(0, 0, 0, .35); font-size: 12px; display: flex; flex-direction: column; }
+.cfpop .hd { padding: 8px 10px 4px; color: var(--strong); font-family: var(--mono); font-weight: 600; }
+.cfpop .q { margin: 4px 10px; }
+.cfpop .all { padding: 4px 10px; border-bottom: 1px solid var(--line-soft); color: var(--ink); }
+.cfpop .list { max-height: 300px; overflow: auto; padding: 4px 0; }
+.cfpop .list label { display: flex; align-items: center; gap: 6px; padding: 2px 10px; color: var(--ink); font-family: var(--mono); cursor: pointer; }
+.cfpop .list label:hover { background: var(--hover); }
+.cfpop .list label span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cfpop .list label span.blank { color: var(--muted); font-style: italic; font-family: var(--ui); }
+.cfpop .list label b { font-weight: 400; color: var(--dim); }
+.cfpop .more { padding: 4px 10px; color: var(--muted); }
+.cfpop .ft { display: flex; gap: 6px; align-items: center; padding: 8px 10px; border-top: 1px solid var(--line-soft); }
+.cfpop .ft span { flex: 1; }
+
+/* INPUT ペインを畳んだとき：左は縦の帯だけにして、シートを広く使う */
+#tabConvert.collapsed { grid-template-columns: 40px minmax(0, 1fr); }
+#tabConvert.collapsed #inputPanel > :not(.rail) { display: none; }
+#inputPanel .rail { display: flex; flex-direction: column; align-items: center; gap: 10px; flex: 1; width: 100%; padding: 12px 0; background: transparent; border: none; color: var(--muted); cursor: pointer; font-family: var(--mono); font-size: 12px; }
+#inputPanel .rail[hidden] { display: none; }
+#inputPanel .rail:hover { color: var(--strong); background: var(--hover); }
+#inputPanel .rail .lbl { writing-mode: vertical-rl; letter-spacing: .15em; font-weight: 700; color: var(--strong); }
+#inputPanel .rail .cnt { writing-mode: vertical-rl; color: var(--dim); }
+@media (max-width: 900px) {
+  #tabConvert.collapsed #inputPanel .rail { flex-direction: row; justify-content: flex-start; padding: 8px 12px; }
+  #inputPanel .rail .lbl, #inputPanel .rail .cnt { writing-mode: horizontal-tb; }
+}

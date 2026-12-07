@@ -1,0 +1,46 @@
+# Sample data for tests and demos. All names are invented; addresses use the
+# documentation ranges (RFC 5737). Do not put real site data in this folder.
+apic:
+  tenants:
+    - name: mgmt
+      vrfs:
+        - name: inb
+          contracts:
+            consumers: [CON-MGMT]
+      bridge_domains:
+        - name: inb
+          vrf: inb
+          subnets:
+            - { ip: 203.0.113.129/26 }
+      inb_endpoint_groups:
+        - name: INB-EPG
+          vlan: 3900
+          bridge_domain: inb
+          contracts:
+            providers: [CON-MGMT]
+      oob_endpoint_groups:
+        - name: default
+          oob_contracts:
+            providers: [OOB-MGMT]
+      ext_mgmt_instances:
+        - name: EXT-MGMT
+          subnets: [192.0.2.0/24]
+          oob_contracts:
+            consumers: [OOB-MGMT]
+      filters:
+        - name: FLT-MGMT
+          entries:
+            - { name: SSH, ethertype: ip, protocol: tcp, destination_from_port: 22, destination_to_port: 22 }
+            - { name: HTTPS, ethertype: ip, protocol: tcp, destination_from_port: 443, destination_to_port: 443 }
+      oob_contracts:
+        - name: OOB-MGMT
+          subjects:
+            - name: SUBJ-MGMT
+              filters:
+                - filter: FLT-MGMT
+      contracts:
+        - name: CON-MGMT
+          subjects:
+            - name: SUBJ-MGMT
+              filters:
+                - filter: FLT-MGMT
