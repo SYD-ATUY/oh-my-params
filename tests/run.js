@@ -632,6 +632,93 @@ for (const catalog of catalogs) {
     assert.ok(except.length > 0);
     for (const e of except) assert.ok(e.includes(".") ? full.has(e) : attrs.has(e), `secrets.except: ${e} is not in the catalog`);
   });
+  // Excel の書き出しと読み戻しは非同期なので、CLI と読み戻しのスクリプトを子のプロセスで動かす
+  const cliRun = (args) => require("child_process").spawnSync(process.execPath, [path.join(ROOT, "bin/omp.js"), ...args], { encoding: "utf8" });
+  const xlsxCells = (file) => {
+    const script = `const E = require(${JSON.stringify(path.join(ROOT, "vendor/exceljs.min.js"))});
+      (async () => { const wb = new E.Workbook(); await wb.xlsx.load(require("fs").readFileSync(process.argv[1])); const out = [];
+        wb.eachSheet((ws) => ws.eachRow((row) => row.eachCell((c) => out.push({ sheet: ws.name, at: c.address, type: c.type, formula: c.formula || null, text: String(c.text) }))));
+        process.stdout.write(JSON.stringify(out)); })().catch((e) => { process.stderr.write(String(e)); process.exit(1); });`;
+    const r = require("child_process").spawnSync(process.execPath, ["-e", script, file], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+    assert.strictEqual(r.status, 0, r.stderr);
+    return JSON.parse(r.stdout);
+  };
+  const tmpDir = (name) => fs.mkdtempSync(path.join(require("os").tmpdir(), `omp-${name}-`));
+  test("secrets: sample secrets appear in no output", () => {
+    // AC-5-3：見本の秘密の値（sample-not-a-real-...）は、伏せ字を有効にした出力のどこにも出ない
+    if (catalog.source.version !== newest) return;
+    const SECRET = /sample-not-a-real-/;
+    const dir = path.join(ROOT, "tests/fixtures/sample");
+    const sources = fs.readdirSync(dir).filter((f) => f.endsWith(".yaml")).map((f) => ({ name: f, text: fs.readFileSync(path.join(dir, f), "utf8") }));
+    assert.ok(sources.some((s) => SECRET.test(s.text)), "the sample data has secrets to look for");
+    let cells = 0;
+    for (const s of sample.sheets) for (const r of s.rows) s.columns.forEach((c, i) => {
+      const cell = r[i];
+      if (cell && cell.v !== undefined) { cells++; assert.ok(!SECRET.test(String(cell.v)), `sheet ${s.id} ${c.h}`); }
+      for (const p of S.provenanceLines(s, r, c.h, sources, model, { mask: true })) assert.ok(!SECRET.test(p.text || ""), `provenance ${s.id} ${c.h}`);
+    });
+    assert.ok(cells > 100);
+    // 変更想定：秘密の値と、同じ行の秘密でない値を変える（秘密の値だけの変更は、伏せた表示では差分に出ないため）
+    const tmp = tmpDir("secret");
+    try {
+      const plan = path.join(tmp, "plan"); fs.mkdirSync(plan);
+      for (const s of sources) fs.writeFileSync(path.join(plan, s.name), s.text.replace("remote_as: 65010, password: sample-not-a-real-password", "remote_as: 65011, password: sample-not-a-real-password-changed"));
+      assert.ok(fs.readFileSync(path.join(plan, "tenant_a.nac.yaml"), "utf8").includes("password-changed"));
+      for (const ext of ["md", "html"]) {
+        const out = path.join(tmp, `report.${ext}`);
+        const r = cliRun(["diff", plan, "--before", dir, "-o", out, "--lang", "en"]);
+        assert.strictEqual(r.status, 0, r.stderr);
+        const text = fs.readFileSync(out, "utf8");
+        assert.ok(text.includes("remote_as") && text.includes("65011"), `${ext} report lists the changed row`);
+        assert.ok(!SECRET.test(text), `${ext} report`);
+      }
+      const xlsx = path.join(tmp, "params.xlsx");
+      const b = cliRun(["build", dir, "-o", xlsx]);
+      assert.strictEqual(b.status, 0, b.stderr);
+      const xc = xlsxCells(xlsx);
+      assert.ok(xc.length > 100);
+      for (const c of xc) assert.ok(!SECRET.test(c.text), `Excel ${c.sheet}!${c.at}`);
+    } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+  });
+  test("xlsx: values starting with = + - @ are written as text", () => {
+    // AC-5-4：数式のように見える値も、Excel には文字列として書く（開いても計算されない）
+    if (catalog.source.version !== newest) return;
+    const values = ["=1+1", "+1", "-1", "@SUM(A1)"];
+    const tmp = tmpDir("formula");
+    try {
+      fs.writeFileSync(path.join(tmp, "t.nac.yaml"), "apic:\n  tenants:\n    - name: TENANT-F\n      description: \"=1+1\"\n      bridge_domains:\n" +
+        values.slice(1).map((v, i) => `        - { name: BD-${i}, description: "${v}" }\n`).join(""));
+      const xlsx = path.join(tmp, "f.xlsx");
+      const b = cliRun(["build", tmp, "-o", xlsx]);
+      assert.strictEqual(b.status, 0, b.stderr);
+      const cells = xlsxCells(xlsx);
+      for (const v of values) {
+        const hits = cells.filter((c) => c.text === v);
+        assert.ok(hits.length > 0, `${v} is in the workbook`);
+        for (const c of hits) { assert.strictEqual(c.formula, null, `${v} at ${c.sheet}!${c.at}`); assert.notStrictEqual(c.type, 6, `${v} is not a formula cell`); }
+      }
+    } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+  });
+  test("privacy: no network APIs or external resources in the viewer and vendor code", () => {
+    // AC-5-5：読み込んだ YAML をブラウザの外へ送らない。人が押して開くリンク（<a href>）は対象外
+    const files = [
+      ...fs.readdirSync(path.join(ROOT, "src")).filter((f) => /\.(js|html|css)$/.test(f)).map((f) => path.join("src", f)),
+      ...fs.readdirSync(path.join(ROOT, "vendor")).filter((f) => f.endsWith(".js")).map((f) => path.join("vendor", f)),
+    ];
+    const EXT = String.raw`["'\`]?(?:https?:)?\/\/`;
+    const rules = [
+      ["fetch()", /\bfetch\s*\(/], ["XMLHttpRequest", /XMLHttpRequest/], ["WebSocket", /\bWebSocket\b/], ["EventSource", /\bEventSource\b/],
+      ["sendBeacon", /sendBeacon/], ["importScripts()", /importScripts\s*\(/], // ExcelJS の中の !self.importScripts は、Worker の中かを見分けるだけ（呼ばない） ["new Worker()", /new\s+(?:Shared)?Worker\s*\(/],
+      ["external src/href on a resource element", new RegExp(String.raw`<(?:script|link|img|iframe|source|video|audio|embed|object)\b[^>]*\b(?:src|href|data)\s*=\s*` + EXT, "i")],
+      ["external .src / .href assignment", new RegExp(String.raw`\.(?:src|href)\s*=\s*` + EXT)],
+      ["CSS url() to an external resource", new RegExp(String.raw`url\(\s*` + EXT, "i")], ["CSS @import", /@import\b/],
+    ];
+    assert.ok(files.length > 10);
+    for (const f of files) {
+      const text = fs.readFileSync(path.join(ROOT, f), "utf8");
+      for (const [what, re] of rules) assert.ok(!re.test(text), `${f}: ${what}`);
+    }
+  });
   test("secrets: provenance hides YAML lines that contain a secret", () => {
     // 出どころの欄は、押したセルではなく、示そうとする行の中身で決める（同じ行の秘密でない属性からも漏れないように）
     const dir = path.join(ROOT, "tests/fixtures/sample");
