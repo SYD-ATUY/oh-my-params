@@ -1,4 +1,4 @@
-Status: In Review
+Status: Approved
 
 # 値の出どころの欄の文字のモック
 
