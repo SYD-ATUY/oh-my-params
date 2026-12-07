@@ -27,8 +27,8 @@ Status: Approved
 
 | # | 前提 | 確かめ方 | 状態 |
 | --- | --- | --- | --- |
-| B1 | 新しい版でも、このワークフローが使う入力と出力（`fetch-depth`、`node-version`、`python-version`、`name`/`path`、`path`、`files`、`branch`/`title`/`body-path`/`commit-message`/`add-paths`、`page_url`）は変わらない | 各版のリリースノートを読む。CI で実行する | 一部確認（2026-12-07、リリースノートの「Breaking」と「Removed」の項を読んだ。削除された入力と出力（`setup-python` の `pip-install`、`create-pull-request` の `PULL_REQUEST_NUMBER`）は使っていない）。CI では未確認 |
-| B2 | `upload-pages-artifact` v4 から、ドットファイルを成果物に入れない。公開する `_site` には、ドットファイルがない | `pages.yml` の `_site` の作り方を読む（`index.html` と `docs/images` だけ）。CI で公開されたページを開く | 一部確認（2026-12-07、ワークフローを読んだ）。CI では未確認 |
-| B3 | GitHub が用意するランナーは、Node.js 24 のアクションに必要な版（v2.327.1 以上）である | CI | 未確認 |
+| B1 | 新しい版でも、このワークフローが使う入力と出力（`fetch-depth`、`node-version`、`python-version`、`name`/`path`、`path`、`files`、`branch`/`title`/`body-path`/`commit-message`/`add-paths`、`page_url`）は変わらない | 各版のリリースノートを読む。CI で実行する | 一部確認（2026-12-07、リリースノートの「Breaking」と「Removed」の項を読んだ。削除された入力と出力（`setup-python` の `pip-install`、`create-pull-request` の `PULL_REQUEST_NUMBER`）は使っていない。CI の実行 `47730350228`（ci）と `47730350265`（pages）、コミット `80f7053` で、`checkout`、`setup-node`、`setup-python`、`upload-artifact`、`configure-pages`、`upload-pages-artifact`、`deploy-pages` が成功した）。`action-gh-release` と `create-pull-request` は、まだ実行していない |
+| B2 | `upload-pages-artifact` v4 から、ドットファイルを成果物に入れない。公開する `_site` には、ドットファイルがない | `pages.yml` の `_site` の作り方を読む（`index.html` と `docs/images` だけ）。CI で公開されたページを開く | 確認済み（2026-12-07、CI の実行 `47730350265`、コミット `80f7053`。デモが公開され、HTTP 200 を返した） |
+| B3 | GitHub が用意するランナーは、Node.js 24 のアクションに必要な版（v2.327.1 以上）である | CI | 確認済み（2026-12-07、CI の実行 `47730350228`、`47730350265`。GitHub のランナーで、Node.js 20 の廃止の注意なしに成功した） |
 | B4 | `softprops/action-gh-release` v3 は、今と同じくタグのリリースに HTML を添付する | 次のリリースのとき、人間がタグを push して確かめる | 未確認 |
 | B5 | `peter-evans/create-pull-request` v8 は、今と同じくカタログのプルリクエストを作る | nac-aci の新しい版が出て、`catalog-update.yml` がプルリクエストを作ったときに確かめる | 未確認 |
