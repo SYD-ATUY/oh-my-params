@@ -2,13 +2,13 @@ Status: In Review
 
 # docs/readme-five-roles
 
-- 承認の対象：`c47585d`（`docs/readme-five-roles`）
+- 承認の対象：`a857ad0`（`docs/readme-five-roles`。`c47585d` と `a857ad0` の 2 コミット）
 - 変更の区分：軽微（理由：README の説明の追加だけ。ツールの振る舞いは変わらない）
 
 ## 承認していただく事項
 
 1. `docs/readme-five-roles` を `main` に取り込む
-2. 人間が示したスライドで空欄だった「運用の参照先」の置き換え先を、「Git の main ブランチの YAML（ネットワークのあるべき状態）」とし、Oh My Params が担うことを「その YAML を、パラメータシート・構成図・ガイドとして読めるようにする。実機と一致するのは、`terraform plan` の差分がゼロのとき」とする案
+2. 「運用の参照先」の置き換え先を、「Git の main ブランチの YAML（今のあるべき状態）と、その履歴（いつ・なぜ変えたか）」とする。人間が示したスライド（最初は空欄、後に「Git の履歴（なぜ変えたか）」）と、エージェントの案（main ブランチの YAML）を合わせた。Oh My Params が担うことは「その YAML を、パラメータシート・構成図・ガイドとして読めるようにする。実機と一致するのは、`terraform plan` の差分がゼロのとき」
 
 ## 報告
 
