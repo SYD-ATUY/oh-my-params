@@ -5,6 +5,7 @@
 機能: デモの公開を安定させる
 
   # manual: main に push し、Actions の画面で build と deploy の 2 つの job が動き、build の job の権限（Set up job のログの GITHUB_TOKEN Permissions）に Pages と IdToken がないことを確かめる
+  # result: 2026-12-07 確認済み（コミット 01ebb4d）。実行 47786620919 で build と deploy の job が成功し、build の job の権限は Contents: read、Metadata: read、Pages: read だけ。configure-pages は Pages: read で動いた
   @AC-8-1 @AC-8-3
   シナリオ: 公開の権限はデプロイの job だけ
     もし main に push する
