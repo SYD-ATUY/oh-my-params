@@ -325,8 +325,10 @@
     $("hdrFiles").textContent = `${afterSrc.length} files`;
     $("hdrRows").textContent = `${total} rows`;
     $("hdrCatalog").textContent = `nac-aci ${model.version}`;
-    $("hdrCatalog").classList.toggle("warn", !!(detected && detected.version !== model.version));
-    $("hdrCatalog").title = versionNote() || T("シートの元にしたデータモデル（nac-aci モジュールの版）");
+    // 版が違うときに加えて、版が分からず同梱のカタログの既定値を使うときも警告する（AC-7-1）
+    const dNotice = defaultsNotice();
+    $("hdrCatalog").classList.toggle("warn", !!(dNotice || (detected && detected.version !== model.version)));
+    $("hdrCatalog").title = [versionNote(), dNotice].filter(Boolean).join("\n") || T("シートの元にしたデータモデル（nac-aci モジュールの版）");
     const errs = sources.filter((s) => s.error).length;
     const ce = checks.filter((c) => c.level === "error").length, cw = checks.filter((c) => c.level === "warn").length;
     if (errs) setState("err", "YAML ERROR"); else if (ce) setState("err", `${ce} ISSUES`); else if (cw) setState("warn", `${cw} WARN`); else setState("", total ? "OK" : "READY");
@@ -575,16 +577,20 @@
       (s.diff ? "   " + T("変更：追加 {a}・変更 {c}・削除 {d}", { a: s.diff.add, c: s.diff.chg, d: s.diff.del }) + (s.onlyBefore ? T("（変更後には無いシート）") : "") : "") +
       (errSrc.length ? "\n" + T("構文エラーのファイルを除外しています（{files}）", { files: I.list(errSrc.map((x) => x.name)) }) : "") + (notes.length ? "\n" + notes.join("\n") : "");
     const kind = errSrc.length ? "err" : "ok";
-    const legend = () => st.insertAdjacentHTML("beforeend", `<span class="legend"><i>${T("灰色斜体")}</i> ＝ ${T("既定値")}` +
+    // defaults.nac.yaml の値が無ければ、青みの灰色の凡例は出さない
+    const userLegend = sheets.some((x) => x.rows.some((r) => r.some((c) => c.d && c.src === "user")));
+    const legend = () => st.insertAdjacentHTML("beforeend", `<span class="legend"><i>${T("灰色斜体")}</i> ＝ ${T("モジュールの既定値")}` +
+      (userLegend ? `   <i class="u">${T("青みの灰色斜体")}</i> ＝ ${T("defaults.nac.yaml の値")}` : "") +
       (s.diff ? `   <span class="la">■ ${T("追加")}</span> <span class="lc">■ ${T("変更（上：変更前・下：変更後）")}</span> <span class="lr">■ ${T("削除")}</span>` : "") + "</span>");
     const refCols = refColsOf(s);
     const td = (c, row, j) => {
       if (c.child) return childTd(c, row);
-      const cls = [c.d ? "d" : "", c.k ? "k" : "", c.s ? "s" : "", c.t ? "t" : "", c.prev !== undefined ? "chg" : ""].filter(Boolean).join(" ");
+      const cls = [c.d ? "d" : "", c.d && c.src === "user" ? "u" : "", c.k ? "k" : "", c.s ? "s" : "", c.t ? "t" : "", c.prev !== undefined ? "chg" : ""].filter(Boolean).join(" ");
       let v = c.child ? `<a class="child" data-child="${esc(c.child)}">${esc(c.v)}</a>` : refCols.has(j) && !c.d && !c.s && !c.t ? refLinks(refCols.get(j), c.v, rowObject(s, row).tenant) : esc(c.v);
       // 変更したセル：変更前（取り消し線）と変更後を並べる
       if (c.prev !== undefined) v = `<span class="was">${c.prev === "" ? T("（なし）") : esc(c.prev)}</span><span class="now">${c.v === "" ? T("（なし）") : v}</span>`;
-      const tip = c.prev !== undefined ? ` title="${esc(T("変更前：{a}\n変更後：{b}", { a: c.prev === "" ? T("（なし）") : c.prev, b: c.v === "" ? T("（なし）") : c.v }))}"` : "";
+      const tip = c.prev !== undefined ? ` title="${esc(T("変更前：{a}\n変更後：{b}", { a: c.prev === "" ? T("（なし）") : c.prev, b: c.v === "" ? T("（なし）") : c.v }))}"`
+        : c.d && c.src === "user" ? ` title="${esc(T("既定値：defaults.nac.yaml"))}"` : "";
       return `<td${cls ? ` class="${cls}"` : ""}${tip}>${v}</td>`;
     };
     let i = 0;
@@ -690,7 +696,13 @@
     const note = (s) => `<div class="none">${s}</div>`;
     if (c.ctx) return head + note(T("親の見出しの列です。親のシートの行で確認できます。"));
     if (r.ds === "del") return head + note(T("変更前のデータにだけある行です。"));
-    if (cell.d) return head + note(T("YAML に書かれていないため、既定値を表示しています（defaults.nac.yaml またはデータモデルの既定値）。"));
+    if (cell.d) {
+      // 既定値の出どころごとに言い分ける（AC-7-1）。同梱のカタログの値には、版の注意を添える
+      if (cell.src === "user") return head + note(esc(T("YAML に書かれていないため、defaults.nac.yaml の値を表示しています。")));
+      if (cell.src === "modfile") return head + note(esc(T("YAML に書かれていないため、読み込んだ nac-aci モジュールの defaults.yaml の既定値を表示しています。")));
+      const dNotice = defaultsNotice();
+      return head + note(esc(T("YAML に書かれていないため、同梱のカタログ（nac-aci {v}）の既定値を表示しています。", { v: model.version }))) + (dNotice ? note(esc(dNotice)) : "");
+    }
     // 比較中は表示用の行が作り直されているので、変更後のシートの同じ行から引く
     const afterSheet = sheets.find((x) => x.id === s.id) || s;
     const after = afterSheet.rows.find((x) => x.rid === r.rid) || r;
