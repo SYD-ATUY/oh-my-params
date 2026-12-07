@@ -100,6 +100,23 @@ for (const catalog of catalogs) {
   test("yaml: syntax error carries the line", () => {
     assert.throws(() => N.parseYaml("a: [1,\n", yaml), (e) => !!e.where);
   });
+  test("yaml: large legitimate merges load", () => {
+    // テンプレート（20 キー）を 5000 個の要素が << で取り込む。js-yaml 4.3 の既定の上限（10000 キー）では拒まれる
+    let text = "t: &p {" + Array.from({ length: 20 }, (_, i) => `a${i}: ${i}`).join(", ") + "}\nx:\n";
+    for (let i = 0; i < 5000; i++) text += `  - {<<: *p, id: ${i}}\n`;
+    const [d] = N.parseYaml(text, yaml);
+    assert.strictEqual(d.x.length, 5000);
+    assert.strictEqual(d.x[4999].a19, 19);
+    assert.strictEqual(d.x[4999].id, 4999);
+  });
+  test("yaml: very deep merge chains are rejected instead of hanging", () => {
+    // 各 map が直前の map を取り込む連鎖：取り込むキーは長さの二乗で増える（サービス拒否の形）
+    let text = "a0: &a0 {k0: 0}\n";
+    for (let i = 1; i < 5000; i++) text += `a${i}: &a${i} {<<: *a${i - 1}, k${i}: ${i}}\n`;
+    const start = Date.now();
+    assert.throws(() => N.parseYaml(text, yaml), /merge keys/);
+    assert.ok(Date.now() - start < 1000, `took ${Date.now() - start} ms`);
+  });
 
   // ---------- 結合（terraform-provider-utils の yaml_merge と同じ規則） ----------
   const merge = (...docs) => N.combine(docs.map((d, i) => ({ doc: d, source: `f${i}` })));

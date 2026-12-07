@@ -52,11 +52,17 @@
     };
   }
 
+  // マージキー（<<）で取り込むキーの総数の上限。js-yaml 4.3 の既定（10000）は、20 キーのテンプレートを
+  // 500 個の要素が取り込むだけで超え、NaC（Terraform）が読めるデータを拒んでしまう。上限を外すと、取り込みの
+  // 連鎖（長さの二乗でキーが増える）で止まらなくなるので、正当なデータ（10 万キーで 0.1 秒以内）は通し、
+  // 連鎖は 1 秒以内に誤りにできる値にする（docs/specs/js-yaml-update/spec.md の前提 D5）
+  const MAX_TOTAL_MERGE_KEYS = 1000000;
+
   // YAML 1.2 CORE スキーマで読む（yes/no・日付らしい値を文字列のまま残すため）。"---" 区切りの複数文書に対応。
   function parseYaml(text, yaml) {
     const docs = [];
     try {
-      yaml.loadAll(String(text).replace(/^﻿/, ""), (d) => docs.push(d), { schema: schemaFor(yaml), listener: lineListener() });
+      yaml.loadAll(String(text).replace(/^﻿/, ""), (d) => docs.push(d), { schema: schemaFor(yaml), listener: lineListener(), maxTotalMergeKeys: MAX_TOTAL_MERGE_KEYS });
     } catch (e) {
       const where = e.mark ? { line: e.mark.line + 1, column: e.mark.column + 1 } : null;
       const err = new Error(e.reason || e.message);
