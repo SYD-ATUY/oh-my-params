@@ -1,4 +1,4 @@
-Status: In Review
+Status: Approved
 
 # 条件によって使われない既定値：タスク
 
