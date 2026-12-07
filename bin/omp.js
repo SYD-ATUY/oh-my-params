@@ -149,13 +149,16 @@ function makeModel(o, hints) {
     }
   }
   const model = new Model(cat, overrides);
+  const detected = V.detect(hints);
   // モジュール本体の既定値：--module-defaults、無ければ見つけた .terraform/modules/*/defaults/defaults.yaml
   const mdFile = o["--module-defaults"] ? { name: o["--module-defaults"], text: fs.readFileSync(o["--module-defaults"], "utf8") } : hints.find((h) => /(^|\/)defaults\/defaults\.ya?ml$/.test(h.name));
   if (mdFile) {
     const doc = N.parseYaml(mdFile.text, yaml).find((d) => d && d.defaults);
     if (doc) { model.setModuleDefaults(doc.defaults); process.stderr.write(`defaults: ${mdFile.name}\n`); }
   }
-  return model;
+  // 既定値の版についての注意（AC-7-1 (d)）。Excel と差分のレポートに書く
+  const notice = V.defaultsNotice(V.defaultCertainty(detected, model.version, !!model.moduleDefaults), model.version, detected && detected.version);
+  return { model, notice };
 }
 
 // ---------- Excel ----------
@@ -166,16 +169,16 @@ function digest(files) {
   for (const f of files) h.update(`${f.name}\u0000${f.text}\u0000`);
   return T("{n} ファイル", { n: files.length }) + ` / SHA-256 ${h.digest("hex").slice(0, 12)}`;
 }
-async function writeXlsx(file, r, model, extra) {
+async function writeXlsx(file, r, model, notice, extra) {
   const ExcelJS = require(path.join(ROOT, "vendor/exceljs.min.js"));
   const X = require(path.join(ROOT, "src/xlsx.js"));
   const today = new Date().toISOString().slice(0, 10);
   const wb = X.buildWorkbook(ExcelJS, Object.assign({
     doc: { font: "Meiryo UI", version: "1.0" }, revisions: [["1.0", today, T("初版作成"), ""]],
     sheets: r.sheets.filter((s) => s.rows.length), checks: r.checks, includeChecks: true,
-    legend: T("YAML で省略された項目。NaC の既定値（defaults.nac.yaml を読み込んだ場合はその値）を表示しています。"), diagrams: [],
+    legend: T("YAML で省略された項目。nac-aci モジュールの既定値を表示しています。"), legendUser: T("YAML で省略された項目。defaults.nac.yaml の値を表示しています。"), diagrams: [],
     protect: !r.opts["--no-protect"],
-    meta: { tool: `Oh My Params ${VERSION}`, catalog: model.version, generated: stamp(), source: digest(r.files) },
+    meta: { tool: `Oh My Params ${VERSION}`, catalog: model.version, defaultsNotice: notice, generated: stamp(), source: digest(r.files) },
   }, extra || {}));
   fs.writeFileSync(file, Buffer.from(await wb.xlsx.writeBuffer()));
 }
@@ -207,7 +210,7 @@ function diffReport(before, after, model) {
 function toMarkdown(rep, meta) {
   const { d, c, diagrams } = rep;
   const sum = Object.entries(d.summary).filter(([, x]) => x.add || x.chg || x.del);
-  const L = [`# ${T("パラメータの変更（{a} → {b}）", { a: meta.before, b: meta.after })}`, "", `nac-aci ${meta.catalog} / Oh My Params ${VERSION}`, ""];
+  const L = [`# ${T("パラメータの変更（{a} → {b}）", { a: meta.before, b: meta.after })}`, "", `nac-aci ${meta.catalog} / Oh My Params ${VERSION}`, ""].concat(meta.notice ? [meta.notice, ""] : []);
   if (!sum.length) L.push(T("変更はありません。"), "");
   else {
     L.push(`## ${T("シートごとの変更")}`, "", `| ${T("シート")} | ${T("追加")} | ${T("変更")} | ${T("削除")} |`, "|---|--:|--:|--:|");
@@ -240,7 +243,7 @@ table{border-collapse:collapse;font-size:13px;margin:8px 0 20px}td,th{border:1px
 th{background:#f3f3f3}tr.add td:first-child{color:#2b8a3e;font-weight:600}tr.chg td:first-child{color:#e8590c;font-weight:600}tr.del td:first-child{color:#c92a2a;font-weight:600}
 .meta{color:#666;font-size:12px}.new{color:#c92a2a}.res{color:#888;text-decoration:line-through}svg{max-width:100%;height:auto;border:1px solid #ddd}
 </style></head><body>
-<h1>${htmlEsc(T("パラメータの変更（{a} → {b}）", { a: meta.before, b: meta.after }))}</h1><div class="meta">nac-aci ${htmlEsc(meta.catalog)} / Oh My Params ${htmlEsc(VERSION)}</div>
+<h1>${htmlEsc(T("パラメータの変更（{a} → {b}）", { a: meta.before, b: meta.after }))}</h1><div class="meta">nac-aci ${htmlEsc(meta.catalog)} / Oh My Params ${htmlEsc(VERSION)}</div>${meta.notice ? `<p class="notice">${htmlEsc(meta.notice)}</p>` : ""}
 <h2>${htmlEsc(T("シートごとの変更"))}</h2>${sum.length ? `<table>${th(T("シート"), T("追加"), T("変更"), T("削除"))}${sum.map(([, x]) => `<tr><td>${htmlEsc(x.title)}</td><td>${x.add}</td><td>${x.chg}</td><td>${x.del}</td></tr>`).join("")}</table>` : `<p>${htmlEsc(T("変更はありません。"))}</p>`}
 ${d.changes.length ? `<h2>${htmlEsc(T("変更の一覧"))}</h2><table>${th(T("種別"), T("シート"), T("行"), T("列"), T("変更前"), T("変更後"))}${d.changes.slice(0, MAX_ROWS).map(row).join("")}</table>${d.changes.length > MAX_ROWS ? `<p>${htmlEsc(T("ほか {n} 件", { n: d.changes.length - MAX_ROWS }))}</p>` : ""}` : ""}
 <h2>${htmlEsc(T("確認事項"))}</h2><p>${htmlEsc(T("この変更で増えた指摘 {a} 件・解消した指摘 {r} 件", { a: added.length, r: c.resolved.length }))}</p><ul>
@@ -262,7 +265,7 @@ async function main() {
   // 言語：--lang、無ければ環境変数 LANG（ja で始まれば日本語、それ以外は英語）
   I.setLang(o["--lang"] || I.detect(process.env.LC_ALL || process.env.LC_MESSAGES || process.env.LANG || ""));
   const afterFiles = filesFromPaths(a.paths);
-  const model = makeModel(o, afterFiles.filter((f) => !isYaml(f.name) || /(^|\/)defaults\/defaults\.ya?ml$/.test(f.name)).concat(versionHints(a.paths)));
+  const { model, notice } = makeModel(o, afterFiles.filter((f) => !isYaml(f.name) || /(^|\/)defaults\/defaults\.ya?ml$/.test(f.name)).concat(versionHints(a.paths)));
   const after = load(afterFiles, model);
   if (after.errors.length) { process.stderr.write(after.errors.map((e) => `YAML error: ${e}\n`).join("")); return 2; }
   if (!after.files.length) die("no YAML files found");
@@ -270,7 +273,7 @@ async function main() {
 
   if (a.cmd === "build") {
     const out = o["-o"] || "params.xlsx";
-    await writeXlsx(out, r, model, { includeChecks: !!o["--checks"] });
+    await writeXlsx(out, r, model, notice, { includeChecks: !!o["--checks"] });
     process.stdout.write(`wrote ${out}: ${r.sheets.filter((s) => s.rows.length).length} sheets, ${r.sheets.reduce((n, s) => n + s.rows.length, 0)} rows\n`);
     return 0;
   }
@@ -289,7 +292,7 @@ async function main() {
   if (before.errors.length) { process.stderr.write(before.errors.map((e) => `YAML error (before): ${e}\n`).join("")); return 2; }
   const rb = build(before, model, o);
   const rep = diffReport(rb, r, model);
-  const meta = { before: o["--before-ref"] || a.before.join(" "), after: a.paths.join(" "), catalog: model.version };
+  const meta = { before: o["--before-ref"] || a.before.join(" "), after: a.paths.join(" "), catalog: model.version, notice };
   if (o["--svg-dir"]) {
     fs.mkdirSync(o["--svg-dir"], { recursive: true });
     for (const g of rep.diagrams) if (g.svg) { g.file = path.join(o["--svg-dir"], `tenant-${g.tenant.replace(/[^A-Za-z0-9_.-]/g, "_")}.svg`); fs.writeFileSync(g.file, g.svg); }
@@ -297,7 +300,7 @@ async function main() {
   const outFile = o["-o"];
   const text = outFile && /\.html?$/i.test(outFile) ? toHtml(rep, meta) : toMarkdown(rep, meta);
   if (outFile) fs.writeFileSync(outFile, text); else process.stdout.write(text);
-  if (o["--xlsx"]) await writeXlsx(o["--xlsx"], r, model, { changes: rep.d.changes });
+  if (o["--xlsx"]) await writeXlsx(o["--xlsx"], r, model, notice, { changes: rep.d.changes });
   if (o["--fail-on-new"]) {
     const lim = rank[o["--fail-on-new"]];
     if (lim === undefined) die("--fail-on-new must be error or warn");

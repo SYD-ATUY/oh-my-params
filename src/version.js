@@ -7,6 +7,7 @@
  */
 (function (root) {
   "use strict";
+  const I = typeof require !== "undefined" && typeof module !== "undefined" ? require("./i18n.js") : root.OMP.i18n;
   const isMap = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
   const MODULE = /(^|\/)netascode\/nac-aci\/aci$|terraform-aci-nac-aci/;
   const semver = (s) => { const m = String(s || "").match(/(\d+)\.(\d+)\.(\d+)/); return m ? m.slice(1, 4).map(Number) : null; };
@@ -104,7 +105,14 @@
     return detected.version === catalogVersion ? "matched" : "mismatch";
   }
 
-  const api = { detect, pick, isModuleDefaults, wanted, fromTerraform, fromModulesJson, defaultCertainty };
+  // 版の状態の注意（画面のヘッダー、Excel、差分のレポートで同じ文を使う）。matched のときは空
+  function defaultsNotice(state, catalogVersion, userVersion) {
+    if (state === "mismatch") return I.t("既定値は nac-aci {c} のカタログのもので、使っている nac-aci {u} のものではありません。", { c: catalogVersion, u: userVersion });
+    if (state === "unknown") return I.t("使っている nac-aci の版が分からないため、既定値は nac-aci {c} のカタログのものです。", { c: catalogVersion });
+    return "";
+  }
+
+  const api = { detect, pick, isModuleDefaults, wanted, fromTerraform, fromModulesJson, defaultCertainty, defaultsNotice };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else (root.OMP = root.OMP || {}).version = api;
 })(typeof window !== "undefined" ? window : globalThis);
