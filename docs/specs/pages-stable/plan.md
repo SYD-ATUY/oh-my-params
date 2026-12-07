@@ -1,4 +1,4 @@
-Status: In Review
+Status: Approved
 
 # デモの公開を安定させる：実装の方針
 
