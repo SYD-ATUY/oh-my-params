@@ -1,7 +1,7 @@
 /* 画面の処理。変換・確認・Excel 出力の本体は nac.js / sheets.js / checks.js / xlsx.js にある。 */
 (function () {
   "use strict";
-  const { nac: N, model: M, sheets: S, checks: K, xlsx: X, diagram: D, guide: G, diff: Df, refs: Rf, childview: Cv, i18n: I } = window.OMP;
+  const { nac: N, model: M, sheets: S, checks: K, xlsx: X, diagram: D, guide: G, diff: Df, refs: Rf, childview: Cv, view: Vw, i18n: I } = window.OMP;
   const V = window.OMP.version;
   const T = I.t; // 翻訳（t は局所変数に使っている箇所があるため T）
   const CATALOGS = window.OMP_CATALOGS || [];
@@ -475,11 +475,8 @@
   // ---------- 列の絞り込み（Excel のオートフィルタと同じ形）：見出しの ▼ から値を選ぶ ----------
   // colFilt：{ sheet, cols: Map(列番号 -> 表示する値の Set) }。別のシートに移ると解除（renderSheet で確認）
   let colFilt = null;
-  const CF_BLANK = "\u0000blank";      // 空のセルを表す値
+  const CF_BLANK = Vw.BLANK;           // 空のセルを表す値（値の扱いは view.js）
   const CF_MAX_VALUES = 1000;          // 一覧に出す値の数の上限
-  // セルの値：改行で区切られた複数の値は別々に扱う（リストの値）
-  const cfValues = (c) => { const v = c ? String(c.v) : ""; return v === "" ? [CF_BLANK] : v.split("\n"); };
-  const colPass = (r, cols) => { for (const [j, set] of cols) if (!cfValues(r[j]).some((v) => set.has(v))) return false; return true; };
   const cfLabel = (v) => (v === CF_BLANK ? T("（空白）") : v);
   const cfPop = document.createElement("div");
   cfPop.className = "cfpop"; cfPop.hidden = true;
@@ -490,13 +487,8 @@
     const j = +btn.dataset.cf;
     // 値の一覧は、この列以外の絞り込みを通った行から作る（Excel と同じ）
     const others = new Map([...colFilt.cols].filter(([k]) => k !== j));
-    let rows = s.rows;
-    if (changedOnly()) rows = rows.filter((r) => r.ds);
-    if (filterText) rows = rows.filter((r) => r.some((c) => c.v.toLowerCase().includes(filterText)));
-    rows = rows.filter((r) => colPass(r, others));
-    const counts = new Map();
-    for (const r of rows) for (const v of new Set(cfValues(r[j]))) counts.set(v, (counts.get(v) || 0) + 1);
-    const values = [...counts].sort((a, b) => (a[0] === CF_BLANK) - (b[0] === CF_BLANK) || a[0].localeCompare(b[0], undefined, { numeric: true }));
+    const rows = Vw.filterRows(s.rows, { changedOnly: changedOnly(), text: filterText, cols: others }).map(([r]) => r);
+    const values = Vw.columnValues(rows, j);
     const cur = colFilt.cols.get(j);
     cfState = { col: j, values, checked: new Set(cur ? values.map((x) => x[0]).filter((v) => cur.has(v)) : values.map((x) => x[0])) };
     cfPop.innerHTML = `<div class="hd">${esc(s.columns[j].h)}</div>
@@ -564,11 +556,8 @@
       $("out").innerHTML = `<div class="empty"><b>${T("シートにできるデータがありません")}</b>${T("apic: 以下の構造か確認してください。")}</div>`;
       return setStatus(st, errSrc.length ? T("YAML の構文エラーがあるファイルを除いて処理しました（{n} 件）", { n: errSrc.length }) : T("{n} 行", { n: 0 }), errSrc.length ? "err" : "warn");
     }
-    let rows = s.rows.map((r, i) => [r, i]);
-    if (changedOnly()) rows = rows.filter(([r]) => r.ds);
-    if (filterText) rows = rows.filter(([r]) => r.some((c) => c.v.toLowerCase().includes(filterText)));
     if (!colFilt || colFilt.sheet !== s.id) colFilt = { sheet: s.id, cols: new Map() };
-    rows = rows.filter(([r]) => colPass(r, colFilt.cols));
+    const rows = Vw.filterRows(s.rows, { changedOnly: changedOnly(), text: filterText, cols: colFilt.cols });
     $("colFilterClear").hidden = !colFilt.cols.size;
     const token = ++renderToken;
     $("out").innerHTML = '<table class="grid"><thead><tr><th class="num">#</th>' + s.columns.map((c, j) => `<th>${esc(c.h)}${/ \(#\)$/.test(c.h) ? "" : `<button class="cf${colFilt.cols.has(j) ? " on" : ""}" data-cf="${j}" title="${esc(colFilt.cols.has(j) ? T("この列で絞り込み中（{n} 件の値）", { n: colFilt.cols.get(j).size }) : T("この列の値で絞り込む"))}" aria-label="${esc(T("この列の値で絞り込む"))}">▼</button>`}</th>`).join("") + "</tr></thead><tbody></tbody></table>";
@@ -611,21 +600,7 @@
   // ---------- 全シート検索：値・行の名前・列名の部分一致。結果から行へ移り、出どころも開く ----------
   const GS_MAX = 200;
   let gsHits = [], gsOn = 0, gsTimer = null;
-  function globalSearch(q) {
-    const out = []; let total = 0;
-    q = q.toLowerCase();
-    for (const s of display) {
-      s.rows.forEach((r, ri) => {
-        const ridHit = String(r.rid || "").toLowerCase().includes(q);
-        let hitCol = -1;
-        for (let ci = 0; ci < r.length; ci++) { const c = r[ci]; if (!s.columns[ci].ctx && !c.d && String(c.v).toLowerCase().includes(q)) { hitCol = ci; break; } }
-        if (!ridHit && hitCol < 0) return;
-        total++;
-        if (out.length < GS_MAX) out.push({ sheet: s.id, title: s.title, row: ri, col: hitCol, label: String(r.rid || "").split("\u001f").join(" / "), colName: hitCol >= 0 ? s.columns[hitCol].h : "", value: hitCol >= 0 ? String(r[hitCol].v) : "" });
-      });
-    }
-    return { hits: out, total };
-  }
+  const globalSearch = (q) => Vw.searchSheets(display, q, GS_MAX);
   const mark = (text, q) => { const t = String(text), i = t.toLowerCase().indexOf(q.toLowerCase()); return i < 0 ? esc(t) : esc(t.slice(0, i)) + "<mark>" + esc(t.slice(i, i + q.length)) + "</mark>" + esc(t.slice(i + q.length)); };
   function renderGs() {
     const q = $("gsearch").value.trim(), box = $("gsRes");

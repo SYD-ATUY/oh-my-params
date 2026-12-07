@@ -19,6 +19,7 @@ const G = require(path.join(ROOT, "src/guide.js"));
 const Df = require(path.join(ROOT, "src/diff.js"));
 const Rf = require(path.join(ROOT, "src/refs.js"));
 const Cv = require(path.join(ROOT, "src/childview.js"));
+const Vw = require(path.join(ROOT, "src/view.js"));
 
 const overrides = yaml.load(fs.readFileSync(path.join(ROOT, "catalog/overrides.yaml"), "utf8"));
 const catalogs = fs.readdirSync(path.join(ROOT, "catalog")).filter((f) => /^nac-aci-.*\.json$/.test(f))
@@ -989,6 +990,62 @@ for (const catalog of catalogs) {
         assert.ok(m.defaultOf(p, (x && x.default_key) || a, null), `${p}.${(x && x.default_key) || a} has no default`);
       }
     }
+  });
+  // docs/specs/ui-logic：画面の判断（src/app.js から src/view.js に移したもの）。移す前の振る舞いを写している
+  const vrow = (vals, extra) => Object.assign(vals.map((v) => (typeof v === "object" ? v : { v: String(v), d: false })), extra || {});
+  test("build: every module in src/ is bundled, and app.js comes last", () => {
+    // docs/specs/ui-logic の前提 H2：新しいモジュールを build.py に足し忘れると、ブラウザでだけ動かない
+    const m = fs.readFileSync(path.join(ROOT, "build.py"), "utf8").match(/^SCRIPTS = \[(.*)\]$/m);
+    assert.ok(m, "SCRIPTS in build.py");
+    const listed = [...m[1].matchAll(/"([^"]+)"/g)].map((x) => x[1]);
+    const files = fs.readdirSync(path.join(ROOT, "src")).filter((f) => f.endsWith(".js")).map((f) => `src/${f}`);
+    assert.deepStrictEqual(files.filter((f) => !listed.includes(f)), [], "add these to SCRIPTS in build.py");
+    assert.strictEqual(listed[listed.length - 1], "src/app.js");
+  });
+  test("view: rows are filtered by changes, text and column values", () => {
+    const rows = [
+      vrow(["TENANT-A", "BD-WEB", "VRF-1"], { ds: "chg" }),
+      vrow(["TENANT-A", "BD-DB", "VRF-2\nVRF-3"]),
+      vrow(["TENANT-B", "bd-web-2", ""], { ds: "add" }),
+      vrow(["TENANT-B", "BD-APP", { v: "VRF-1", d: true }]),
+    ];
+    const idx = (opts) => Vw.filterRows(rows, opts).map(([, i]) => i);
+    assert.deepStrictEqual(idx({}), [0, 1, 2, 3]);
+    assert.deepStrictEqual(idx({ changedOnly: true }), [0, 2]);
+    // 文字：大文字と小文字を区別しない部分一致。既定値のセルも見る（移す前と同じ）
+    assert.deepStrictEqual(idx({ text: "bd-web" }), [0, 2]);
+    assert.deepStrictEqual(idx({ text: "VRF-1" }), [0, 3]);
+    assert.deepStrictEqual(idx({ text: "  " }), [0, 1, 2, 3], "blank text does not filter");
+    // 列の値：改行で区切った値は別々。空のセルは BLANK。列どうしは「かつ」
+    assert.deepStrictEqual(idx({ cols: new Map([[2, new Set(["VRF-3"])]]) }), [1]);
+    assert.deepStrictEqual(idx({ cols: new Map([[2, new Set([Vw.BLANK])]]) }), [2]);
+    assert.deepStrictEqual(idx({ cols: new Map([[0, new Set(["TENANT-A"])], [2, new Set(["VRF-1"])]]) }), [0]);
+    assert.deepStrictEqual(idx({ changedOnly: true, text: "tenant-b", cols: new Map([[1, new Set(["bd-web-2"])]]) }), [2]);
+    assert.deepStrictEqual(Vw.filterRows([], { text: "x" }), []);
+  });
+  test("view: column values are counted and ordered like Excel", () => {
+    const rows = [vrow(["10"]), vrow(["9"]), vrow([""]), vrow(["9\n10"]), vrow(["a\na"])];
+    // 数字は数として並べ、空白は最後。1 行に同じ値が 2 つあっても 1 と数える
+    assert.deepStrictEqual(Vw.columnValues(rows, 0), [["9", 2], ["10", 2], ["a", 1], [Vw.BLANK, 1]]);
+    assert.deepStrictEqual(Vw.columnValues([], 0), []);
+    assert.deepStrictEqual(Vw.cellValues(undefined), [Vw.BLANK]);
+  });
+  test("view: search finds row names and values, not defaults", () => {
+    const sh = (id, rows) => ({ id, title: id.toUpperCase(), columns: [{ h: "tenant", ctx: true }, { h: "name" }, { h: "vrf" }], rows });
+    const sheets = [
+      sh("bd", [vrow(["TENANT-A", "BD-WEB", "VRF-WEB"], { rid: "TENANT-A\u001fBD-WEB" }), vrow(["TENANT-A", "BD-DB", { v: "web", d: true }], { rid: "TENANT-A\u001fBD-DB" })]),
+      sh("epg", [vrow(["WEB-TENANT", "EPG-1", "x"], { rid: "WEB-TENANT\u001fEPG-1" })]),
+    ];
+    const r = Vw.searchSheets(sheets, "Web", 200);
+    // 行の名前（rid）か値で一致。見出しの列（ctx）と既定値のセルの値は見ないが、行の名前の一致は数える
+    assert.strictEqual(r.total, 2);
+    assert.deepStrictEqual(r.hits.map((h) => [h.sheet, h.row, h.colName, h.value, h.label]), [
+      ["bd", 0, "name", "BD-WEB", "TENANT-A / BD-WEB"],
+      ["epg", 0, "", "", "WEB-TENANT / EPG-1"],
+    ]);
+    const capped = Vw.searchSheets(sheets, "-", 1);
+    assert.strictEqual(capped.hits.length, 1); assert.strictEqual(capped.total, 3, "total counts beyond the limit");
+    assert.deepStrictEqual(Vw.searchSheets([], "x", 200), { hits: [], total: 0 });
   });
   test("refs: reference-like attributes not in the table match the recorded list", () => {
     // AC-6-2：参照らしいのに、参照の表にも推定にもない属性の一覧を、tests/reference-candidates.txt と比べる。
