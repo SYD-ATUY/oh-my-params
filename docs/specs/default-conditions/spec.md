@@ -26,15 +26,24 @@ nac-aci の `.tf` で、既定値を `x = try(obj.attr, local.defaults.apic.<パ
 
 Data Plane Policing は 2 つのパス × 10 属性で 20 属性。
 
-### 種類 2：別の要素の値が先に使われる（画面に出るのは 6 属性）
+### 種類 2：別の要素の値が先に使われる（7 属性）
 
 既定値は最後の受け皿で、その前に別の要素の値を引く。ツールは引く先を確かめないため、表示した既定値が実際と違うことがある。
 
 | パス | 属性 | 先に使われる値 |
 | --- | --- | --- |
 | `fabric_policies.vmware_vmm_domains`、`fabric_policies.nutanix_vmm_domains` | `allocation` | 参照する VLAN プール（`access_policies.vlan_pools`）の `allocation` |
-| `tenants.l3outs.node_profiles.nodes`、`tenants.l3outs.nodes` | `pod` | 同じ ID のノード（`node_policies.nodes`）の `pod` |
-| `tenants.l3outs.node_profiles.interface_profiles.interfaces`、`tenants.l3outs.nodes.interfaces` | `pod` | 同じ ID のノード（`node_policies.nodes`）の `pod` |
+| `tenants.l3outs.node_profiles.nodes`、`tenants.l3outs.nodes` | `pod_id` | 同じ ID のノード（`node_policies.nodes`）の `pod` |
+| `tenants.l3outs.node_profiles.interface_profiles.interfaces`、`tenants.sr_mpls_l3outs.node_profiles.interface_profiles.interfaces`、`tenants.vxlan_l3outs.node_profiles.interface_profiles.interfaces` | `pod_id` | 同じ ID のノード（`node_policies.nodes`）の `pod` |
+
+### L3Out の pod の列（前提 H5 の結果。2026-12-07 に人間が決定）
+
+nac-aci は、L3Out のノードとインターフェースの pod を、YAML の `pod_id` から読む。既定値のキーは `pod` で、名前が違う。カタログは既定値のキーも属性として載せるため、今のシートは YAML に無い `pod` の列に既定値 1 を出している（`pod_id: 2` と書いても、隣に `pod = 1` が灰色で並ぶ）。
+
+- `pod` の列は出さない（`catalog/overrides.yaml` の `ignore_attrs`）。対象：`tenants.l3outs.nodes`、`tenants.l3outs.nodes.interfaces`、`tenants.l3outs.node_profiles.nodes`、`tenants.l3outs.node_profiles.interface_profiles.interfaces`
+- `pod_id` を書かないときは、`pod_id` の列に既定値（`pod` の値、1）を、種類 2 の印を付けて出す（`default_inherited` に、既定値を読むキー `pod` を書く）
+- `tenants.l3outs.nodes.interfaces` には `pod_id` が無い。pod は親のノードの `pod_id` から決まるので、`pod` の列を出さないだけにする
+- SR-MPLS・VXLAN の L3Out のインターフェースは、既定値のキーも `pod_id` で名前が合っている。ただし nac-aci 2.1.0 の `.tf` は、受け皿に `defaults.yaml` に無い `…interfaces.pod` を書いている（nac-aci の側の食い違い。ツールでは直さない）
 
 ### 対象外にしたもの
 
@@ -77,6 +86,8 @@ Data Plane Policing は 2 つのパス × 10 属性で 20 属性。
 | H2 | nac-aci 2.0.0 でも同じ条件 | 候補を抜き出すスクリプトを 2.0.0 で実行する | 未確認 |
 | H3 | `.tf` の 1 行で書かれていない条件はほぼ無い（行をまたぐ条件式は 2 か所で、どちらも既定値の条件ではない） | 調査（2026-12-07） | 確認済み（2026-12-07） |
 | H4 | 琥珀色は、灰色・青みの灰色・版の注意の橙色と見分けられる | 人間が画面と Excel と印刷で見る | 未確認 |
-| H5 | L3Out の一部で、YAML のキーは `pod_id`、既定値のキーは `pod` と名前が違う。今のシートは `pod` の列に既定値を出しているかもしれない | 見本の YAML で、シートの列を確かめる | 未確認 |
+| H5 | L3Out の一部で、YAML のキーは `pod_id`、既定値のキーは `pod` と名前が違う。今のシートは `pod` の列に既定値を出している | 例の YAML でシートを作り、列を確かめた（`pod_id: 2` のノードに `pod = 1` が並ぶ） | 確認済み（2026-12-07） |
 
-H5 が正しければ、種類 2 の印の前に、列の名前のずれを直す必要がある。調べた結果は、この spec の変更として提案する。
+## 別の課題にしたもの
+
+カタログの抽出（`catalog/extract.py`）は、`defaults.yaml` のキーをすべて属性として載せる。nac-aci が YAML から読まないキーも列になるので、H5 と同じずれがほかにもありうる。抽出をなぞって数えた候補は 32 列（L3Out の `pod` を含む）。抜き打ちで確かめると、本当に読まれないもの（`fabric_policies.fabric_bgp_rr.pod_id` など）と、抽出の読み落とし（`tenants.l3outs.node_profiles.nodes.static_routes.next_hops.type` は読まれている）が混ざっていた。1 つずつ確かめる必要があるため、カタログの正確さの課題として別に扱う（2026-12-07 に人間が決定）。候補の一覧は、この変更のレビューの記録に残す。

@@ -21,6 +21,14 @@
     ならば allocation のセルは琥珀色の斜体で、メモに先に使われる値がある
     かつ 凡例に琥珀色の行がある
 
+  # test: tests/run.js "default conditions: L3Out pod_id replaces the pod column"
+  @AC-7-1
+  シナリオ: L3Out の pod の列を pod_id にまとめる
+    前提 pod_id を書いたノードと、書かないノードがある L3Out
+    もし シートを作る
+    ならば pod の列は無い
+    かつ pod_id を書かないノードの pod_id は既定値 1 で、種類 2 の印がある
+
   # test: tests/run.js "default conditions: every candidate from the module is listed"
   @AC-7-1
   シナリオ: 候補の一覧に漏れがない

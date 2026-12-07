@@ -61,6 +61,31 @@ default_conditions:
 default_inherited:
   fabric_policies.vmware_vmm_domains:
     allocation: 参照する VLAN プールの allocation
+  tenants.l3outs.nodes:
+    pod_id: { from: 同じ ID のノードの pod, default_key: pod }
+
+ignore_attrs:
+  tenants.l3outs.nodes: [pod]
+```
+
+- `default_key`：既定値を、属性と違う名前のキーから読む（L3Out の `pod_id` の既定値は、`defaults.yaml` の `pod`）
+
+## L3Out のノードのシート
+
+今（2.0.1）：
+
+```text
+node_id | pod_id | router_id  | pod
+101     | 2      | 192.0.2.1  | 1        ← pod は YAML に無い列。灰色斜体
+102     |        | 192.0.2.2  | 1
+```
+
+変更後：
+
+```text
+node_id | pod_id | router_id
+101     | 2      | 192.0.2.1
+102     | 1      | 192.0.2.2   ← pod_id は琥珀色斜体（同じ ID のノードの pod が先に使われる）
 ```
 
 - `written_only: true`：条件の値は YAML に書いた値だけを見る（nac-aci が `try(x.type == "2R3C", false)` と書いているもの）。無ければ、書いた値か既定値を見る
