@@ -61,7 +61,7 @@ Status: Approved
 | # | 前提 | 確かめ方 | 状態 |
 | --- | --- | --- | --- |
 | E1 | ExcelJS は、JavaScript の文字列の値を、`=` で始まっても文字列のセルとして書く | 単体試験（書き出して読み戻す） | 確認済み（2026-12-07、単体試験 `xlsx: values starting with = + - @ are written as text`。書き出して読み戻したセルに数式がない） |
-| E2 | Excel は、文字列のセルの中身を数式として計算しない | 人間が、書き出した Excel を Excel で開く | 未確認 |
+| E2 | Excel は、文字列のセルの中身を数式として計算しない | 人間が、書き出した Excel を Excel で開く | 確認済み（2026-12-07、人間が、版 2.0.1 のデモで `=1+1`、`+1`、`-1`、`@SUM(A1)` を説明に持つデータから Excel を出力し、Excel で開いて、計算されずに文字のまま表示されることを確かめた） |
 | E3 | `hash_key` とタグの `key` は秘密ではなく、ほかの `key` は秘密の鍵である | nac-aci のソースで使い道を読む | 確認済み（2026-12-07、nac-aci の main。`modules/terraform-aci-port-channel-policy/variables.tf` の `hash_key` は選べる値が `src-ip` などのハッシュの種類。`aci_tenants.tf` と `modules/terraform-aci-endpoint-group/variables.tf` で、`tag_annotations` は `{ key, value }` のタグで、`key` は 64 文字までの名前） |
 | E4 | 外部との通信は、上に挙げた API と書き方でしか起きない（ブラウザの機能として） | MDN などの資料と照らし合わせる | 未確認 |
 | E6 | 列挙されない属性は、`Object.assign`、スプレッド構文、`JSON.stringify` に乗らない（JavaScript の仕様） | 単体試験（AC-5-3 の試験で、出力に元の値が出ないことを見張る） | 一部確認（2026-12-07、単体試験 `secrets: a change of a secret value is shown without the value` で、比較の結果を JSON にしても元の値が出ないこと、CLI で書き出した Excel に元の値がないことを確かめた。仕様そのものは資料と照らし合わせていない） |
