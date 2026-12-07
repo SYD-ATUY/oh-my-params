@@ -343,24 +343,12 @@
   const dsum = (s) => (s.diff ? s.diff.add + s.diff.chg + s.diff.del : 0);
   const navSheets = () => (changedOnly() ? display.filter((s) => dsum(s) > 0) : display);
   const dfx = (s) => (s.diff && dsum(s) ? `<span class="dfx">${s.diff.add ? `<span class="a">+${s.diff.add}</span>` : ""}${s.diff.chg ? `<span class="c">~${s.diff.chg}</span>` : ""}${s.diff.del ? `<span class="r">−${s.diff.del}</span>` : ""}</span>` : "");
-  function tabsOf() {
-    const m = new Map();
-    for (const s of navSheets()) {
-      if (!m.has(s.tab)) m.set(s.tab, { id: s.tab, label: s.tabLabel, groups: new Map(), n: 0 });
-      const t = m.get(s.tab); t.n++;
-      if (!t.groups.has(s.group)) t.groups.set(s.group, { id: s.group, label: s.groupLabel, n: 0 });
-      t.groups.get(s.group).n++;
-    }
-    return m;
-  }
   function renderNav() {
-    const tabs = tabsOf();
     const order = (OVERRIDES.tabs || []).map((t) => ({ id: t.id, label: t.label })).concat([{ id: "other", label: "Other" }]);
-    if (!tabs.has(view.tab)) view.tab = (order.find((t) => tabs.has(t.id)) || { id: "tenant" }).id;
-    const t = tabs.get(view.tab);
-    if (t && view.group && !t.groups.has(view.group)) view.group = "";
-    const visible = navSheets().filter((s) => s.tab === view.tab && (!view.group || s.group === view.group));
-    if (!visible.some((s) => s.id === view.sheet)) view.sheet = visible.length ? visible[0].id : "";
+    // 選んでいたものが無くなっていたら選び直す（判断は view.js）
+    const nav = Vw.settleView(view, navSheets(), order.map((o) => o.id));
+    Object.assign(view, { tab: nav.tab, group: nav.group, sheet: nav.sheet });
+    const { tabs, visible } = nav, t = tabs.get(view.tab);
     store.set("view", view);
     $("tabsbar").innerHTML = order.filter((o) => o.id !== "other" || tabs.has("other")).map((o) =>
       `<button data-tabid="${o.id}" class="${o.id === view.tab ? "on" : ""}" ${tabs.has(o.id) ? "" : "disabled"}>${esc(o.label)}<b>${tabs.has(o.id) ? tabs.get(o.id).n : 0}</b></button>`).join("");
@@ -441,35 +429,26 @@
   // 列 j が参照（model.references() の from）なら、その参照先のパス。シートごとに一度だけ作る
   const refColsCache = new WeakMap();
   function refColsOf(s) {
-    if (refColsCache.has(s)) return refColsCache.get(s);
-    const m = new Map();
-    if (s && s.kind === "list" && model) {
-      const refs = new Map(model.references().map((r) => [r.from, r]));
-      s.columns.forEach((c, j) => { if (!c.ctx) { const r = refs.get(`${s.path}.${c.h}`); if (r) m.set(j, [].concat(r.to)); } });
-    }
-    refColsCache.set(s, m);
-    return m;
+    if (!refColsCache.has(s)) refColsCache.set(s, Vw.refColumns(s, model));
+    return refColsCache.get(s);
   }
   // 値（複数は改行区切り）を、参照先へ移るリンクにする
   const refLinks = (to, v, tenant) => String(v).split("\n").map((x) => (x === "" ? "" : `<a class="ref" data-goto="${esc(to.join("|"))}" data-name="${esc(x)}" data-tenant="${esc(tenant || "")}">${esc(x)}</a>`)).join("\n");
   /** 参照先の行へ移る。paths は候補のシート（| 区切り）。テナント内の参照は、同じテナントを先に、無ければ common を探す */
   function gotoObject(paths, name, tenant) {
-    for (const t of tenant ? [tenant, "common", ""] : [""]) {
-      for (const id of String(paths).split("|")) {
-        const s = sheetById.get(id); if (!s) continue;
-        const idx = s.rows.findIndex((r) => { const o = rowObject(s, r); return o.name === name && (!t || o.tenant === t || s.path === "tenants"); });
-        if (idx < 0) continue;
-        view.tab = s.tab; view.group = ""; view.sheet = s.id; $("filter").value = filterText = ""; colFilt = null;
-        refSel = { sheet: s.id, row: idx };
-        renderNav(); renderSheet(); renderRefPanel();
-        let tries = 0;
-        const find = () => { const tr = $("out").querySelector(`tr[data-row="${idx}"]`); if (tr) { tr.scrollIntoView({ block: "center" }); renderSheetSel(); } else if (tries++ < 60) requestAnimationFrame(find); };
-        find();
-        return true;
-      }
+    const hit = Vw.findObject(sheetById, paths, name, tenant);
+    if (!hit) {
+      toast(T("参照先「{name}」は読み込んだ YAML にありません（APIC の既定のポリシーなど）", { name }));
+      return false;
     }
-    toast(T("参照先「{name}」は読み込んだ YAML にありません（APIC の既定のポリシーなど）", { name }));
-    return false;
+    const s = hit.sheet, idx = hit.row;
+    view.tab = s.tab; view.group = ""; view.sheet = s.id; $("filter").value = filterText = ""; colFilt = null;
+    refSel = { sheet: s.id, row: idx };
+    renderNav(); renderSheet(); renderRefPanel();
+    let tries = 0;
+    const find = () => { const tr = $("out").querySelector(`tr[data-row="${idx}"]`); if (tr) { tr.scrollIntoView({ block: "center" }); renderSheetSel(); } else if (tries++ < 60) requestAnimationFrame(find); };
+    find();
+    return true;
   }
 
   // ---------- 列の絞り込み（Excel のオートフィルタと同じ形）：見出しの ▼ から値を選ぶ ----------
@@ -640,10 +619,7 @@
 
   // ---------- 行の詳細：参照先と影響範囲（この行を参照しているもの） ----------
   let refSel = null; // { sheet, row }
-  function rowObject(s, r) {
-    const parts = String(r.rid || "").split("\u001f");
-    return { path: s.path, name: parts[parts.length - 1], tenant: s.path.startsWith("tenants") ? parts[0] : "" };
-  }
+  const rowObject = Vw.rowObject;
   function renderRefPanel() {
     const p = $("refPanel");
     const s = display.find((x) => x.id === (refSel && refSel.sheet));
