@@ -20,8 +20,13 @@ Status: Approved
 `catalog/overrides.yaml` の `secrets` を次のように変えます。画面の伏せ字（`src/model.js` の `isSecret`）と公開前の検査（`tests/check_public.py`）は、同じ判定を使います。
 
 - 属性名の一部に当たっていたパターン（`auth_key`、`private_key`、`privacy_key`、`authorization_key`）を、属性名の終わりに当たる形（`(^|_)auth_key$` など）にします。これで `auth_key_id`（鍵の番号）は伏せなくなります。
-- 新しく `except`（秘密ではない属性名の一覧）を置き、`ssh_public_key`（公開鍵）を入れます。`(^|_)key$` に当たりますが、秘密ではないためです。
-- 2026-12-07 時点で、nac-aci 2.1.0 のカタログで伏せている属性は次のとおりです：`auth_key`、`auth_key_id`、`authorization_key`、`bgp_password`、`communities`、`community`、`config_passphrase`、`hash_key`、`key`、`monitoring_password`、`name`（SNMP のコミュニティ名など、パスで指定したもの）、`password`、`pre_shared_key`、`privacy_key`、`private_key`、`registration_token`、`ssh_passphrase`、`ssh_private_key`、`ssh_public_key`。この変更で、`auth_key_id` と `ssh_public_key` だけが外れます。`hash_key` と `key` は、何に使うか確かめきれないので、伏せたままにします。
+- 新しく `except`（秘密ではないものの一覧）を置きます。属性名（どのパスでも秘密ではない）と、属性のパス（そのパスでだけ秘密ではない）の両方を書けます。
+  - 属性名：`ssh_public_key`（公開鍵）、`hash_key`（ポートチャネルの負荷分散のハッシュの種類。選べる値は `src-ip`、`dst-ip`、`l4-src-port`、`l4-dst-port`）
+  - パス：タグの名前の `key`（`tenants.application_profiles.endpoint_groups.tag_annotations.key`、`tenants.application_profiles.useg_endpoint_groups.tag_annotations.key`、`tenants.l3outs.external_endpoint_groups.tag_annotations.key`、`tenants.application_profiles.endpoint_security_groups.tag_selectors.key`）
+  - ほかの `key`（MCP、RADIUS、TACACS+、NTP の鍵、BFD と HSRP の認証）は秘密の鍵なので、伏せたままにします
+- `except` の名前とパスは、最新のカタログに実在することを試験で確かめます。
+- パターンは、画面でも公開前の検査でも、大文字と小文字を区別せずに当てます（今は画面だけが区別しない）。
+- 2026-12-07 時点で、nac-aci 2.1.0 のカタログで伏せている属性は次のとおりです：`auth_key`、`auth_key_id`、`authorization_key`、`bgp_password`、`communities`、`community`、`config_passphrase`、`hash_key`、`key`、`monitoring_password`、`name`（SNMP のコミュニティ名など、パスで指定したもの）、`password`、`pre_shared_key`、`privacy_key`、`private_key`、`registration_token`、`ssh_passphrase`、`ssh_private_key`、`ssh_public_key`。この変更で外れるのは、`auth_key_id`、`ssh_public_key`、`hash_key`、タグの名前の `key` です。
 
 ### 漏れを見張る試験（AC-5-3）
 
@@ -50,6 +55,6 @@ Status: Approved
 | --- | --- | --- | --- |
 | E1 | ExcelJS は、JavaScript の文字列の値を、`=` で始まっても文字列のセルとして書く | 単体試験（書き出して読み戻す） | 未確認 |
 | E2 | Excel は、文字列のセルの中身を数式として計算しない | 人間が、書き出した Excel を Excel で開く | 未確認 |
-| E3 | `hash_key` と `key` は秘密の値でありうる（伏せたままにしてよい） | nac-aci のソースで使い道を読む | 未確認 |
+| E3 | `hash_key` とタグの `key` は秘密ではなく、ほかの `key` は秘密の鍵である | nac-aci のソースで使い道を読む | 確認済み（2026-12-07、nac-aci の main。`modules/terraform-aci-port-channel-policy/variables.tf` の `hash_key` は選べる値が `src-ip` などのハッシュの種類。`aci_tenants.tf` と `modules/terraform-aci-endpoint-group/variables.tf` で、`tag_annotations` は `{ key, value }` のタグで、`key` は 64 文字までの名前） |
 | E4 | 外部との通信は、上に挙げた API と書き方でしか起きない（ブラウザの機能として） | MDN などの資料と照らし合わせる | 未確認 |
 | E5 | 同梱の ExcelJS は、Node.js で、書き出したブックを読み戻せる（`xlsx.load`） | 単体試験 | 未確認 |
