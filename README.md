@@ -8,7 +8,7 @@ and a two-line diff can change ports in another tenant. Oh My Params turns the Y
 engineer expects to read — parameter sheets, a logical diagram, a guide to where things live — and shows
 what a change will do before `terraform apply`.
 
-**[Try the demo](https://OWNER.github.io/oh-my-params/?demo=compare&lang=en)** — runs in your browser with invented sample data. ·
+**[Try the demo](https://syd-atuy.github.io/oh-my-params/?demo=compare&lang=en)** — runs in your browser with invented sample data. ·
 [日本語の説明はこちら（README.ja.md）](README.ja.md)
 
 ![Parameter sheets with the provenance of a value](docs/images/sheets.png)
@@ -94,7 +94,7 @@ Without data, an invented sample is used.
 ## Quick start
 
 1. Download `oh-my-params.html` from [Releases](../../releases) and open it in Chrome or Edge
-   (or use the [demo page](https://OWNER.github.io/oh-my-params/)). Click **Load sample data** to try it without your own data.
+   (or use the [demo page](https://syd-atuy.github.io/oh-my-params/)). Click **Load sample data** to try it without your own data.
 2. Drop your `*.nac.yaml` files, or the whole data folder, on the left pane.
    Files are merged top to bottom (later files win), folders in path order — as NaC does.
 3. Browse the sheets under **Tenant** / **Fabric**, look at **確認事項** (checks), **論理構成図** (diagram) and **ガイド** (guide).
@@ -115,7 +115,7 @@ Demo links: `?demo` loads the sample data, `?demo=compare` also the planned samp
 Node.js 18 or later. No `npm install`.
 
 ```sh
-git clone https://github.com/OWNER/oh-my-params && cd oh-my-params
+git clone https://github.com/SYD-ATUY/oh-my-params && cd oh-my-params
 
 node bin/omp.js build data/ -o params.xlsx                 # Excel (without diagrams)
 node bin/omp.js check data/ --fail-on error                # exit 1 when there are errors
