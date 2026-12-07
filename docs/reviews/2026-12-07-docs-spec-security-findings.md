@@ -1,8 +1,8 @@
-Status: Approved
+Status: In Review
 
 # docs/spec-security-findings
 
-- 承認の対象：`3b99b2b`（`docs/spec-security-findings`）
+- 承認の対象：`71e76bb`（`docs/spec-security-findings`。`3b99b2b` と `71e76bb` の 2 コミット。`3b99b2b` への承認は、`71e76bb` が入ったため無効）
 - 変更の区分：重要（理由：CI と配布の仕組み、YAML の読み込み（値の決め方）、開発上の取り決め `PROJECT.md` にかかわる。`PROJECT.md` 7 節）
 - きっかけ：2026-12-07 のレビューの指摘 3 件（`main` の保護、Dependabot、`ci.yml` の権限）と、その調査で見つけた `vendor/js-yaml.min.js` の既知の脆弱性
 
@@ -301,4 +301,159 @@ index 0000000..633a773
 +| # | タスク | 受け入れ基準 | 依存 |
 +| --- | --- | --- | --- |
 +| 1 | マージキーの連鎖の試験を先に書き、`vendor/js-yaml.min.js` と `vendor/js-yaml.LICENSE` を 4.3.3 にし、`NOTICE` の版を直す | AC-4-1〜AC-4-3 | なし |
+```
+
+## 更新（2026-12-07、`71e76bb`）
+
+承認の後、タスクに入ったところで、承認された js-yaml の spec のままでは問題が 2 つあると分かったため、spec の変更を足しました（`AGENTS.md` 2.3）。js-yaml の同梱は、この変更が承認されるまで止めています。
+
+1. 4.3.3 の最小化したファイルには、4.1.0 にあった版と MIT ライセンスの表記（`/*! js-yaml ... @license MIT */`）がない。そのまま入れると、配布する HTML から js-yaml のライセンスの表記が消える。また、最後に存在しない `.map` への参照がある。→ 表記を加え、参照を除く（AC-4-1 に追記、spec）
+2. 4.3.0 から、マージキーで取り込むキーの総数に既定で 10000 の上限がある。2026-12-07 に手元で試したところ、20 個のキーのテンプレートを 499 個の要素に取り込むだけで拒まれた。NaC（Terraform）にはない制限で、規模の大きい利用者のデータが読めなくなる。公式の例は `<<` を使っていないので、smoke test では見つからない。→ `nac.js` で上限を 1,000,000 にする（AC-4-4 を追加、spec の前提 D5）。1,000,000 では、正当なデータ（計 10 万キー）が 67ms で読め、攻撃の連鎖（長さ 2000〜20000）は 300ms 以内に誤りで止まった
+
+改めて承認していただく事項：
+
+4. 要件の AC-4-1 の追記と AC-4-4 の追加。`docs/requirements.md` の `Status:` を人間が `Approved` に書き換える
+5. `docs/specs/js-yaml-update/` の 4 ファイルの変更。`Status:` を人間が `Approved` に書き換える
+6. この記録の承認（事項 1〜3 も、承認の対象が変わったので改めて）
+
+`PROJECT.md` の `Status:` は、まだ `In Review` のまま（事項 3）。
+
+### 更新の確認方法と結果
+
+- npm の js-yaml の 4.3.3 の tarball を取り、完全性のハッシュが一致することを確かめた。`dist/js-yaml.min.js` に版とライセンスの表記がないこと、最後に `sourceMappingURL` があることを確かめた
+- `nac.js` の `parseYaml` を通して、マージキーの連鎖を 4.1.0 と 4.3.3 で比べた（4.1.0：長さ 500・1000・2000 で 53・194・912ms で読み込む。4.3.3：30ms 以内に誤り）
+- `npm test`（終了コード 0）、`python3 build.py`：成功
+
+### 更新の差分の全文
+
+```diff
+diff --git a/docs/requirements.md b/docs/requirements.md
+index 7258c9c..42f80cf 100644
+--- a/docs/requirements.md
++++ b/docs/requirements.md
+@@ -1,4 +1,4 @@
+-Status: Approved
++Status: In Review
+ 
+ # 要件
+ 
+@@ -90,9 +90,10 @@ GitHub Actions は、Node.js 20 で動くアクションの廃止を進めてい
+ 
+ ### 受け入れ基準
+ 
+-- AC-4-1：`vendor/js-yaml.min.js` を、上の既知の脆弱性が直った 4.x の版（4.3.3）にする。ファイルは npm の公開されたパッケージから取り、npm が示す完全性のハッシュと一致することを確かめる。
++- AC-4-1：`vendor/js-yaml.min.js` を、上の既知の脆弱性が直った 4.x の版（4.3.3）にする。ファイルは npm の公開されたパッケージから取り、npm が示す完全性のハッシュと一致することを確かめる。配布する HTML に js-yaml の版と MIT ライセンスの表記が残るよう、ファイルの先頭にその表記を加える（4.3.3 の最小化したファイルには表記がない）。
+ - AC-4-2：YAML の読み方を変えない。今の試験（タグ、core schema、マージキーとアンカー、構文の誤りの行、値の出どころ）と、公式の nac-aci の例の smoke test が、そのまま通る。
+ - AC-4-3：`NOTICE` の版の表記を新しい版にする。
++- AC-4-4：マージキー（`<<`）で大量に取り込む正当なデータ（取り込むキーが計 10 万個）も、今と同じく読める。4.3.0 から、取り込むキーの総数に既定で 10000 の上限があり、NaC（Terraform）にはない制限なので、上限を引き上げる。攻撃のための連鎖は、引き上げた上限でも、1 秒以内に誤りとして止める。
+ 
+ ### 対象外
+ 
+diff --git a/docs/specs/js-yaml-update/e2e.feature b/docs/specs/js-yaml-update/e2e.feature
+index 9092226..5d69980 100644
+--- a/docs/specs/js-yaml-update/e2e.feature
++++ b/docs/specs/js-yaml-update/e2e.feature
+@@ -1,14 +1,14 @@
+-# Status: Approved
++# Status: In Review
+ # language: ja
+ # 注記の形（PROJECT.md 8 節の案）：@AC-<節>-<番号> のタグと、直前の行の "# test:" または "# manual:"
+ 
+ 機能: 同梱の js-yaml の既知の脆弱性を直す
+ 
+-  # manual: npm のパッケージの完全性のハッシュを確かめ、vendor/js-yaml.min.js の先頭の版の表記が 4.3.3 であることを確かめる
++  # manual: npm のパッケージの完全性のハッシュを確かめ、vendor/js-yaml.min.js が、先頭の表記の 1 行と、除いた source map の行のほかは npm の dist/js-yaml.min.js と同じであること、先頭の表記が 4.3.3 であることを確かめる
+   @AC-4-1 @AC-4-3
+   シナリオ: 修正版を同梱する
+     もし js-yaml を 4.3.3 にする
+-    ならば vendor/js-yaml.min.js は npm の js-yaml の 4.3.3 の dist/js-yaml.min.js と同じである
++    ならば vendor/js-yaml.min.js は、先頭の版とライセンスの表記と、除いた source map の行のほかは、npm の js-yaml の 4.3.3 の dist/js-yaml.min.js と同じである
+     かつ NOTICE の版の表記は 4.3.3 である
+ 
+   # test: tests/run.js（"yaml:" で始まる試験と "provenance:" の試験を含む全体）と tests/smoke.js
+@@ -17,9 +17,16 @@
+     もし js-yaml を 4.3.3 にする
+     ならば 今の単体試験と、公式の nac-aci の例の smoke test がすべて通る
+ 
++  # test: tests/run.js "yaml: large legitimate merges load"（タスクで加える）
++  @AC-4-4
++  シナリオ: 正当な大きい取り込みは読める
++    前提 20 個のキーのテンプレートを、5000 個の要素が << で取り込む YAML がある
++    もし その YAML を読む
++    ならば 読み込みは成功し、すべての要素にテンプレートのキーがある
++
+   # test: tests/run.js "yaml: very deep merge chains are rejected instead of hanging"（タスクで加える）
+   @AC-4-1
+   シナリオ: マージキーの連鎖で止まらない
+     前提 マージキーを大量に連ねた YAML がある
+     もし その YAML を読む
+-    ならば 読み込みは、長く止まらずに、誤りとして終わる
++    ならば 読み込みは、1 秒以内に誤りとして終わる
+diff --git a/docs/specs/js-yaml-update/plan.md b/docs/specs/js-yaml-update/plan.md
+index 9df5718..b788a71 100644
+--- a/docs/specs/js-yaml-update/plan.md
++++ b/docs/specs/js-yaml-update/plan.md
+@@ -1,9 +1,12 @@
+-Status: Approved
++Status: In Review
+ 
+ # 同梱の js-yaml の既知の脆弱性を直す：実装の方針
+ 
+-- `npm pack` で js-yaml の 4.3.3 を取るか、レジストリの tarball を直接取り、`sha512` の完全性のハッシュを確かめてから `dist/js-yaml.min.js` と `LICENSE` を取り出します。npm の依存は足しません（`vendor/` に置くだけ）。
+-- 試験を先に書きます：マージキーを大量に連ねた YAML が、4.1.0 では長く止まる（または非常に遅い）ことと、4.3.3 では誤りとして早く終わることを確かめる試験を `tests/run.js` に加えます。時間を測る試験は不安定になりやすいので、上限は十分に大きく取り（数秒）、4.3.3 が誤り（`maxTotalMergeKeys` などの上限）で終わることを主に確かめます。
++- `npm pack` で js-yaml の 4.3.3 を取るか、レジストリの tarball を直接取り、`sha512` の完全性のハッシュを確かめてから `dist/js-yaml.min.js` と `LICENSE` を取り出します。先頭に版とライセンスの表記を加え、source map の行を除きます（spec）。npm の依存は足しません（`vendor/` に置くだけ）。
++- 試験を先に書きます（どちらも `nac.js` の `parseYaml` を通す）：
++  - マージキーの連鎖（長さ 5000）が、誤りとして 1 秒以内に終わること。4.1.0 は誤りにならずに読み込む（長さに対して二乗で遅くなる。2026-12-07 に、長さ 2000 で 912ms）ので、この試験は 4.1.0 では失敗する
++  - 正当な大きい取り込み（20 個のキー × 5000 個）が読めること。4.3.3 の既定の上限では失敗し、`maxTotalMergeKeys` を渡すと通る
++  - 時間を測る試験は不安定になりやすいので、上限は十分に大きく取り（1 秒）、誤りで終わることを主に確かめます
+ - 変更の区分：重要（`PROJECT.md` 7 節「値の決め方」。YAML の読み込みは `nac.js` を通じて値の決め方の土台になる）。
+ 
+ ## 失敗経路
+diff --git a/docs/specs/js-yaml-update/spec.md b/docs/specs/js-yaml-update/spec.md
+index e42993a..e4b6baf 100644
+--- a/docs/specs/js-yaml-update/spec.md
++++ b/docs/specs/js-yaml-update/spec.md
+@@ -1,4 +1,4 @@
+-Status: Approved
++Status: In Review
+ 
+ # 同梱の js-yaml の既知の脆弱性を直す
+ 
+@@ -6,10 +6,14 @@ Status: Approved
+ 
+ ## 振る舞い
+ 
+-`vendor/js-yaml.min.js` を 4.1.0 から 4.3.3 にします。YAML の読み方は変えません。画面と生成物は変わらないので、モックはありません。
++`vendor/js-yaml.min.js` を 4.1.0 から 4.3.3 にします。YAML の読み方は変えません。画面と生成物は変わらないので、モックはありません。要件：AC-4-1〜AC-4-4。
+ 
+ - 取り元：npm の `js-yaml の 4.3.3` のパッケージ（`https://registry.npmjs.org/js-yaml/-/js-yaml-4.3.3.tgz`）の `dist/js-yaml.min.js`。npm が示す完全性のハッシュ（`sha512-Ba8qCsNXxvfnGJyExbqwstn5IFwq8XC2HkzWmJasttDy0B+wDPhZ6CfwcSpSUcgjChic8VBPQG0yumFhofT0rQ==`）と、取ったパッケージが一致することを確かめます。
+-- `vendor/js-yaml.LICENSE` は、パッケージの `LICENSE` と同じ内容にします。
++- 同梱するファイルは、パッケージの `dist/js-yaml.min.js` に、次の 2 つだけを加えたものです。それ以外は npm のファイルと同じであることを確かめます。
++  - 先頭に `/*! js-yaml 4.3.3 https://github.com/nodeca/js-yaml @license MIT */` の 1 行を加える。4.1.0 の最小化したファイルには、この形の表記がありました。4.3.3 にはないため、そのまま入れると、配布する HTML 1 ファイルから js-yaml の版とライセンスの表記が消えます
++  - 最後の `//# sourceMappingURL=js-yaml.min.js.map` の行を除く。`.map` は同梱しないので、開発者ツールが存在しないファイルを取りに行くのを避けます
++- `vendor/js-yaml.LICENSE` は、パッケージの `LICENSE` と同じ内容にします（2026-12-07 に、今のものと同じことを確かめた）。
++- `src/nac.js` の読み込み（`loadAll`）に、`maxTotalMergeKeys: 1000000` を渡します（AC-4-4）。値は名前の付いた定数にし、理由をコメントに書きます。
+ - `NOTICE` の `js-yaml 4.1.0` を `js-yaml 4.3.3` にします。
+ 
+ ## 前提と確かめ方
+@@ -19,4 +23,5 @@ Status: Approved
+ | D1 | 4.3.3 の UMD の最小化したファイルは、今と同じく、ブラウザ（`window.jsyaml`）と Node.js（`require`）の両方で読める | 単体試験（`tests/run.js` は Node.js で読む）。ビルドした HTML をブラウザで開く | 未確認 |
+ | D2 | `nac.js` が使う `CORE_SCHEMA.extend`、`Type`、`types.merge`、`loadAll` の `listener` の選択肢は、4.3.3 でも同じに動く | 単体試験（タグ、core schema、マージキー、構文の誤りの行、値の出どころの試験） | 未確認 |
+ | D3 | 4.2.0 からの変更（アンダースコアを含む数字を文字列として読む、入れ子の深さ 100・マージキーの総数 10000・マージの並びの長さ 100 の上限、内容の字下げのない最上位のブロックスカラーを拒む）は、普通の NaC のデータに影響しない | 単体試験と、公式の nac-aci の例の smoke test。`tests/fixtures/` にアンダースコアを含む数字がないことを確かめる | 未確認 |
++| D5 | 上限を 1,000,000 にすると、正当なデータ（20 個のキーを 5000 個に取り込む。計 10 万個）は読め、攻撃の連鎖（長さ 2000〜20000）は 1 秒以内に誤りで止まる | 単体試験。2026-12-07 に手元で測った（正当なデータ 67ms で読めた。連鎖は 300ms 以内に止まった。既定の 10000 では、20 個のキーを 499 個に取り込むだけで拒まれた） | 一部確認（2026-12-07、手元で測った。単体試験はタスクで加える） |
+ | D4 | 4.3.3 で、GHSA-2883-xcg3-v3hh、GHSA-5p4m-2wfm-xmqj、GHSA-52cp-r559-cp3m は直っている | GitHub Advisory Database の影響する版の範囲（どれも 4.3.2 未満）と、js-yaml の変更履歴 | 一部確認（2026-12-07、範囲と変更履歴を読んだ。攻撃の YAML では試していない） |
+diff --git a/docs/specs/js-yaml-update/tasks.md b/docs/specs/js-yaml-update/tasks.md
+index 7cc9a8d..0ca8736 100644
+--- a/docs/specs/js-yaml-update/tasks.md
++++ b/docs/specs/js-yaml-update/tasks.md
+@@ -1,7 +1,7 @@
+-Status: Approved
++Status: In Review
+ 
+ # 同梱の js-yaml の既知の脆弱性を直す：タスク
+ 
+ | # | タスク | 受け入れ基準 | 依存 |
+ | --- | --- | --- | --- |
+-| 1 | マージキーの連鎖の試験を先に書き、`vendor/js-yaml.min.js` と `vendor/js-yaml.LICENSE` を 4.3.3 にし、`NOTICE` の版を直す | AC-4-1〜AC-4-3 | なし |
++| 1 | マージキーの連鎖と正当な大きい取り込みの試験を先に書き、`vendor/js-yaml.min.js`（表記を加え、source map の行を除く）と `vendor/js-yaml.LICENSE` を 4.3.3 にし、`src/nac.js` で `maxTotalMergeKeys` を引き上げ、`NOTICE` の版を直す | AC-4-1〜AC-4-4 | なし |
 ```
