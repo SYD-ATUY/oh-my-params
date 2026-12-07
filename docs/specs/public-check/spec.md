@@ -68,10 +68,10 @@ Status: Approved
 | # | 前提 | 確かめ方 | 状態 |
 | --- | --- | --- | --- |
 | A1 | GitHub Actions の secret は、fork からの pull request のワークフローには渡らない | CI（GitHub のドキュメントと、fork からの pull request での実行） | 未確認 |
-| A2 | GitHub の secret は、複数行の値を持ち、環境変数でそのまま渡せる | CI | 未確認 |
-| A3 | `actions/checkout` で `fetch-depth: 0` にすると、すべてのブランチとタグの履歴が取得され、`git rev-list --all` でたどれる | CI | 未確認 |
-| A4 | GitHub Actions のログは、secret の値と完全に一致する文字列を伏せるが、それだけに頼らない（出力に禁止語を出さないことで守る） | 単体試験（AC-1-10 の試験） | 未確認 |
-| A5 | PNG のテキストのメタデータは、`tEXt`・`zTXt`・`iTXt`・`eXIf` のチャンクだけに入る（PNG 仕様 第 3 版） | 単体試験（チャンクを入れた PNG を作って検査する） | 未確認 |
-| A6 | PyYAML の `compose` は、`!env` / `!vault` のタグとマージキー（`<<`）を含む NaC のデータを、タグを解決せずに読める | 単体試験（`tests/fixtures/` のすべての YAML を読む） | 未確認 |
+| A2 | GitHub の secret は、複数行の値を持ち、環境変数でそのまま渡せる | CI | 一部確認（2026-12-07、CI の実行 `47728476403`、コミット `c30a98f`）。secret から禁止語が 1 つ以上届いた（`--require-denylist` が終了コード 2 にならなかった）。複数行のすべてが届いたかは、出力に語を出さないため確かめていない |
+| A3 | `actions/checkout` で `fetch-depth: 0` にすると、すべてのブランチとタグの履歴が取得され、`git rev-list --all` でたどれる | CI | 一部確認（2026-12-07、CI の実行 `47728476403`、コミット `c30a98f`）。GitHub にある `main` の 92 コミットがすべて検査された。リポジトリにはブランチが 1 つしかなく、タグもないため、複数のブランチとタグの場合は確かめていない |
+| A4 | GitHub Actions のログは、secret の値と完全に一致する文字列を伏せるが、それだけに頼らない（出力に禁止語を出さないことで守る） | 単体試験（AC-1-10 の試験） | 一部確認（2026-12-06、単体試験 `test_denylist_from_env`、`test_private_key_and_tokens`）。出力に禁止語とトークンを出さないことは確かめた。GitHub のログの伏せ字そのものは確かめていない |
+| A5 | PNG のテキストのメタデータは、`tEXt`・`zTXt`・`iTXt`・`eXIf` のチャンクだけに入る（PNG 仕様 第 3 版） | 単体試験（チャンクを入れた PNG を作って検査する） | 一部確認（2026-12-06、単体試験 `test_png_metadata`）。`tEXt` と `eXIf` を入れた PNG で検出できることを確かめた。`zTXt`・`iTXt` の検出と、ほかのチャンクにテキストが入らないことは確かめていない |
+| A6 | PyYAML の `compose` は、`!env` / `!vault` のタグとマージキー（`<<`）を含む NaC のデータを、タグを解決せずに読める | 単体試験（`tests/fixtures/` のすべての YAML を読む） | 確認済み（2026-12-06、単体試験 `test_fixtures_have_no_findings`、`test_secret_allowed_forms`、`test_secret_through_merge_key`） |
 
 確かめ方の「CI」は、`PROJECT.md` 3 節の区分に加える提案です（`docs/project-md` のレビューで扱う）。
