@@ -86,6 +86,11 @@ extra_attrs: {}
 # Attributes read by the module from a re-shaped list, not from the data model.
 ignore_attrs:
   interface_policies.nodes: [name, role]
+  # nac-aci reads pod_id; pod is only the key of its default (default_inherited.default_key below)
+  tenants.l3outs.nodes: [pod]
+  tenants.l3outs.nodes.interfaces: [pod]
+  tenants.l3outs.node_profiles.nodes: [pod]
+  tenants.l3outs.node_profiles.interface_profiles.interfaces: [pod]
 
 # Values shown masked unless the user turns masking off. Matched against the
 # attribute name (regex, case-insensitive) and against full paths.
@@ -166,12 +171,12 @@ default_conditions:
 
 # A value from another object comes before the default (kind 2). The text says which; it is translated in
 # src/i18n-en.js. default_key: the default is read from another key of defaults.yaml (the L3Out pod_id
-# default is under pod).
+# default is under pod). since: not marked with an older catalog (nac-aci 2.0.0 used the VMM default as it is).
 default_inherited:
   fabric_policies.vmware_vmm_domains:
-    allocation: 参照する VLAN プールの allocation
+    allocation: { from: 参照する VLAN プールの allocation, since: 2.1.0 }
   fabric_policies.nutanix_vmm_domains:
-    allocation: 参照する VLAN プールの allocation
+    allocation: { from: 参照する VLAN プールの allocation, since: 2.1.0 }
   tenants.l3outs.nodes:
     pod_id: { from: 同じ ID のノードの pod, default_key: pod }
   tenants.l3outs.node_profiles.nodes:

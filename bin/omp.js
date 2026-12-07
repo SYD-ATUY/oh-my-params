@@ -176,7 +176,7 @@ async function writeXlsx(file, r, model, notice, extra) {
   const wb = X.buildWorkbook(ExcelJS, Object.assign({
     doc: { font: "Meiryo UI", version: "1.0" }, revisions: [["1.0", today, T("初版作成"), ""]],
     sheets: r.sheets.filter((s) => s.rows.length), checks: r.checks, includeChecks: true,
-    legend: T("YAML で省略された項目。nac-aci モジュールの既定値を表示しています。"), legendUser: T("YAML で省略された項目。defaults.nac.yaml の値を表示しています。"), diagrams: [],
+    legend: T("YAML で省略された項目。nac-aci モジュールの既定値を表示しています。"), legendUser: T("YAML で省略された項目。defaults.nac.yaml の値を表示しています。"), legendInherited: T("YAML で省略された項目。別の要素の値（VLAN プールやノードの値など）が先に使われることがあります。"), diagrams: [],
     protect: !r.opts["--no-protect"],
     meta: { tool: `Oh My Params ${VERSION}`, catalog: model.version, defaultsNotice: notice, generated: stamp(), source: digest(r.files) },
   }, extra || {}));

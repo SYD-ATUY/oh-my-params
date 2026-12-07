@@ -13,6 +13,7 @@
   const CHUNK_ROWS = 400;
   const LEGEND = () => T("YAML で省略された項目。nac-aci モジュールの既定値を表示しています。");
   const LEGEND_USER = () => T("YAML で省略された項目。defaults.nac.yaml の値を表示しています。");
+  const LEGEND_INHERITED = () => T("YAML で省略された項目。別の要素の値（VLAN プールやノードの値など）が先に使われることがあります。");
 
   const store = {
     get(k, f) { try { const v = localStorage.getItem("nacs-" + k); return v === null ? f : JSON.parse(v); } catch (e) { return f; } },
@@ -578,19 +579,21 @@
       (errSrc.length ? "\n" + T("構文エラーのファイルを除外しています（{files}）", { files: I.list(errSrc.map((x) => x.name)) }) : "") + (notes.length ? "\n" + notes.join("\n") : "");
     const kind = errSrc.length ? "err" : "ok";
     // defaults.nac.yaml の値が無ければ、青みの灰色の凡例は出さない
-    const userLegend = sheets.some((x) => x.rows.some((r) => r.some((c) => c.d && c.src === "user")));
+    const userLegend = sheets.some((x) => x.rows.some((r) => r.some((c) => c.d && c.src === "user" && !c.inh && !c.cond)));
+    const inhLegend = sheets.some((x) => x.rows.some((r) => r.some((c) => c.d && (c.inh || c.cond))));
     const legend = () => st.insertAdjacentHTML("beforeend", `<span class="legend"><i>${T("灰色斜体")}</i> ＝ ${T("モジュールの既定値")}` +
       (userLegend ? `   <i class="u">${T("青みの灰色斜体")}</i> ＝ ${T("defaults.nac.yaml の値")}` : "") +
+      (inhLegend ? `   <i class="i">${T("琥珀色斜体")}</i> ＝ ${T("別の要素の値が先に使われることがある既定値")}` : "") +
       (s.diff ? `   <span class="la">■ ${T("追加")}</span> <span class="lc">■ ${T("変更（上：変更前・下：変更後）")}</span> <span class="lr">■ ${T("削除")}</span>` : "") + "</span>");
     const refCols = refColsOf(s);
     const td = (c, row, j) => {
       if (c.child) return childTd(c, row);
-      const cls = [c.d ? "d" : "", c.d && c.src === "user" ? "u" : "", c.k ? "k" : "", c.s ? "s" : "", c.t ? "t" : "", c.prev !== undefined ? "chg" : ""].filter(Boolean).join(" ");
+      const cls = [c.d ? "d" : "", c.d && (c.inh || c.cond) ? "i" : c.d && c.src === "user" ? "u" : "", c.k ? "k" : "", c.s ? "s" : "", c.t ? "t" : "", c.prev !== undefined ? "chg" : ""].filter(Boolean).join(" ");
       let v = c.child ? `<a class="child" data-child="${esc(c.child)}">${esc(c.v)}</a>` : refCols.has(j) && !c.d && !c.s && !c.t ? refLinks(refCols.get(j), c.v, rowObject(s, row).tenant) : esc(c.v);
       // 変更したセル：変更前（取り消し線）と変更後を並べる
       if (c.prev !== undefined) v = `<span class="was">${c.prev === "" ? T("（なし）") : esc(c.prev)}</span><span class="now">${c.v === "" ? T("（なし）") : v}</span>`;
       const tip = c.prev !== undefined ? ` title="${esc(T("変更前：{a}\n変更後：{b}", { a: c.prev === "" ? T("（なし）") : c.prev, b: c.v === "" ? T("（なし）") : c.v }))}"`
-        : c.d && c.src === "user" ? ` title="${esc(T("既定値：defaults.nac.yaml"))}"` : "";
+        : c.d && (c.src === "user" || c.inh || c.cond) ? ` title="${esc([c.src === "user" ? T("既定値：defaults.nac.yaml") : ""].concat(defaultCautions(c)).filter(Boolean).join("\n"))}"` : "";
       return `<td${cls ? ` class="${cls}"` : ""}${tip}>${v}</td>`;
     };
     let i = 0;
@@ -689,6 +692,10 @@
       <div class="none">${esc(T("参照の表（catalog/overrides.yaml）にある関係と、名前から推定したポリシーの関係だけを示しています。ほかにも参照しているものがある場合があります。"))}</div>`;
   }
   // 出どころ：その値を書いたファイルと行（複数あるときは上書きの順。最後が採用された値）
+  // 既定値のセルの注意（AC-7-1 (c)）。Excel のメモ（src/xlsx.js）と同じ文
+  const defaultCautions = (c) => [
+    c.inh ? T("別の要素の値が先に使われることがあります：{from}", { from: T(c.inh) }) : "",
+    c.cond ? T("使われるかは、タグで書かれた条件の値によります。") : ""].filter(Boolean);
   function provenanceHtml(s, r, col) {
     const c = s.columns[col]; if (!c) return "";
     const cell = r[col] || {};
@@ -697,11 +704,13 @@
     if (c.ctx) return head + note(T("親の見出しの列です。親のシートの行で確認できます。"));
     if (r.ds === "del") return head + note(T("変更前のデータにだけある行です。"));
     if (cell.d) {
-      // 既定値の出どころごとに言い分ける（AC-7-1）。同梱のカタログの値には、版の注意を添える
-      if (cell.src === "user") return head + note(esc(T("YAML に書かれていないため、defaults.nac.yaml の値を表示しています。")));
-      if (cell.src === "modfile") return head + note(esc(T("YAML に書かれていないため、読み込んだ nac-aci モジュールの defaults.yaml の既定値を表示しています。")));
+      // 既定値の出どころごとに言い分ける（AC-7-1）。同梱のカタログの値には、版の注意を添える。
+      // 別の要素の値が先に使われる、または使われるかが分からない既定値には、その注意を続ける
+      const caution = defaultCautions(cell).map((x) => note(esc(x))).join("");
+      if (cell.src === "user") return head + note(esc(T("YAML に書かれていないため、defaults.nac.yaml の値を表示しています。"))) + caution;
+      if (cell.src === "modfile") return head + note(esc(T("YAML に書かれていないため、読み込んだ nac-aci モジュールの defaults.yaml の既定値を表示しています。"))) + caution;
       const dNotice = defaultsNotice();
-      return head + note(esc(T("YAML に書かれていないため、同梱のカタログ（nac-aci {v}）の既定値を表示しています。", { v: model.version }))) + (dNotice ? note(esc(dNotice)) : "");
+      return head + note(esc(T("YAML に書かれていないため、同梱のカタログ（nac-aci {v}）の既定値を表示しています。", { v: model.version }))) + (dNotice ? note(esc(dNotice)) : "") + caution;
     }
     // 比較中は表示用の行が作り直されているので、変更後のシートの同じ行から引く
     const afterSheet = sheets.find((x) => x.id === s.id) || s;
@@ -1016,7 +1025,7 @@
         const png = await svgToPng(D.renderSvg(L, D.LIGHT), L.width, L.height);
         diagrams.push({ tenant: t, ...png });
       }
-      const wb = X.buildWorkbook(ExcelJS, { doc: book.doc, revisions: book.revisions, sheets: out, checks, includeChecks: book.includeChecks, legend: LEGEND(), legendUser: LEGEND_USER(), diagrams, changes: diffRes ? diffRes.changes : null,
+      const wb = X.buildWorkbook(ExcelJS, { doc: book.doc, revisions: book.revisions, sheets: out, checks, includeChecks: book.includeChecks, legend: LEGEND(), legendUser: LEGEND_USER(), legendInherited: LEGEND_INHERITED(), diagrams, changes: diffRes ? diffRes.changes : null,
         protect: book.protect !== false,
         meta: { tool: `Oh My Params ${VERSION}`, catalog: model.version, defaultsNotice: defaultsNotice(), generated: stamp(), source: await sourceDigest(comparing() ? planSources : sources) } });
       const buf = await wb.xlsx.writeBuffer();
