@@ -604,6 +604,26 @@ for (const catalog of catalogs) {
     const set = sh.find((x) => x.kind === "settings" && x.rows.some((r) => r.rid === "fabric_policies.ntp.x"));
     assert.strictEqual(S.originOfCell(set.rows.find((r) => r.rid === "fabric_policies.ntp.x"), "value").pop().source, "b.yaml");
   });
+  test("secrets: provenance hides YAML lines that contain a secret", () => {
+    // 出どころの欄は、押したセルではなく、示そうとする行の中身で決める（同じ行の秘密でない属性からも漏れないように）
+    const dir = path.join(ROOT, "tests/fixtures/sample");
+    const sources = fs.readdirSync(dir).filter((f) => f.endsWith(".yaml")).map((f) => ({ name: f, text: fs.readFileSync(path.join(dir, f), "utf8") }));
+    const peers = sheet(sample, "tenants.l3outs.node_profiles.interface_profiles.interfaces.bgp_peers");
+    const epgs = sheet(sample, "tenants.application_profiles.endpoint_groups");
+    const lines = (s, h, opts) => S.provenanceLines(s, s.rows[0], h, sources, model, opts);
+    for (const h of ["password", "remote_as"]) {
+      const [p] = lines(peers, h, { mask: true });
+      assert.strictEqual(p.source, "tenant_a.nac.yaml");
+      assert.strictEqual(p.line, 72);
+      assert.strictEqual(p.text, undefined, h);
+      assert.ok(p.hidden, h);
+    }
+    const [web] = lines(epgs, "bridge_domain", { mask: true });
+    assert.strictEqual(web.text, "bridge_domain: BD-WEB");
+    assert.ok(!web.hidden);
+    // 伏せ字を無効にしたときは、今のとおり行を示す
+    assert.ok(lines(peers, "password", { mask: false })[0].text.includes("password:"));
+  });
 
   // ---------- 参照の逆引き（影響範囲） ----------
   test("refs: who uses a contract (EPG providers/consumers and external EPGs)", () => {
