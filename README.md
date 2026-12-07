@@ -51,7 +51,7 @@ If you stop maintaining spreadsheets by hand, each job they did needs a new home
 | Approval and delivery evidence | The "this is what we built" deliverable | The approved commit, and documents generated from it | Excel output marked as generated, with the generation time and an identifier of the input data |
 | Input for the build | What engineers type into the CLI or GUI | Terraform applies the YAML | – |
 | Test baseline | What you compare the devices against by eye | `terraform plan` shows no changes; tests with [nac-test](https://github.com/netascode/nac-test) | – |
-| Operations reference | The record of how things are configured now | The YAML on the main branch in Git (the desired state of the network) | Makes that YAML readable as parameter sheets, diagrams and a guide. It matches the fabric when `terraform plan` shows no changes |
+| Operations reference | The record of how things are configured now | The YAML on the main branch in Git (the current desired state) and its history (when and why it changed) | Makes that YAML readable as parameter sheets, diagrams and a guide. It matches the fabric when `terraform plan` shows no changes |
 
 ### The YAML in Git is the source of truth. The sheets are not.
 
