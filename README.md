@@ -241,6 +241,8 @@ The `catalog-update` workflow extracts a new catalog when nac-aci publishes a re
   flagged as unknown; add them to `extra_attrs` in `catalog/overrides.yaml` or improve the extractor.
 - APIC classes: 267 of 383 lists are mapped automatically; known wrong guesses are corrected in `apic_classes`.
 - References and impact follow the reference table in `overrides.yaml`; relations not listed there are not shown.
+  190 reference-like attributes are not in the table yet, mostly ones that point to an object by several names together
+  (tenant, application profile and EPG); they are listed in `tests/reference-candidates.txt`.
 - Provenance is not available for values brought in by YAML merge keys (`<<`).
 - Defaults are shown for every row; a few apply only under conditions the viewer does not model.
 - APIC GUI locations in the guide assume APIC 6.0 and have not all been checked on a live APIC.

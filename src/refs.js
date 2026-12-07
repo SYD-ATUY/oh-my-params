@@ -81,7 +81,31 @@
   }
 
   const count = (tree) => tree.reduce((n, x) => n + 1 + count(x.children), 0);
-  const api = { referrers, referents, impact, count };
+
+  /**
+   * 参照らしいのに、参照の表（overrides.yaml）にも推定（model.references()）にもない属性：[{ from, to: [リストのパス] }]。
+   * 「参照らしい」は、属性の名前の複数形（s / es / y→ies）が、どこかのリストの最後の名前と一致すること。
+   * 多くは、テナント名・AP 名・EPG 名の組で 1 つのものを指す複合の参照で、今の参照の表では表せない。
+   * 影響範囲に出ない関係を知らせるための一覧（tests/reference-candidates.txt と比べる）。
+   */
+  function referenceCandidates(model) {
+    const known = new Set(model.references().map((r) => r.from));
+    const lists = Object.keys(model.nodes).filter((p) => model.isList(p));
+    const byLast = new Map();
+    for (const p of lists) { const k = p.slice(p.lastIndexOf(".") + 1); if (!byLast.has(k)) byLast.set(k, []); byLast.get(k).push(p); }
+    const out = [];
+    for (const p of lists) {
+      for (const a of Object.keys(model.nodes[p].attrs || {})) {
+        const from = `${p}.${a}`;
+        if (known.has(from) || model.nodes[from]) continue; // 表か推定にある、または入れ子のリスト・マップ
+        const to = [...new Set([`${a}s`, `${a}es`, a.replace(/y$/, "ies")].flatMap((k) => byLast.get(k) || []))].filter((t) => t !== p);
+        if (to.length) out.push({ from, to });
+      }
+    }
+    return out.sort((x, y) => (x.from < y.from ? -1 : x.from > y.from ? 1 : 0));
+  }
+
+  const api = { referrers, referents, impact, count, referenceCandidates };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else (root.OMP = root.OMP || {}).refs = api;
 })(typeof window !== "undefined" ? window : globalThis);
