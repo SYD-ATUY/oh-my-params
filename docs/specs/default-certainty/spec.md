@@ -61,6 +61,6 @@ DOM を使わない関数（`src/version.js` の `defaultCertainty(detected, cat
 
 | # | 前提 | 確かめ方 | 状態 |
 | --- | --- | --- | --- |
-| H1 | 同梱の ExcelJS は、セルのメモ（`note`）を書け、保護したシートでも読める | 単体試験（書き出して読み戻す）と、人間が Excel で開く | 未確認 |
-| H2 | 青みの灰色（候補 `5B7290`）は、灰色（`7F7F7F`）と画面・印刷で見分けられる | 人間が画面と Excel と印刷で見る | 未確認 |
-| H3 | 利用者の版が読み取れないことと、読み取れたが同梱されていないことは、今の `detected` の値で区別できる | 単体試験 | 未確認 |
+| H1 | 同梱の ExcelJS は、セルのメモ（`note`）を書け、保護したシートでも読める | 単体試験（書き出して読み戻す）と、人間が Excel で開く | 確認済み（2026-12-07）。試験 "xlsx: defaults.nac.yaml values and version notices are marked"。人間が Excel で開いた（"p.xlsx"、"b2b.xlsx"） |
+| H2 | 青みの灰色（候補 `5B7290`）は、灰色（`7F7F7F`）と画面・印刷で見分けられる | 人間が画面と Excel と印刷で見る | 画面と Excel：確認済み（2026-12-07、人間）。印刷：未確認 |
+| H3 | 利用者の版が読み取れないことと、読み取れたが同梱されていないことは、今の `detected` の値で区別できる | 単体試験 | 確認済み（2026-12-07）。試験 "defaults: the version state decides the notice" |
