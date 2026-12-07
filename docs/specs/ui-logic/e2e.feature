@@ -1,4 +1,4 @@
-# Status: In Review
+# Status: Approved
 # language: ja
 # 注記の形（PROJECT.md 8 節の案）：@AC-<節>-<番号> のタグと、直前の行の "# test:" または "# manual:"
 # 要件の受け入れ基準が無い変更なので、タグは付けない（振る舞いを変えないことを確かめる）

@@ -1,4 +1,4 @@
-Status: In Review
+Status: Approved
 
 # 画面の判断の処理を移す：実装の方針
 

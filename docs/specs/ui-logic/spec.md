@@ -1,4 +1,4 @@
-Status: In Review
+Status: Approved
 
 # 画面の判断の処理を、DOM を使わない関数に移して試験する
 
