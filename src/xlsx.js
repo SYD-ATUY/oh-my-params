@@ -14,6 +14,10 @@
   const THIN = { style: "thin", color: { argb: "FF808080" } };
   const BORDER = { top: THIN, left: THIN, bottom: THIN, right: THIN };
   const DEFAULT_COLOR = "FF7F7F7F";
+  // defaults.nac.yaml の値（AC-7-1 (b)）。灰色の斜体のまま、青みで見分ける
+  const USER_DEFAULT_COLOR = "FF5B7290";
+  // 既定値の版についての注意（AC-7-1 (d)）
+  const NOTICE_COLOR = "FFC05A00";
   const EXCEL_MAX_CELL = 32767;
   const PREFIX = { tenant: "T-", fabric: "F-", other: "O-", get diagram() { return t("図-"); } };
 
@@ -79,6 +83,7 @@
     ws.getRow(20).height = 20; ws.getRow(21).height = 20; ws.getRow(22).height = 20;
     // 何から作ったかを残す（設計書と YAML・モジュールの版を突き合わせられるように）
     Object.assign(ws.getCell("B24"), { value: t("{tool}／データモデル：nac-aci {v}", { tool: meta.tool, v: meta.catalog }), font: { name: font, size: 9, color: { argb: DEFAULT_COLOR } } });
+    if (meta.defaultsNotice) Object.assign(ws.getCell("B26"), { value: meta.defaultsNotice, font: { name: font, size: 9, color: { argb: NOTICE_COLOR } } });
     if (meta.generated || meta.source) Object.assign(ws.getCell("B25"), { value: [meta.generated ? t("生成日時：{v}", { v: meta.generated }) : "", meta.source ? t("元データ：{v}", { v: meta.source }) : ""].filter(Boolean).join("   "), font: { name: font, size: 9, color: { argb: DEFAULT_COLOR } } });
     ws.pageSetup = { paperSize: 9, orientation: "portrait", fitToPage: true, fitToWidth: 1, fitToHeight: 1 };
   }
@@ -96,7 +101,7 @@
     });
   }
 
-  function addToc(wb, entries, font, legend) {
+  function addToc(wb, entries, font, legend, legendUser, notice) {
     const ws = wb.addWorksheet(t("目次"), { views: [{ showGridLines: false }] });
     ws.columns = [{ width: 6 }, { width: 30 }, { width: 44 }, { width: 56 }, { width: 16 }, { width: 10 }];
     Object.assign(ws.getCell("A1"), { value: t("目次"), font: { name: font, size: 14, bold: true } });
@@ -128,11 +133,17 @@
     Object.assign(ws.getCell(r, 2), { value: t("凡例"), font: { name: font, size: 10, bold: true } });
     Object.assign(ws.getCell(r + 1, 2), { value: t("灰色斜体の値"), font: { name: font, size: 10, italic: true, color: { argb: DEFAULT_COLOR } } });
     Object.assign(ws.getCell(r + 1, 3), { value: legend, font: { name: font, size: 10 } });
+    if (legendUser) {
+      r++;
+      Object.assign(ws.getCell(r + 1, 2), { value: t("青みの灰色斜体の値"), font: { name: font, size: 10, italic: true, color: { argb: USER_DEFAULT_COLOR } } });
+      Object.assign(ws.getCell(r + 1, 3), { value: legendUser, font: { name: font, size: 10 } });
+    }
     Object.assign(ws.getCell(r + 2, 2), { value: "********", font: { name: font, size: 10 } });
     Object.assign(ws.getCell(r + 2, 3), { value: t("秘密の値（伏せ字で出力）"), font: { name: font, size: 10 } });
+    if (notice) Object.assign(ws.getCell(r + 3, 2), { value: notice, font: { name: font, size: 10, color: { argb: NOTICE_COLOR } } });
   }
 
-  function addDataSheet(wb, sheet, name, font, truncated) {
+  function addDataSheet(wb, sheet, name, font, truncated, notice) {
     const HR = 3;
     const cols = sheet.columns;
     const ws = wb.addWorksheet(name, { views: [{ state: "frozen", ySplit: HR, xSplit: 1 + cols.filter((c) => c.ctx).length }] });
@@ -140,7 +151,12 @@
       width: Math.min(48, Math.max(8, width(c.h) + 2, ...sheet.rows.slice(0, 300).map((r) => width(r[i].v) + 2))),
     })));
     Object.assign(ws.getCell("A1"), { value: sheet.title, font: { name: font, size: 14, bold: true } });
-    if (sheet.path) Object.assign(ws.getCell("A2"), { value: `apic.${sheet.path}`, font: { name: font, size: 9, color: { argb: DEFAULT_COLOR } } });
+    if (sheet.path) {
+      const pathRun = { text: `apic.${sheet.path}`, font: { name: font, size: 9, color: { argb: DEFAULT_COLOR } } };
+      // 版の注意はパスと同じセルに続けて書く（列幅に縛られず、凍結した見出しの上に常に見える）
+      ws.getCell("A2").value = notice ? { richText: [pathRun, { text: "　" + notice, font: { name: font, size: 9, color: { argb: NOTICE_COLOR } } }] } : pathRun.text;
+      if (!notice) ws.getCell("A2").font = pathRun.font;
+    }
 
     const head = ws.getRow(HR);
     head.getCell(1).value = "No.";
@@ -150,6 +166,7 @@
     const plain = { name: font, size: 10 };
     const ctxFont = { name: font, size: 10, bold: true };
     const dflt = { name: font, size: 10, italic: true, color: { argb: DEFAULT_COLOR } };
+    const userDflt = { name: font, size: 10, italic: true, color: { argb: USER_DEFAULT_COLOR } };
     sheet.rows.forEach((r, i) => {
       const row = ws.getRow(HR + 1 + i);
       row.getCell(1).value = i + 1;
@@ -161,7 +178,9 @@
           if (c.v.length > EXCEL_MAX_CELL) truncated.push(t("{sheet} {n} 行目", { sheet: sheet.title, n: i + 1 }));
           x.value = c.v.length > EXCEL_MAX_CELL ? c.v.slice(0, EXCEL_MAX_CELL - 20) + t("…（以下省略）") : c.v;
         }
-        x.font = c.d ? dflt : c.k ? ctxFont : plain;
+        x.font = c.d ? (c.src === "user" ? userDflt : dflt) : c.k ? ctxFont : plain;
+        // メモは defaults.nac.yaml の値だけ（モジュールの既定値は数が多く、全部に印が付くと読みにくいため凡例で説明する）
+        if (c.d && c.src === "user") x.note = t("既定値：defaults.nac.yaml");
         x.border = BORDER;
         x.alignment = { vertical: "top", wrapText: true, horizontal: c.n ? "right" : "left" };
       });
@@ -231,12 +250,13 @@
     const named = sheets.map((s) => ({ s, n: sheetName(s, used) }));
     addCover(wb, book.doc || {}, font, book.meta || {});
     addRevisions(wb, book.revisions, font);
+    const hasUser = named.some((x) => x.s.rows.some((r) => r.some((c) => c.d && c.src === "user")));
     addToc(wb, (changes ? [{ sheetName: t("変更一覧"), title: t("変更前との差分"), path: "", count: changes.length, tabLabel: "Review", groupLabel: t("変更一覧") }] : [])
       .concat(diagrams.map((x) => ({ sheetName: x.n, title: t("論理構成図（Tenant {t}）", { t: x.d.tenant }), path: "", count: "", tabLabel: "Diagram", groupLabel: t("論理構成図") })))
-      .concat(named.map((x) => ({ sheetName: x.n, title: x.s.title, path: x.s.path ? `apic.${x.s.path}` : "", count: x.s.rows.length, apic: (x.s.apic || [])[0] || "", tabLabel: x.s.tabLabel, groupLabel: x.s.groupLabel }))), font, book.legend || "");
+      .concat(named.map((x) => ({ sheetName: x.n, title: x.s.title, path: x.s.path ? `apic.${x.s.path}` : "", count: x.s.rows.length, apic: (x.s.apic || [])[0] || "", tabLabel: x.s.tabLabel, groupLabel: x.s.groupLabel }))), font, book.legend || "", hasUser ? book.legendUser || "" : "", (book.meta || {}).defaultsNotice || "");
     if (changes) addChanges(wb, changes, font, t("変更一覧"));
     diagrams.forEach((x) => addDiagram(wb, x.d, x.n, font, book.meta || {}));
-    named.forEach((x) => addDataSheet(wb, x.s, x.n, font, truncated));
+    named.forEach((x) => addDataSheet(wb, x.s, x.n, font, truncated, (book.meta || {}).defaultsNotice || ""));
     if (book.includeChecks && book.checks && book.checks.length) addChecks(wb, book.checks, font);
     const footer = footerOf(font, book.meta || {});
     for (const ws of wb.worksheets || []) {

@@ -663,7 +663,9 @@ for (const catalog of catalogs) {
   const xlsxCells = (file) => {
     const script = `const E = require(${JSON.stringify(path.join(ROOT, "vendor/exceljs.min.js"))});
       (async () => { const wb = new E.Workbook(); await wb.xlsx.load(require("fs").readFileSync(process.argv[1])); const out = [];
-        wb.eachSheet((ws) => ws.eachRow((row) => row.eachCell((c) => out.push({ sheet: ws.name, at: c.address, type: c.type, formula: c.formula || null, text: String(c.text) }))));
+        const noteOf = (n) => (typeof n === "string" ? n : n && n.texts ? n.texts.map((x) => x.text).join("") : null);
+        wb.eachSheet((ws) => ws.eachRow((row) => row.eachCell((c) => out.push({ sheet: ws.name, at: c.address, type: c.type, formula: c.formula || null, text: String(c.text),
+          italic: !!(c.font && c.font.italic), color: (c.font && c.font.color && c.font.color.argb) || null, note: noteOf(c.note) }))));
         process.stdout.write(JSON.stringify(out)); })().catch((e) => { process.stderr.write(String(e)); process.exit(1); });`;
     const r = require("child_process").spawnSync(process.execPath, ["-e", script, file], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
     assert.strictEqual(r.status, 0, r.stderr);
@@ -732,6 +734,41 @@ for (const catalog of catalogs) {
         assert.ok(text.includes("password"), `${ext} report shows the password change`);
         assert.ok(!SECRET.test(text), `${ext} report`);
       }
+    } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+  });
+  test("xlsx: defaults.nac.yaml values and version notices are marked", () => {
+    // AC-7-1〜7-3：見本データには版を読み取る Terraform のファイルが無いので「版が分からない」。
+    // defaults.nac.yaml の値は青みの灰色の斜体とメモ、カタログの既定値は今の灰色の斜体、明示した値は斜体にしない
+    if (catalog.source.version !== newest) return;
+    const V = require(path.join(ROOT, "src/version.js"));
+    const notice = V.defaultsNotice("unknown", newest, null);
+    assert.ok(notice.length > 0);
+    assert.strictEqual(V.defaultsNotice("matched", newest, newest), "");
+    const mm = V.defaultsNotice("mismatch", "2.1.0", "2.2.0");
+    assert.ok(mm.includes("2.1.0") && mm.includes("2.2.0"), mm);
+    const tmp = tmpDir("defaults");
+    try {
+      const xlsx = path.join(tmp, "p.xlsx");
+      const b = cliRun(["build", path.join(ROOT, "tests/fixtures/sample"), "-o", xlsx, "--lang", "ja"]);
+      assert.strictEqual(b.status, 0, b.stderr);
+      const cells = xlsxCells(xlsx);
+      // defaults.nac.yaml そのものを一覧するシート（Defaults）の値は明示した値なので、Static Port のシートで見る
+      const user = cells.filter((c) => c.text === "immediate" && c.sheet.includes("Static Port"));
+      assert.ok(user.length >= 3, "the Static Port rows");
+      for (const c of user) { assert.ok(c.italic); assert.strictEqual(c.color, "FF5B7290"); assert.ok((c.note || "").includes("defaults.nac.yaml"), c.at); }
+      assert.ok(cells.some((c) => c.text === "true" && c.italic && c.color === "FF7F7F7F" && !c.note), "a catalog default stays grey");
+      const explicit = cells.find((c) => c.text === "BD-WEB");
+      assert.ok(explicit && !explicit.italic, "an explicit value is not italic");
+      assert.ok(cells.some((c) => c.sheet === "表紙" && c.text.includes(notice)), "the cover has the notice");
+      assert.ok(cells.some((c) => c.sheet === "目次" && c.text.includes(notice)), "the legend has the notice");
+      assert.ok(cells.some((c) => c.sheet === "目次" && c.text === "青みの灰色斜体の値"), "the legend has two kinds of defaults");
+      const dataSheets = [...new Set(cells.filter((c) => c.at === "A2" && c.text.startsWith("apic.")).map((c) => c.sheet))];
+      assert.ok(dataSheets.length > 10);
+      for (const s of dataSheets) assert.ok(cells.find((c) => c.sheet === s && c.at === "A2").text.includes(notice), `${s} A2`);
+      assert.ok(cells.some((c) => c.type === 2 && c.italic), "numeric defaults stay numbers");
+      // 差分のレポートの先頭
+      const r = cliRun(["diff", path.join(ROOT, "tests/fixtures/sample_v2"), "--before", path.join(ROOT, "tests/fixtures/sample"), "--lang", "ja"]);
+      assert.ok(r.stdout.split("\n").slice(0, 6).some((l) => l.includes(notice)), r.stdout.slice(0, 300));
     } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
   });
   test("xlsx: values starting with = + - @ are written as text", () => {

@@ -11,7 +11,8 @@
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   // 全行を表示する。数千行を一度に描くと画面が固まるため、一定行ずつ次のフレームで描き足す。
   const CHUNK_ROWS = 400;
-  const LEGEND = () => T("YAML で省略された項目。NaC の既定値（defaults.nac.yaml を読み込んだ場合はその値）を表示しています。");
+  const LEGEND = () => T("YAML で省略された項目。nac-aci モジュールの既定値を表示しています。");
+  const LEGEND_USER = () => T("YAML で省略された項目。defaults.nac.yaml の値を表示しています。");
 
   const store = {
     get(k, f) { try { const v = localStorage.getItem("nacs-" + k); return v === null ? f : JSON.parse(v); } catch (e) { return f; } },
@@ -88,6 +89,8 @@
     detected = Object.assign({}, d, { match: p ? p.match : null });
     if (p) useCatalog(p.index);
   }
+  // 既定値の版についての注意（AC-7-1 (d)）。合っていれば空
+  const defaultsNotice = () => V.defaultsNotice(V.defaultCertainty(detected, model.version, !!model.moduleDefaults), model.version, detected && detected.version);
   function versionNote() {
     if (!detected) return "";
     const how = { installed: T("インストール済み"), pinned: T("指定"), constraint: T("制約 {c}", { c: detected.constraint }) }[detected.how] || "";
@@ -1001,9 +1004,9 @@
         const png = await svgToPng(D.renderSvg(L, D.LIGHT), L.width, L.height);
         diagrams.push({ tenant: t, ...png });
       }
-      const wb = X.buildWorkbook(ExcelJS, { doc: book.doc, revisions: book.revisions, sheets: out, checks, includeChecks: book.includeChecks, legend: LEGEND(), diagrams, changes: diffRes ? diffRes.changes : null,
+      const wb = X.buildWorkbook(ExcelJS, { doc: book.doc, revisions: book.revisions, sheets: out, checks, includeChecks: book.includeChecks, legend: LEGEND(), legendUser: LEGEND_USER(), diagrams, changes: diffRes ? diffRes.changes : null,
         protect: book.protect !== false,
-        meta: { tool: `Oh My Params ${VERSION}`, catalog: model.version, generated: stamp(), source: await sourceDigest(comparing() ? planSources : sources) } });
+        meta: { tool: `Oh My Params ${VERSION}`, catalog: model.version, defaultsNotice: defaultsNotice(), generated: stamp(), source: await sourceDigest(comparing() ? planSources : sources) } });
       const buf = await wb.xlsx.writeBuffer();
       const d = book.doc;
       const base = [d.docNo || d.title || T("ACI_パラメータシート"), d.version ? "v" + d.version : ""].filter(Boolean).join("_").replace(/[\\/:*?"<>|]/g, "_");
