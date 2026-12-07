@@ -93,7 +93,18 @@
     return /\.ya?ml$/i.test(p) || /\.tf$/i.test(p) || /(^|\/)modules\.json$/.test(p);
   }
 
-  const api = { detect, pick, isModuleDefaults, wanted, fromTerraform, fromModulesJson };
+  /**
+   * 既定値の確かさ（文書全体）：matched（版が合う、またはモジュールの defaults.yaml を読み込んだ）、
+   * mismatch（利用者の版とカタログの版が違う）、unknown（利用者の版が分からない）。
+   * detected は detect() の結果（無ければ null）。読み取りに失敗したら unknown にする（黙って matched にしない）
+   */
+  function defaultCertainty(detected, catalogVersion, hasModuleDefaults) {
+    if (hasModuleDefaults) return "matched";
+    if (!detected || !detected.version) return "unknown";
+    return detected.version === catalogVersion ? "matched" : "mismatch";
+  }
+
+  const api = { detect, pick, isModuleDefaults, wanted, fromTerraform, fromModulesJson, defaultCertainty };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else (root.OMP = root.OMP || {}).version = api;
 })(typeof window !== "undefined" ? window : globalThis);
