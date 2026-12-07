@@ -680,6 +680,34 @@ for (const catalog of catalogs) {
       for (const c of xc) assert.ok(!SECRET.test(c.text), `Excel ${c.sheet}!${c.at}`);
     } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
   });
+  test("secrets: a change of a secret value is shown without the value", () => {
+    // AC-5-6：伏せ字のときも、秘密の値だけの変更を差分に示す。値は変更前も変更後も伏せたまま
+    const SECRET = /sample-not-a-real-/;
+    const dir = path.join(ROOT, "tests/fixtures/sample");
+    const tmp = tmpDir("secret-change");
+    try {
+      const plan = path.join(tmp, "plan"); fs.mkdirSync(plan);
+      for (const f of fs.readdirSync(dir).filter((x) => x.endsWith(".yaml"))) {
+        fs.writeFileSync(path.join(plan, f), fs.readFileSync(path.join(dir, f), "utf8").replace("password: sample-not-a-real-password }", "password: sample-not-a-real-password-changed }"));
+      }
+      assert.ok(fs.readFileSync(path.join(plan, "tenant_a.nac.yaml"), "utf8").includes("password-changed"));
+      const d = Df.diffSheets(sample.sheets, load(plan, model).sheets);
+      const pw = d.changes.filter((c) => c.col === "password");
+      assert.strictEqual(pw.length, 1, JSON.stringify(d.changes));
+      assert.strictEqual(pw[0].before, S.MASK); assert.strictEqual(pw[0].after, S.MASK);
+      assert.strictEqual(d.changes.length, 1, "only the password changed");
+      assert.ok(!SECRET.test(JSON.stringify(d)), "no secret in the diff result");
+      if (catalog.source.version !== newest) return;
+      for (const ext of ["md", "html"]) {
+        const out = path.join(tmp, `report.${ext}`);
+        const r = cliRun(["diff", plan, "--before", dir, "-o", out, "--lang", "en"]);
+        assert.strictEqual(r.status, 0, r.stderr);
+        const text = fs.readFileSync(out, "utf8");
+        assert.ok(text.includes("password"), `${ext} report shows the password change`);
+        assert.ok(!SECRET.test(text), `${ext} report`);
+      }
+    } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+  });
   test("xlsx: values starting with = + - @ are written as text", () => {
     // AC-5-4：数式のように見える値も、Excel には文字列として書く（開いても計算されない）
     if (catalog.source.version !== newest) return;

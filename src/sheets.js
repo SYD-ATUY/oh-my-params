@@ -14,6 +14,9 @@
   const { isMap, isTag } = N;
 
   const MASK = "********";
+  // 伏せたセルに、比べるための元の値を持たせる（AC-5-6：秘密の値だけの変更も差分に出すため）。
+  // 列挙されない属性なので、Object.assign・スプレッド・JSON・Excel の書き出し（v を使う）には乗らない
+  const masked = (v, isDefault) => Object.defineProperty({ v: Array.isArray(v) ? v.map((x) => (isTag(x) ? String(x) : MASK)).join("\n") : MASK, d: !!isDefault, s: true }, "cmp", { value: JSON.stringify(v), enumerable: false });
   const ACRONYMS = {
     l3out: "L3Out", l3outs: "L3Outs", epg: "EPG", epgs: "EPGs", bd: "BD", vrf: "VRF", vrfs: "VRFs", aaep: "AAEP", aaeps: "AAEPs", bgp: "BGP", ospf: "OSPF",
     eigrp: "EIGRP", ip: "IP", ipv4: "IPv4", ipv6: "IPv6", vpc: "vPC", snmp: "SNMP", ntp: "NTP", dns: "DNS", ptp: "PTP", mcp: "MCP", cdp: "CDP", lldp: "LLDP",
@@ -80,8 +83,7 @@
     function cellOf(path, attr, v, isDefault) {
       if (opts.mask && model.isSecret(path, attr) && v !== undefined && v !== null && v !== "" && !isTag(v)) {
         // タグ（!env など）は値ではなく参照なので伏せない
-        const masked = Array.isArray(v) ? v.map((x) => (isTag(x) ? String(x) : MASK)).join("\n") : MASK;
-        return { v: masked, d: !!isDefault, s: true };
+        return masked(v, isDefault);
       }
       const c = { v: show(v), d: !!isDefault };
       if (isNum(v)) c.n = true;
@@ -260,8 +262,8 @@
       const rows = [];
       leafRows(obj, prefix, (p, v) => {
         const attr = p.split(".").pop();
-        const masked = opts && opts.mask && model && model.isSecret("", attr.replace(/\[.*$/, "")) && v !== "" && !isTag(v);
-        const r = [{ v: p, d: false, k: true }, masked ? { v: MASK, d: false, s: true } : { v: show(v), d: false, n: isNum(v) }];
+        const secret = opts && opts.mask && model && model.isSecret("", attr.replace(/\[.*$/, "")) && v !== "" && !isTag(v);
+        const r = [{ v: p, d: false, k: true }, secret ? masked(v, false) : { v: show(v), d: false, n: isNum(v) }];
         r.rid = p;
         rows.push(r);
       });
