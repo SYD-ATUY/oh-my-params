@@ -1,4 +1,4 @@
-# Status: Approved
+# Status: In Review
 # language: ja
 # 注記の形（PROJECT.md 8 節の案）：@AC-<節>-<番号> のタグと、直前の行の "# test:" または "# manual:"
 
@@ -19,16 +19,17 @@
   # test: tests/run.js "secrets: key ids and public keys are not masked"
   @AC-5-2
   シナリオ: 秘密ではない属性は伏せない
-    前提 auth_key_id と ssh_public_key と auth_key と password を持つデータがある
+    前提 auth_key_id、ssh_public_key、hash_key、タグの key、MCP の key、auth_key、password を持つデータがある
     もし 伏せ字を有効にしてシートを作る
-    ならば auth_key_id と ssh_public_key は値のまま示され、auth_key と password は伏せられる
+    ならば auth_key_id、ssh_public_key、hash_key、タグの key は値のまま示され、MCP の key、auth_key、password は伏せられる
 
   # test: tests/test_check_public.py "test_secret_judgement_matches_viewer"
   @AC-5-2
   シナリオ: 公開前の検査も同じ判定で動く
-    前提 auth_key_id と ssh_public_key に見本でない値を書いた NaC のデータがある
+    前提 auth_key_id、ssh_public_key、hash_key、タグの key に見本でない値を書いた NaC のデータがある
     もし 公開前の検査を実行する
-    ならば その 2 つは指摘されない
+    ならば それらは指摘されない
+    かつ MCP の key に見本でない値を書くと指摘される
 
   # test: tests/run.js "secrets: sample secrets appear in no output"
   @AC-5-3
