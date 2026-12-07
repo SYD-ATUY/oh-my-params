@@ -10,12 +10,12 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0            # the publishing check reads the whole history
-      - uses: actions/setup-node@v4
-        with: { node-version: 22 }
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, package-manager-cache: false }
+      - uses: actions/setup-python@v7
         with: { python-version: "3.12" }
       - run: pip install pyyaml
       - run: npm test
@@ -25,7 +25,7 @@ jobs:
           git clone --depth 1 https://github.com/netascode/nac-aci-simple-example /tmp/ex-simple
           node tests/smoke.js /tmp/ex-comp/data /tmp/ex-simple/data
       - run: python3 build.py
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: oh-my-params
           path: dist/oh-my-params.html
@@ -38,6 +38,6 @@ jobs:
         run: python3 tests/check_public.py --history --require-denylist
       - name: Release
         if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           files: dist/oh-my-params.html

@@ -11,8 +11,8 @@ jobs:
   update:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with: { python-version: "3.12" }
       - run: pip install pyyaml
       - name: Find latest nac-aci release
@@ -33,14 +33,14 @@ jobs:
           python3 catalog/diff.py "$prev" "catalog/nac-aci-${{ steps.tag.outputs.version }}.json" > report.txt
           { echo; echo "<details><summary>Extractor report</summary>"; echo; echo '```'; cat extract.txt; echo '```'; echo "</details>"; } >> report.txt
           cat report.txt
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         if: steps.tag.outputs.exists != 'true'
-        with: { node-version: 22 }
+        with: { node-version: 22, package-manager-cache: false }
       - name: Test with the new catalog
         if: steps.tag.outputs.exists != 'true'
         run: |
           npm test || { echo "TESTS_FAILED=1" >> "$GITHUB_ENV"; printf '\n> **Tests failed with the new catalog.** See the workflow log.\n' >> report.txt; }
-      - uses: peter-evans/create-pull-request@v6
+      - uses: peter-evans/create-pull-request@v8
         if: steps.tag.outputs.exists != 'true'
         with:
           branch: catalog/nac-aci-${{ steps.tag.outputs.version }}
