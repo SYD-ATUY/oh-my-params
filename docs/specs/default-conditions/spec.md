@@ -32,7 +32,7 @@ Data Plane Policing は 2 つのパス × 10 属性で 20 属性。
 
 | パス | 属性 | 先に使われる値 |
 | --- | --- | --- |
-| `fabric_policies.vmware_vmm_domains`、`fabric_policies.nutanix_vmm_domains` | `allocation` | 参照する VLAN プール（`access_policies.vlan_pools`）の `allocation` |
+| `fabric_policies.vmware_vmm_domains`、`fabric_policies.nutanix_vmm_domains` | `allocation` | 参照する VLAN プール（`access_policies.vlan_pools`）の `allocation`。**nac-aci 2.1.0 から**（2.0.0 は既定値を素直に使う） |
 | `tenants.l3outs.node_profiles.nodes`、`tenants.l3outs.nodes` | `pod_id` | 同じ ID のノード（`node_policies.nodes`）の `pod` |
 | `tenants.l3outs.node_profiles.interface_profiles.interfaces`、`tenants.sr_mpls_l3outs.node_profiles.interface_profiles.interfaces`、`tenants.vxlan_l3outs.node_profiles.interface_profiles.interfaces` | `pod_id` | 同じ ID のノード（`node_policies.nodes`）の `pod` |
 
@@ -66,6 +66,7 @@ nac-aci は、L3Out のノードとインターフェースの pod を、YAML �
 - Excel はセルのメモに、画面はポインタを乗せたときの説明と値の出どころの欄に、「別の要素の値が先に使われることがあります：<先に使われる値>」と書く
 - 凡例に「琥珀色斜体 ＝ 別の要素の値が先に使われることがある既定値」を足す（そのような値が無ければ出さない）
 - 一覧は `catalog/overrides.yaml` の新しいキー `default_inherited` に置く（先に使われる値の説明を含む）
+- nac-aci の版によって書き方が違うものは、項目に `since: <版>` を書く。表示に使うカタログの版がそれより古ければ、印を付けない（VMM ドメインの `allocation` は `since: 2.1.0`。2026-12-07 に人間が決定）
 - `defaults.nac.yaml` の値（(b)）でも、種類 2 の属性なら琥珀色にする（先に使われる値があるのは同じため）
 
 ### 一覧の保守
@@ -83,7 +84,7 @@ nac-aci は、L3Out のノードとインターフェースの pod を、YAML �
 | # | 前提 | 確かめ方 | 状態 |
 | --- | --- | --- | --- |
 | H1 | 種類 1・2 の表は、nac-aci 2.1.0 の `.tf` の書き方どおり | 調査（2026-12-07、`.tf` の該当行を読んだ） | 確認済み（2026-12-07） |
-| H2 | nac-aci 2.0.0 でも同じ条件 | 候補を抜き出すスクリプトを 2.0.0 で実行する | 未確認 |
+| H2 | nac-aci 2.0.0 でも同じ条件 | 候補を抜き出すスクリプトを 2.0.0 で実行した（`docs/reviews/2026-12-07-feat-default-conditions-2.md`） | 確認済み（2026-12-07）。前提と違った：VMM ドメインの `allocation` は 2.0.0 では素直に使われる。ほかの種類 1・2 は同じ。`since` で扱う |
 | H3 | `.tf` の 1 行で書かれていない条件はほぼ無い（行をまたぐ条件式は 2 か所で、どちらも既定値の条件ではない） | 調査（2026-12-07） | 確認済み（2026-12-07） |
 | H4 | 琥珀色は、灰色・青みの灰色・版の注意の橙色と見分けられる | 人間が画面と Excel と印刷で見る | 未確認 |
 | H5 | L3Out の一部で、YAML のキーは `pod_id`、既定値のキーは `pod` と名前が違う。今のシートは `pod` の列に既定値を出している | 例の YAML でシートを作り、列を確かめた（`pod_id: 2` のノードに `pod = 1` が並ぶ） | 確認済み（2026-12-07） |

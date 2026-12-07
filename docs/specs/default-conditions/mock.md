@@ -60,7 +60,7 @@ default_conditions:
 
 default_inherited:
   fabric_policies.vmware_vmm_domains:
-    allocation: 参照する VLAN プールの allocation
+    allocation: { from: 参照する VLAN プールの allocation, since: 2.1.0 }
   tenants.l3outs.nodes:
     pod_id: { from: 同じ ID のノードの pod, default_key: pod }
 
@@ -69,6 +69,7 @@ ignore_attrs:
 ```
 
 - `default_key`：既定値を、属性と違う名前のキーから読む（L3Out の `pod_id` の既定値は、`defaults.yaml` の `pod`）
+- `since`：この版より古いカタログでは、印を付けない（nac-aci 2.0.0 の VMM ドメインは、既定値を素直に使う）
 
 ## L3Out のノードのシート
 
