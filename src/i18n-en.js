@@ -154,6 +154,7 @@
     "どこに何の設定があるか": "where is what",
     "どの Pod にどの Policy Group を当てるかを決めます。": "Decides which policy group applies to which pod.",
     "なし（参照の表にある関係の範囲）": "None (within the relations in the reference table)",
+    "参照の表（catalog/overrides.yaml）にある関係と、名前から推定したポリシーの関係だけを示しています。ほかにも参照しているものがある場合があります。": "Only relations in the reference table (catalog/overrides.yaml) and policy relations inferred from names are shown. Other objects may refer to this one too.",
     "ほか {n} 件": "{n} more",
     "ほか {n} 件。検索で絞り込んでください": "{n} more. Search to narrow the list",
     "ほか {n} 行。": "{n} more rows. ",

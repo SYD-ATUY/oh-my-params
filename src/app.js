@@ -676,7 +676,8 @@
     const none = `<div class="none">${T("なし（参照の表にある関係の範囲）")}</div>`;
     p.innerHTML = `<h3>${esc(T("{where}：{attr}", { where: s.title, attr: (o.tenant && o.path !== "tenants" ? o.tenant + " / " : "") + o.name }))}<button class="b icon x" data-close title="${T("閉じる")}">✕</button></h3>${prov}
       <h4>${T("参照先（この行が指しているもの）")}</h4>${outs.length ? "<ul>" + outs.map((x) => `<li>${esc(x.attr)}: ${link(x.to.join("|"), x.name, o.tenant, x.name)}</li>`).join("") + "</ul>" : none}
-      <h4>${T("影響範囲（この行を参照しているもの・{n} 件）", { n: Rf.count(imp) })}</h4>${imp.length ? tree(imp) : none}`;
+      <h4>${T("影響範囲（この行を参照しているもの・{n} 件）", { n: Rf.count(imp) })}</h4>${imp.length ? tree(imp) : none}
+      <div class="none">${esc(T("参照の表（catalog/overrides.yaml）にある関係と、名前から推定したポリシーの関係だけを示しています。ほかにも参照しているものがある場合があります。"))}</div>`;
   }
   // 出どころ：その値を書いたファイルと行（複数あるときは上書きの順。最後が採用された値）
   function provenanceHtml(s, r, col) {
