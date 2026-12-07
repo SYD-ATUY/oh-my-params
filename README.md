@@ -3,9 +3,9 @@
 **A tool for reading, reviewing, and documenting Cisco ACI [Network as Code (NaC)](https://netascode.cisco.com/) data before deployment.**
 
 Compared to dealing directly with ACI’s complex Managed Object (MO) hierarchy in native Terraform resources, NaC YAML is far easier for humans to read.
-However, for operations teams, change approvers, and engineers without deep ACI expertise, YAML alone is still not intuitive enough to grasp the full picture. Key parameters are split across multiple files, many rely on implicit module defaults, and a two-line diff can unexpectedly impact ports in another tenant.
+However, in enterprise environments, operations teams, change approvers, and engineers without deep ACI expertise still struggle to review configurations from YAML alone. Key parameters are split across multiple files, many rely on implicit module defaults, and a two-line diff can unexpectedly impact ports in another tenant.
 
-**Oh My Params** is built to bridge the gap between coders and non-coders. Treating YAML as the Single Source of Truth (SoT), it reimagines traditional manual parameter-sheet workflows by automatically generating familiar parameter sheets, logical topology diagrams, and configuration guides—making changes and their blast radius clear to everyone before running `terraform apply`.
+**Oh My Params** is built to bridge the gap between coders and non-coders. Treating YAML as the Single Source of Truth (SoT), it eliminates manual spreadsheet maintenance by automatically generating familiar parameter sheets, logical topology diagrams, and configuration guides—making changes and their blast radius clear to everyone before running `terraform apply`.
 
 **[Try the demo](https://syd-atuy.github.io/oh-my-params/?demo=compare&lang=en)** — runs in your browser with invented sample data. ·
 [日本語の説明はこちら（README.ja.md）](README.ja.md)
