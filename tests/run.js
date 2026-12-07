@@ -787,6 +787,33 @@ for (const catalog of catalogs) {
     assert.deepStrictEqual(Rf.referrers(a, model, "tenants.vrfs", "SHARED", "common").map((x) => x.name).sort(), ["B1", "B2"]);
     assert.deepStrictEqual(Rf.referrers(a, model, "tenants.vrfs", "SHARED", "T2").map((x) => x.name), ["B2"]);
   });
+  test("refs: every reference in the table shows up as an impact", () => {
+    // AC-6-3：参照の表の各関係について、参照元の行の参照先から影響範囲を引くと、その参照元の行が出る。
+    // 見本データで使われていない関係は、tests/fixtures/references の試験データで補う
+    const data = [sample, load(path.join(__dirname, "fixtures/references"), model)];
+    const lists = Object.keys(model.nodes).filter((p) => model.isList(p));
+    const missing = [];
+    for (const ref of overrides.references) {
+      // 参照元の属性を持つ行のリスト（属性のパスに含まれる、いちばん長いリスト）
+      const listPath = lists.filter((p) => ref.from.startsWith(p + ".")).sort((a, b) => b.length - a.length)[0];
+      const attr = ref.from.slice(listPath.length + 1);
+      let found = false;
+      for (const d of data) {
+        C.each(d.comb.apic, listPath, (item, ctx) => {
+          if (found || !N.isMap(item)) return;
+          const name = model.label(listPath, item, 0), tenant = ctx.tenant || "";
+          for (const r of Rf.referents(d.comb.apic, model, listPath, name, tenant).filter((x) => x.attr === attr)) {
+            for (const to of r.to) {
+              if (Rf.referrers(d.comb.apic, model, to, r.name, tenant).some((x) => x.path === listPath && x.name === name && x.attr === attr)) found = true;
+            }
+          }
+        }, model);
+        if (found) break;
+      }
+      if (!found) missing.push(ref.from);
+    }
+    assert.deepStrictEqual(missing, [], `references not shown as an impact in the test data: ${missing.join(", ")}`);
+  });
 
   // ---------- 確認事項（意図的に問題を入れたデータ） ----------
   const ids = new Set(issues.checks.map((c) => c.id));

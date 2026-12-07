@@ -13,3 +13,4 @@ Do not copy real `*.nac.yaml` files here, not even partly. `tests/check_public.p
 | `sample/` | A small, valid fabric. The tests expect no checks to fire. |
 | `issues/` | Data with intentional problems. The tests expect each check to fire. |
 | `sample_v2/` | `sample/` with a few changes (BD added and changed, a static port removed, a VLAN moved outside the pool). Used to test the comparison. |
+| `references/` | Uses the references in `catalog/overrides.yaml` that `sample/` does not (VMM domains, an external EPG providing a contract, leaf switch and interface profiles, a pod policy group). The tests expect every reference in the table to show up as an impact. |

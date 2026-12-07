@@ -1,0 +1,42 @@
+# Invented data for tests (tests/fixtures/README.md). It uses the references in catalog/overrides.yaml that the
+# sample data does not: VMware VMM domains, an external EPG providing a contract, leaf switch and interface
+# profiles (the manual way of writing access policies), and a pod with a pod policy group.
+apic:
+  access_policies:
+    vlan_pools:
+      - { name: POOL-VMM, allocation: dynamic }
+    aaeps:
+      - { name: AAEP-VMM, vmware_vmm_domains: [VMM-1] }
+    leaf_interface_policy_groups:
+      - { name: PG-MANUAL, type: access, aaep: AAEP-VMM }
+    leaf_interface_profiles:
+      - name: IFP-101
+        selectors:
+          - { name: PORT-1, policy_group: PG-MANUAL }
+    leaf_switch_profiles:
+      - { name: SWP-101, interface_profiles: [IFP-101] }
+  fabric_policies:
+    vmware_vmm_domains:
+      - { name: VMM-1, vlan_pool: POOL-VMM }
+    pod_policy_groups:
+      - { name: POD-PG-REF }
+  pod_policies:
+    pods:
+      - { id: 1, policy: POD-PG-REF }
+  tenants:
+    - name: TENANT-R
+      vrfs:
+        - { name: VRF-R }
+      contracts:
+        - { name: CON-R }
+      bridge_domains:
+        - { name: BD-R, vrf: VRF-R }
+      application_profiles:
+        - name: AP-R
+          endpoint_groups:
+            - { name: EPG-R, bridge_domain: BD-R, vmware_vmm_domains: [{ name: VMM-1 }] }
+      l3outs:
+        - name: L3OUT-R
+          vrf: VRF-R
+          external_endpoint_groups:
+            - { name: EXT-R, contracts: { providers: [CON-R] } }
