@@ -1,4 +1,4 @@
-Status: Approved
+Status: In Review
 
 # 要件
 
@@ -64,3 +64,37 @@ GitHub Actions は、Node.js 20 で動くアクションの廃止を進めてい
 
 - アクションをコミットのハッシュで固定すること。今のとおり、メジャー版のタグで指定する。固定すると、更新のたびにハッシュを調べ直す手間が増えるため。固定が必要になったら、別の要件にする。
 - 自己ホストのランナー（使っていない）。
+
+## 3. CI の権限を最小にする
+
+### 背景
+
+`ci.yml` は、ワークフローの全体に `contents: write` を付けている。リリースのときにしか要らない書き込みの権限が、pull request と `main` への push のたびに、試験やビルドで実行するコードにも渡っている（2026-12-07 のレビューの指摘）。
+
+### 受け入れ基準
+
+- AC-3-1：`ci.yml` の全体の権限は `contents: read` にし、`contents: write` は、タグのときだけ動くリリースの job にだけ付ける。
+- AC-3-2：リリースの job は、今と同じく、公開前の検査（`--history --require-denylist`）を通ってから、試験とビルドの job で作った `dist/oh-my-params.html` をリリースに添付する。検査を通らなければ添付しない。
+- AC-3-3：リリースの job の checkout は、認証の情報を作業ツリーに残さない（`persist-credentials: false`）。この job で実行するリポジトリのコードが、書き込みの権限を使えないようにするため。
+
+### 対象外
+
+- `catalog-update.yml` の権限（プルリクエストを作るのに `contents: write` と `pull-requests: write` が要る。job は 1 つで、分けても権限は減らない）。
+- `main` の保護と Dependabot の設定（GitHub のリポジトリの設定で、人間が行う）。
+
+## 4. 同梱の js-yaml の既知の脆弱性を直す
+
+### 背景
+
+`vendor/js-yaml.min.js` は 4.1.0 で、GitHub Advisory Database に、4.x で 4.3.2 未満に当たる high の既知の脆弱性が 3 件ある（GHSA-2883-xcg3-v3hh、GHSA-5p4m-2wfm-xmqj、GHSA-52cp-r559-cp3m。どれも特定の YAML で CPU を使い切るサービス拒否）。このツールは利用者の YAML を読み、`examples/pr-review.yml` のように、プルリクエストのデータを CI で読む使い方がある。同梱のファイルは、Dependabot が検出しない（2026-12-07 のレビューの指摘）。
+
+### 受け入れ基準
+
+- AC-4-1：`vendor/js-yaml.min.js` を、上の既知の脆弱性が直った 4.x の版（4.3.3）にする。ファイルは npm の公開されたパッケージから取り、npm が示す完全性のハッシュと一致することを確かめる。
+- AC-4-2：YAML の読み方を変えない。今の試験（タグ、core schema、マージキーとアンカー、構文の誤りの行、値の出どころ）と、公式の nac-aci の例の smoke test が、そのまま通る。
+- AC-4-3：`NOTICE` の版の表記を新しい版にする。
+
+### 対象外
+
+- js-yaml 5.x への移行（API が変わり、5.x にも既知の脆弱性がある）。
+- `vendor/exceljs.min.js`（4.4.0 は最新版で、ExcelJS 本体の既知の脆弱性には当たらない。同梱の依存先は、リリース前の確認で扱う）。
