@@ -17,6 +17,7 @@ However, in enterprise environments, operations teams, change approvers, and eng
 - **One HTML file, nothing to install.** Open it in Chrome or Edge. Your YAML never leaves the browser.
 - **The whole data model.** Every list in your data gets a sheet, arranged in Tenant / Fabric tabs like the APIC GUI.
   Generated from the [nac-aci](https://github.com/netascode/terraform-aci-nac-aci) module, so it follows new releases.
+- **nac-aci 2.0.0 and 2.1.0.** The release is read from your Terraform files and its data model is used; for other releases the nearest older one is used, with a warning in the header ([Supported versions](#supported-versions)).
 - **What the fabric will get.** Values you left out are filled with the NaC default (or your `defaults.nac.yaml`) and
   shown in grey. Files are merged with the same rules as NaC.
 - **Excel output** with cover page, revision history, table of contents, diagrams and findings.
