@@ -41,6 +41,18 @@ Oh My Params keeps the familiar sheets but moves the source of truth to the YAML
 
 You can start at any step. The goal is not to produce parameter sheets, but to stop maintaining spreadsheets by hand.
 
+### Five jobs the spreadsheet used to do
+
+If you stop maintaining spreadsheets by hand, each job they did needs a new home. With NaC:
+
+| Job | Before (spreadsheet) | With NaC | What Oh My Params does |
+| --- | --- | --- | --- |
+| Design agreement | Designers and customers agree on the values in one table | Pull request review | Writes the changed parameters, findings and diagrams into the pull request ([`examples/pr-review.yml`](examples/pr-review.yml)) |
+| Approval and delivery evidence | The "this is what we built" deliverable | The approved commit, and documents generated from it | Excel output marked as generated, with the generation time and an identifier of the input data |
+| Input for the build | What engineers type into the CLI or GUI | Terraform applies the YAML | – |
+| Test baseline | What you compare the devices against by eye | `terraform plan` shows no changes; tests with [nac-test](https://github.com/netascode/nac-test) | – |
+| Operations reference | The record of how things are configured now | The YAML on the main branch in Git (the desired state of the network) | Makes that YAML readable as parameter sheets, diagrams and a guide. It matches the fabric when `terraform plan` shows no changes |
+
 ### The YAML in Git is the source of truth. The sheets are not.
 
 This tool exists to move teams from hand-maintained parameter sheets to configuration as code — not to keep
