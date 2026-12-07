@@ -238,6 +238,32 @@ class NacData(unittest.TestCase):
         )
         self.assertEqual([n for n, _ in self.lines(text)], [7, 8])
 
+    def test_secret_judgement_matches_viewer(self):
+        # AC-5-2：画面（src/model.js の isSecret）と同じく、鍵の番号・公開鍵・ハッシュの種類・タグの名前は秘密ではない
+        text = (
+            "apic:\n"
+            "  access_policies:\n"
+            "    mcp:\n"
+            "      key: plain-mcp-key\n"
+            "    interface_policies:\n"
+            "      port_channel_policies:\n"
+            "        - { name: PC1, hash_key: src-ip }\n"
+            "  fabric_policies:\n"
+            "    remote_locations:\n"
+            "      - { name: R1, ssh_public_key: ssh-ed25519-AAAA }\n"
+            "  tenants:\n"
+            "    - name: T\n"
+            "      l3outs:\n"
+            "        - name: L\n"
+            "          ospf: { auth_key_id: 3 }\n"
+            "      application_profiles:\n"
+            "        - name: A\n"
+            "          endpoint_groups:\n"
+            "            - name: E\n"
+            "              tag_annotations: [{ key: env, value: prod }]\n"
+        )
+        self.assertEqual(self.lines(text), [(4, "secret value in key (use !env, !vault or sample-not-a-real-...)")])
+
     def test_secret_under_defaults(self):
         text = "defaults:\n  apic:\n    fabric_policies:\n      config_passphrase: plain\n"
         self.assertEqual([n for n, _ in self.lines(text)], [4])

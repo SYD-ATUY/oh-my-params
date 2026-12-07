@@ -25,6 +25,8 @@
       this.version = (catalog.source && catalog.source.version) || "?";
       this.secretRes = ((this.ov.secrets && this.ov.secrets.attr_patterns) || []).map((p) => new RegExp(p, "i"));
       this.secretPaths = new Set((this.ov.secrets && this.ov.secrets.paths) || []);
+      // 秘密ではないもの：属性名（どのパスでも）か、属性のパス（そのパスでだけ）
+      this.secretExcept = new Set((this.ov.secrets && this.ov.secrets.except) || []);
       // タブとグループ：長いパスほど優先
       this.placement = [];
       for (const tab of this.ov.tabs || []) {
@@ -86,6 +88,7 @@
     }
     isSecret(path, attr) {
       const full = path ? `${path}.${attr}` : attr;
+      if (this.secretExcept.has(attr) || this.secretExcept.has(full)) return false;
       if (this.secretPaths.has(full) || this.secretPaths.has(path)) return true;
       return this.secretRes.some((re) => re.test(attr));
     }
