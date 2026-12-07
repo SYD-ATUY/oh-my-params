@@ -1,4 +1,4 @@
-Status: In Review
+Status: Approved
 
 # 秘密の値と、公開の安全性を試験で見張る：タスク
 
