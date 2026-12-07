@@ -74,7 +74,8 @@ Status: Approved
 | 画面の確認 | `python3 build.py` の後、`dist/oh-my-params.html` を Chrome か Edge で開く（`?demo`、`?demo=compare`、`&lang=en` / `&lang=ja`） | 人間が行う。エージェントは自動の試験で代えられない画面の確認を未実施と報告する |
 | Output 文書の生成 | 未定 | 8 節を参照 |
 | 公開の前（最初の push の前、リリースの前） | `OMP_PUBLIC_DENYLIST=<禁止語> python3 tests/check_public.py --history --require-denylist` | 人間が行う。履歴のすべての版と、コミットの作者・コミッター・メッセージを検査する。禁止語は 1 行 1 語。CI では `pages.yml` と、タグでの `ci.yml` が、secret `PUBLIC_DENYLIST` を使って同じ検査を行い、通らなければ公開しない（`docs/specs/public-check/`） |
-| リリース前 | `npm test && python3 build.py`、smoke、画面の確認、公開の前の検査 | 人間がタグ `v*` を push すると、`ci.yml` が `dist/oh-my-params.html` をリリースに添付する |
+| 同梱のライブラリの確認（リリース前） | `gh api "advisories?ecosystem=npm&affects=js-yaml@<版>"`、`gh api "advisories?ecosystem=npm&affects=exceljs@<版>"` | 人間か、エージェント（ネットワークが要る）。`vendor/` のファイルは Dependabot が検出しないため、手で確かめる。版は `NOTICE` にある。ExcelJS の同梱の依存先は `THIRD_PARTY_NOTICES.txt` の一覧を見て、既知の脆弱性の有無を確かめる。見つかったら、リリースの前に版を上げるかを人間が決める |
+| リリース前 | `npm test && python3 build.py`、smoke、画面の確認、公開の前の検査、同梱のライブラリの確認 | 人間がタグ `v*` を push すると、`ci.yml` が `dist/oh-my-params.html` をリリースに添付する |
 
 ### 確かめ方の区分（`AGENTS.md` 第 6 章の「前提と確かめ方」）
 
@@ -169,6 +170,7 @@ Status: Approved
 - `main` への push：リモートは未設定です（2026-12-06 時点）。設定した後の `main` への push は人間が行います。`main` への push で `pages.yml` がデモを公開するため、push は公開を兼ねます。`pages.yml` は、公開の前に、履歴の全体を禁止語つきで検査し、通らなければ公開しません（`docs/specs/public-check/`）。そのため、GitHub の secret `PUBLIC_DENYLIST` を設定するまで、デモは公開されません。履歴に残った架空の例（公開のアドレスとメールアドレス）は、`tests/public-allowlist.txt` で許可します。項目の追加は、レビューの記録の承認を経ます。
 - 配布物と作り方：`dist/oh-my-params.html`（`python3 build.py`）。版は `VERSION` に書き、`CHANGELOG.md` を更新します。
 - 配布・デプロイ：人間がタグ `v<版>` を push し、`ci.yml` がリリースに HTML を添付します。GitHub Pages は `main` への push で更新されます。
+- GitHub の設定（人間が行う）：`main` はルールセットで、force push と削除を禁止します。CI が通ることは必須にしていません。今の取り込みの手順（手元でマージし、人間が `main` に直接 push する）では、必須にすると push が拒否されるためです。必須にするのは、プルリクエストで取り込む手順に変えるときに決めます（2026-12-07 に人間が決定）。Dependabot は、アラートと自動のセキュリティ更新だけを使います。版の更新（`.github/dependabot.yml`）は使いません。Dependabot のプルリクエストも、ほかの変更と同じく記録と承認を経て取り込みます。
 - リリース前の確認：3 節の「リリース前」。
 - 手続きの実績の集め方：未定（案：配布のたびに、`docs/reviews/` の記録の数を区分ごとに数え、承認の手戻り（承認が無効になった回数）とあわせて `CHANGELOG.md` の版の節の末尾に書く）。最初の配布のときに決めます。
 - 秘密情報や実環境の扱い：実在の NaC のデータは `data/`、`local/`（git の管理外）に置きます。顧客名、サイトコード、ホスト名、社内のドメイン名は、手元では `.public-denylist`（git の管理外）に、CI では secret `PUBLIC_DENYLIST` に書き、`check_public.py` で検査します。
@@ -200,5 +202,4 @@ Status: Approved
 
 - 現在のリリース・開発段階：`VERSION` は `2.0.0-dev` で、2.0.0 は未リリースです。`feat/child-preview` に、`main` に取り込んでいない 7 コミットがあります。
 - 既存の機能（2.0.0-dev までに作ったもの）の要件と spec は、遡って書きません（2026-12-06 に人間が決定）。`docs/requirements.md` と `docs/specs/` には、これからの変更の分だけを書きます。既存の機能に触れる変更では、その変更で変わる振る舞いだけを要件と spec に書きます。
-- README のデモのリンクと `examples/pr-review.yml` の `OWNER` が置き換えられていません。リモートを設定するときに直します。
 - `docs/agents-rationale.md`（`AGENTS.md` から参照）がリポジトリにありません。
