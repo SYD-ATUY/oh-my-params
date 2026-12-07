@@ -1,6 +1,6 @@
 # Changelog
 
-## 2.0.0 (unreleased)
+## 2.0.0 (2026-12-07)
 
 Rewrite. The viewer is generated from a catalog of the nac-aci data model instead of hand-written sheets.
 
@@ -57,6 +57,18 @@ Rewrite. The viewer is generated from a catalog of the nac-aci data model instea
 - Guide tab: access policy / tenant / fabric-wide chains built up step by step with APIC GUI location, YAML path
   and sheet per object; traces a chosen static port, EPG or pod in the loaded data (bundled sample when none)
 - Source split into modules with tests; `build.py` assembles the single HTML file
+- Child lists: a parent cell summarises one to three child rows; pointing at the count shows the child rows as a small table
+- References: `*_policy` attributes are linked to their policy lists; jump from a table cell to the referenced row.
+  Inferred references are not reported as missing (APIC has default policies with those names)
+- Column filters like Excel's AutoFilter; the version is shown at the bottom right; the input pane folds to the left
+- Guide: infra L3Outs without `multipod: true` appear in the Multi-Pod chapter
+- Security: bundled js-yaml 4.3.3, which fixes three high-severity denial-of-service advisories for crafted YAML
+  (GHSA-2883-xcg3-v3hh, GHSA-5p4m-2wfm-xmqj, GHSA-52cp-r559-cp3m). YAML merge keys may bring in up to 1,000,000 keys
+  in total: js-yaml's own limit of 10,000 rejects large but valid NaC data, while merge chains still fail within a second
+- Publishing checks for this repository (`tests/check_public.py`): secrets in NaC data, private keys and tokens,
+  public IPv6 addresses, serial numbers, image metadata and the whole git history (`--history`, with an allowlist for
+  invented examples); GitHub Pages and releases are published only after these checks pass
+- CI: current major versions of the actions (Node.js 24); write access only in the release job
 
 ## 1.x
 
