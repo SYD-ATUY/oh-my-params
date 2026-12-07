@@ -115,6 +115,8 @@
         if (a === "name_suffix" || obj[a] !== undefined || meta.list || model.ignored(mapPath, a)) continue;
         if (model.node(mapPath ? `${mapPath}.${a}` : a)) continue;
         if (model.defaultNotApplicable(mapPath, a, itemForDefaults || obj)) continue;
+        // 同じ要素のほかの値によって使われない既定値は出さない（判断できない null のときは出す）
+        if (model.defaultConditionMet(mapPath, a, itemForDefaults || obj, userDefaults) === false) continue;
         const d = model.defaultOf(mapPath, a, userDefaults);
         if (d && opts.defaultColumns) put(s, row, prefix + a, cellOf(mapPath, a, d.v, true, d.src), true);
       }
@@ -162,6 +164,7 @@
       if (!showDefaults) return;
       for (const [a, meta] of Object.entries(model.attrs(path))) {
         if (a === "name_suffix" || obj[a] !== undefined || meta.list || model.node(path ? `${path}.${a}` : a)) continue;
+        if (model.defaultConditionMet(path, a, obj, userDefaults) === false) continue;
         const d = model.defaultOf(path, a, userDefaults);
         if (d && opts.defaultColumns) settingRow(path, a, cellOf(path, a, d.v, true, d.src));
       }

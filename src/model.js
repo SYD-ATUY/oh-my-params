@@ -122,6 +122,30 @@
       if (a && a.default !== undefined && a.default !== null && !isMap(a.default)) return { v: a.default, src: "module" };
       return null;
     }
+    /**
+     * 既定値が使われるか（overrides の default_conditions。docs/specs/default-conditions の種類 1）。
+     * true＝使われる（条件が無いときも）、false＝使われない、null＝判断できない（条件の値がタグなど）。
+     * when はすべて合うとき、unless はどれも合わないときに使われる。written_only は YAML に書いた値だけを見る
+     * （nac-aci が try(x.type == "2R3C", false) と書くもの）。ほかは書いた値、無ければ既定値を見る
+     */
+    defaultConditionMet(path, attr, item, userDefaults) {
+      const c = this.ov.default_conditions && this.ov.default_conditions[path] && this.ov.default_conditions[path][attr];
+      if (!c) return true;
+      // 合う：true、合わない：false、分からない：null
+      const test = ([k, want]) => {
+        let v = item[k];
+        if (v === undefined || v === null) {
+          const d = c.written_only ? null : this.defaultOf(path, k, userDefaults);
+          v = d ? d.v : undefined;
+        }
+        if (v !== undefined && v !== null && typeof v === "object") return null;
+        return v !== undefined && v !== null && String(v) === String(want);
+      };
+      const when = Object.entries(c.when || {}).map(test), unless = Object.entries(c.unless || {}).map(test);
+      if (when.includes(false) || unless.includes(true)) return false;
+      if (when.includes(null) || unless.includes(null)) return null;
+      return true;
+    }
     defaultNotApplicable(path, attr, item) {
       const r = this.ov.default_not_applicable && this.ov.default_not_applicable[path];
       return !!(r && r[attr] && r[attr].some((k) => item[k] !== undefined && item[k] !== null));

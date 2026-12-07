@@ -1,0 +1,20 @@
+# 条件によって使われない既定値（docs/specs/default-conditions の種類 1）の試験の材料。値はすべて例の値
+apic:
+  tenants:
+    - name: TENANT-COND
+      vrfs:
+        - name: VRF-NDO
+          ndo_managed: true
+        - name: VRF-LOCAL
+      policies:
+        data_plane_policing_policies:
+          - name: POL-1R2C
+          - name: POL-2R3C
+            type: 2R3C
+            conform_action: mark
+          - name: POL-TAG
+            type: !env POLICING_TYPE
+        ip_sla_policies:
+          - name: SLA-ICMP
+          - name: SLA-HTTP
+            sla_type: http

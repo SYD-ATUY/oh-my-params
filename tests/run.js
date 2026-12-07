@@ -484,6 +484,43 @@ for (const catalog of catalogs) {
     assert.ok(V.wanted("repo/.terraform/modules/modules.json") && V.wanted("repo/.terraform/modules/aci/defaults/defaults.yaml"));
     assert.ok(!V.wanted("repo/.terraform/modules/aci/examples/full/data.yaml") && !V.wanted("repo/.git/config") && !V.wanted("repo/README.md"));
   });
+  test("default conditions: a default is left out when its condition is not met", () => {
+    // AC-7-1 (c)：同じ要素の別の属性の値によっては使われない既定値は、条件に合わなければ出さない（overrides の default_conditions）
+    const dir = path.join(__dirname, "fixtures/default-conditions");
+    const r = load(dir, model);
+    const val = (s, name, h) => { const i = s.rows.findIndex((x) => x[col(s, "name")].v === name); assert.ok(i >= 0, name); const j = col(s, h); return j < 0 ? undefined : s.rows[i][j]; };
+    const isDefault = (c) => !!(c && c.d && c.v !== "");
+    const dpp = sheet(r, "tenants.policies.data_plane_policing_policies");
+    assert.ok(!isDefault(val(dpp, "POL-1R2C", "peak_rate")), "type is 1R2C (default): peak_rate is not used");
+    assert.ok(!isDefault(val(dpp, "POL-1R2C", "conform_mark_cos")));
+    assert.ok(isDefault(val(dpp, "POL-2R3C", "peak_rate")), "type 2R3C: peak_rate default is shown");
+    assert.ok(isDefault(val(dpp, "POL-2R3C", "conform_mark_cos")), "conform_action mark");
+    assert.ok(!isDefault(val(dpp, "POL-2R3C", "exceed_mark_cos")), "exceed_action is not mark");
+    // 条件の値がタグで分からないときは、既定値を出す（印は種類 2 と同じ。タスク 4）
+    assert.ok(isDefault(val(dpp, "POL-TAG", "peak_rate")), "a tag cannot be judged: the default stays");
+    const sla = sheet(r, "tenants.policies.ip_sla_policies");
+    assert.ok(!isDefault(val(sla, "SLA-ICMP", "http_uri")), "sla_type defaults to icmp");
+    assert.ok(isDefault(val(sla, "SLA-HTTP", "http_uri")));
+    const vrf = sheet(r, "tenants.vrfs");
+    assert.ok(!isDefault(val(vrf, "VRF-NDO", "enforcement_direction")), "ndo_managed: the module does not set it");
+    assert.ok(isDefault(val(vrf, "VRF-LOCAL", "enforcement_direction")));
+    // written_only：defaults.nac.yaml で type を 2R3C にしても、nac-aci は書いた値だけを見るので peak_rate は使われない
+    const comb = N.combine(N.parseYaml(fs.readFileSync(path.join(dir, "tenant.nac.yaml"), "utf8"), yaml).map((doc) => ({ doc, source: "t" })), (mp, it, i) => model.label(mp, it, i));
+    const ud = { apic: { tenants: { policies: { data_plane_policing_policies: { type: "2R3C" }, ip_sla_policies: { sla_type: "http" } } } } };
+    const b = S.buildSheets(comb.apic, model, ud, {});
+    assert.strictEqual(val(sheet(b, "tenants.policies.data_plane_policing_policies"), "POL-1R2C", "type").v, "2R3C");
+    assert.ok(!isDefault(val(sheet(b, "tenants.policies.data_plane_policing_policies"), "POL-1R2C", "peak_rate")), "written_only");
+    // 書いた値か既定値を見るもの：defaults.nac.yaml の sla_type が http なら、http_uri は使われる
+    assert.ok(isDefault(val(sheet(b, "tenants.policies.ip_sla_policies"), "SLA-ICMP", "http_uri")));
+    // 判断の関数（DOM を使わない）
+    const m = new Model(catalog, overrides);
+    const P = "tenants.policies.data_plane_policing_policies";
+    assert.strictEqual(m.defaultConditionMet(P, "peak_rate", { type: "2R3C" }, null), true);
+    assert.strictEqual(m.defaultConditionMet(P, "peak_rate", {}, null), false);
+    assert.strictEqual(m.defaultConditionMet(P, "peak_rate", { type: N.parseYaml("a: !env X", yaml)[0].a }, null), null);
+    assert.strictEqual(m.defaultConditionMet(P, "name", {}, null), true, "no condition");
+    assert.strictEqual(m.defaultConditionMet("tenants.vrfs", "enforcement_direction", { ndo_managed: false }, null), true);
+  });
   test("defaults: cells keep where a default comes from", () => {
     // AC-7-1：既定値のセルに出どころ（user＝defaults.nac.yaml、modfile＝モジュールの defaults.yaml、module＝同梱のカタログ）を残す
     const sp = sheet(sample, "tenants.application_profiles.endpoint_groups.static_ports");
