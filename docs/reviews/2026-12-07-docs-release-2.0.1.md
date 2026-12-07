@@ -1,4 +1,4 @@
-Status: In Review
+Status: Approved
 
 # docs/release-2.0.1
 
