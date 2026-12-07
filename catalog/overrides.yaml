@@ -126,6 +126,63 @@ default_not_applicable:
   tenants.application_profiles.endpoint_groups.static_endpoints:
     module: [channel]
 
+# The default of an attribute is used only when another attribute of the same item has a value
+# (docs/specs/default-conditions, kind 1). when: all must match; unless: none may match.
+# written_only: look at the value written in the YAML only (nac-aci writes try(x.type == "2R3C", false));
+# otherwise the written value, or its default. Checked against tests/default-condition-candidates.txt.
+default_conditions:
+  access_policies.interface_policies.data_plane_policing_policies:
+    peak_rate: { when: { type: 2R3C }, written_only: true }
+    peak_rate_unit: { when: { type: 2R3C }, written_only: true }
+    burst_excessive: { when: { type: 2R3C }, written_only: true }
+    burst_excessive_unit: { when: { type: 2R3C }, written_only: true }
+    conform_mark_cos: { when: { conform_action: mark }, written_only: true }
+    conform_mark_dscp: { when: { conform_action: mark }, written_only: true }
+    exceed_mark_cos: { when: { exceed_action: mark }, written_only: true }
+    exceed_mark_dscp: { when: { exceed_action: mark }, written_only: true }
+    violate_mark_cos: { when: { violate_action: mark }, written_only: true }
+    violate_mark_dscp: { when: { violate_action: mark }, written_only: true }
+  tenants.policies.data_plane_policing_policies:
+    peak_rate: { when: { type: 2R3C }, written_only: true }
+    peak_rate_unit: { when: { type: 2R3C }, written_only: true }
+    burst_excessive: { when: { type: 2R3C }, written_only: true }
+    burst_excessive_unit: { when: { type: 2R3C }, written_only: true }
+    conform_mark_cos: { when: { conform_action: mark }, written_only: true }
+    conform_mark_dscp: { when: { conform_action: mark }, written_only: true }
+    exceed_mark_cos: { when: { exceed_action: mark }, written_only: true }
+    exceed_mark_dscp: { when: { exceed_action: mark }, written_only: true }
+    violate_mark_cos: { when: { violate_action: mark }, written_only: true }
+    violate_mark_dscp: { when: { violate_action: mark }, written_only: true }
+  tenants.policies.ip_sla_policies:
+    http_uri: { when: { sla_type: http } }
+    http_method: { when: { sla_type: http } }
+    http_version: { when: { sla_type: http } }
+  tenants.l3outs.bgp_infra_peers:
+    source_interface_type: { when: { peer_type: wan } }
+  tenants.l3outs.node_profiles.bgp_infra_peers:
+    source_interface_type: { when: { peer_type: wan } }
+  tenants.vrfs:
+    enforcement_direction: { unless: { ndo_managed: true } }
+
+# A value from another object comes before the default (kind 2). The text says which; it is translated in
+# src/i18n-en.js. default_key: the default is read from another key of defaults.yaml (the L3Out pod_id
+# default is under pod).
+default_inherited:
+  fabric_policies.vmware_vmm_domains:
+    allocation: 参照する VLAN プールの allocation
+  fabric_policies.nutanix_vmm_domains:
+    allocation: 参照する VLAN プールの allocation
+  tenants.l3outs.nodes:
+    pod_id: { from: 同じ ID のノードの pod, default_key: pod }
+  tenants.l3outs.node_profiles.nodes:
+    pod_id: { from: 同じ ID のノードの pod, default_key: pod }
+  tenants.l3outs.node_profiles.interface_profiles.interfaces:
+    pod_id: { from: 同じ ID のノードの pod, default_key: pod }
+  tenants.sr_mpls_l3outs.node_profiles.interface_profiles.interfaces:
+    pod_id: 同じ ID のノードの pod
+  tenants.vxlan_l3outs.node_profiles.interface_profiles.interfaces:
+    pod_id: 同じ ID のノードの pod
+
 # References checked on the 確認事項 tab. scope: tenant = same tenant or "common".
 references:
   - { from: tenants.bridge_domains.vrf, to: tenants.vrfs, scope: tenant }
