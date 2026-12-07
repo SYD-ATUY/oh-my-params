@@ -219,6 +219,36 @@
     return N.originOf(m, segs[segs.length - 1]);
   }
 
+  // 行の中の「名前:」（ブロックの書き方の 1 つ、フローの書き方 { a: 1, b: 2 } の各属性）
+  const LINE_KEY_RE = /(?:^|[\s{,-])([A-Za-z0-9_]+)\s*:(?=\s|$)/g;
+
+  /**
+   * 値の出どころの各行：[{ source, line, text }]。行を示さないときは text の代わりに hidden: true。
+   * 伏せ字のときは、押したセルではなく、示そうとする行の中身で決める。{ ip: …, remote_as: …, password: … } の
+   * remote_as を押しても password が見えないように。属性名を読み取れない行（リストの値だけの行など）は、
+   * 秘密が無いと言い切れないので示さない。
+   */
+  function provenanceLines(sheet, row, col, sources, model, opts) {
+    const mask = !opts || opts.mask !== false;
+    const ci = sheet.columns.findIndex((c) => c.h === col);
+    const cellSecret = ci >= 0 && row[ci] && row[ci].s;
+    // 行の属性が属する map のパス。設定のシートは行の rid（fabric_policies.ntp.x）から
+    const segs = String(col).replace(/ \(#\)$/, "").split(".");
+    const mapPath = sheet.kind === "settings" ? String(row.rid || "").split(".").slice(0, -1).join(".") : [sheet.path, ...segs.slice(0, -1)].filter(Boolean).join(".");
+    // overrides の paths で秘密にした属性（communities など）は、パスの最後の名前でも秘密とみなす。
+    // name だけは多くのリストのキーなので、パスで判定する（SNMP のコミュニティ名など）
+    const tails = new Set([...model.secretPaths].map((p) => p.split(".").pop()).filter((k) => k !== "name"));
+    const secretKey = (k) => model.isSecret(mapPath, k) || tails.has(k);
+    return originOfCell(row, col).map((o) => {
+      const f = sources.find((x) => x.name === o.source);
+      const text = f && o.line ? String(f.text).split(/\r?\n/)[o.line - 1] : undefined;
+      if (text === undefined) return { source: o.source, line: o.line };
+      const keys = [...text.matchAll(LINE_KEY_RE)].map((m) => m[1]);
+      if (mask && (cellSecret || !keys.length || keys.some(secretKey))) return { source: o.source, line: o.line, hidden: true };
+      return { source: o.source, line: o.line, text: text.trim().slice(0, 120) };
+    });
+  }
+
   function auxSheets(userDefaults, other, opts, model) {
     const out = [];
     const leafRows = (v, path, push) => {
@@ -248,7 +278,7 @@
     return [sheet.columns.map((c) => q(c.h)).join("\t")].concat(sheet.rows.map((r) => r.map((c) => q(c.v)).join("\t"))).join("\r\n");
   }
 
-  const api = { buildSheets, auxSheets, toTsv, titleOf, human, show, MASK, originOfCell };
+  const api = { buildSheets, auxSheets, toTsv, titleOf, human, show, MASK, originOfCell, provenanceLines };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else (root.OMP = root.OMP || {}).sheets = api;
 })(typeof window !== "undefined" ? window : globalThis);

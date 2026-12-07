@@ -688,24 +688,27 @@
     if (r.ds === "del") return head + note(T("変更前のデータにだけある行です。"));
     if (cell.d) return head + note(T("YAML に書かれていないため、既定値を表示しています（defaults.nac.yaml またはデータモデルの既定値）。"));
     // 比較中は表示用の行が作り直されているので、変更後のシートの同じ行から引く
-    const after = (sheets.find((x) => x.id === s.id) || { rows: [] }).rows.find((x) => x.rid === r.rid) || r;
-    const list = S.originOfCell(after, c.h);
-    const listHtml = (lst, srcList) => {
+    const afterSheet = sheets.find((x) => x.id === s.id) || s;
+    const after = afterSheet.rows.find((x) => x.rid === r.rid) || r;
+    // 行を示すかは S.provenanceLines が決める（秘密の値を含む行は示さない）
+    const linesOf = (sh, row, srcList) => S.provenanceLines(sh, row, c.h, srcList, model, { mask: opts.mask !== false });
+    const listHtml = (lst) => {
       if (!lst.length) return `<div class="none">${esc(T("出どころを特定できませんでした（件数の列・マージキー（<<）で入った値など）。"))}</div>`;
-      const lineText = (src, line) => { const f = srcList.find((x) => x.name === src); const t = f && line ? String(f.text).split(/\r?\n/)[line - 1] : ""; return t ? `<code>${esc(t.trim().slice(0, 120))}</code>` : ""; };
-      return "<ul>" + lst.map((x, i) => `<li>${esc(x.source)}${x.line ? esc(T("：{n} 行目", { n: x.line })) : ""} ${lineText(x.source, x.line)}${lst.length > 1 ? (i === lst.length - 1 ? ` <b>${T("（採用）")}</b>` : ` <span class="attr">${T("上書きされた")}</span>`) : ""}</li>`).join("") + "</ul>";
+      const lineText = (x) => (x.text ? `<code>${esc(x.text)}</code>` : "");
+      const hidden = lst.some((x) => x.hidden) ? `<div class="none">${esc(T("秘密の値を含むため、YAML の行は表示しません。"))}</div>` : "";
+      return "<ul>" + lst.map((x, i) => `<li>${esc(x.source)}${x.line ? esc(T("：{n} 行目", { n: x.line })) : ""} ${lineText(x)}${lst.length > 1 ? (i === lst.length - 1 ? ` <b>${T("（採用）")}</b>` : ` <span class="attr">${T("上書きされた")}</span>`) : ""}</li>`).join("") + "</ul>" + hidden;
     };
-    if (cell.prev === undefined) return head + listHtml(list, comparing() ? planSources : sources);
+    if (cell.prev === undefined) return head + listHtml(linesOf(afterSheet, after, comparing() ? planSources : sources));
     // 変更したセル：変更前（現在のデータ）と変更後（変更想定）を、それぞれの出どころと一緒に
     const bs = baseSheets.find((x) => x.id === s.id), br = bs && bs.rows.find((x) => x.rid === r.rid);
     const bIdx = bs ? bs.columns.findIndex((x) => x.h === c.h) : -1;
     const bCell = br && bIdx >= 0 ? br[bIdx] : null;
-    const bList = br ? S.originOfCell(br, c.h) : [];
+    const bList = br ? linesOf(bs, br, sources) : [];
     const show = (v) => (v === "" || v === undefined ? T("（なし）") : v);
     const dflt = `<div class="none">${T("既定値（YAML に書かれていない）")}</div>`;
     return `<h4>${esc(T("変更：{col}", { col: c.h }))}</h4><table class="cmpv">
-      <tr><th>${T("変更前（現在）")}</th><td class="was">${esc(show(cell.prev))}</td><td>${bCell && bCell.d ? dflt : listHtml(bList, sources)}</td></tr>
-      <tr><th>${T("変更後（変更想定）")}</th><td class="now">${esc(show(cell.v))}</td><td>${cell.d ? dflt : listHtml(list, planSources)}</td></tr>
+      <tr><th>${T("変更前（現在）")}</th><td class="was">${esc(show(cell.prev))}</td><td>${bCell && bCell.d ? dflt : listHtml(bList)}</td></tr>
+      <tr><th>${T("変更後（変更想定）")}</th><td class="now">${esc(show(cell.v))}</td><td>${cell.d ? dflt : listHtml(linesOf(afterSheet, after, planSources))}</td></tr>
     </table>`;
   }
   $("refPanel").addEventListener("click", (e) => {
