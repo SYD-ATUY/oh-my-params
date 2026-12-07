@@ -80,14 +80,18 @@
       return attr in n.attrs || model.node(child) !== undefined;
     };
 
-    function cellOf(path, attr, v, isDefault) {
+    // src：既定値の出どころ（model.defaultOf の src。user＝defaults.nac.yaml、modfile＝モジュールの defaults.yaml、module＝同梱のカタログ）
+    function cellOf(path, attr, v, isDefault, src) {
+      let c;
       if (opts.mask && model.isSecret(path, attr) && v !== undefined && v !== null && v !== "" && !isTag(v)) {
         // タグ（!env など）は値ではなく参照なので伏せない
-        return masked(v, isDefault);
+        c = masked(v, isDefault);
+      } else {
+        c = { v: show(v), d: !!isDefault };
+        if (isNum(v)) c.n = true;
+        if (isTag(v)) c.t = true;
       }
-      const c = { v: show(v), d: !!isDefault };
-      if (isNum(v)) c.n = true;
-      if (isTag(v)) c.t = true;
+      if (isDefault && src) c.src = src;
       return c;
     }
 
@@ -112,7 +116,7 @@
         if (model.node(mapPath ? `${mapPath}.${a}` : a)) continue;
         if (model.defaultNotApplicable(mapPath, a, itemForDefaults || obj)) continue;
         const d = model.defaultOf(mapPath, a, userDefaults);
-        if (d && opts.defaultColumns) put(s, row, prefix + a, cellOf(mapPath, a, d.v, true), true);
+        if (d && opts.defaultColumns) put(s, row, prefix + a, cellOf(mapPath, a, d.v, true, d.src), true);
       }
     }
 
@@ -159,7 +163,7 @@
       for (const [a, meta] of Object.entries(model.attrs(path))) {
         if (a === "name_suffix" || obj[a] !== undefined || meta.list || model.node(path ? `${path}.${a}` : a)) continue;
         const d = model.defaultOf(path, a, userDefaults);
-        if (d && opts.defaultColumns) settingRow(path, a, cellOf(path, a, d.v, true));
+        if (d && opts.defaultColumns) settingRow(path, a, cellOf(path, a, d.v, true, d.src));
       }
     }
     function settingRow(path, attr, cell, obj) {

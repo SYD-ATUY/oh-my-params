@@ -484,6 +484,32 @@ for (const catalog of catalogs) {
     assert.ok(V.wanted("repo/.terraform/modules/modules.json") && V.wanted("repo/.terraform/modules/aci/defaults/defaults.yaml"));
     assert.ok(!V.wanted("repo/.terraform/modules/aci/examples/full/data.yaml") && !V.wanted("repo/.git/config") && !V.wanted("repo/README.md"));
   });
+  test("defaults: cells keep where a default comes from", () => {
+    // AC-7-1：既定値のセルに出どころ（user＝defaults.nac.yaml、modfile＝モジュールの defaults.yaml、module＝同梱のカタログ）を残す
+    const sp = sheet(sample, "tenants.application_profiles.endpoint_groups.static_ports");
+    const di = col(sp, "deployment_immediacy");
+    assert.ok(sp.rows.length > 0);
+    for (const r of sp.rows) { assert.ok(r[di].d); assert.strictEqual(r[di].src, "user"); }
+    const bd = sheet(sample, "tenants.bridge_domains");
+    assert.strictEqual(cellAt(bd, 0, "unicast_routing").src, "module");
+    assert.strictEqual(cellAt(bd, 0, "name").src, undefined, "an explicit value has no default source");
+    // モジュールの defaults.yaml を読み込んだとき
+    const m = new Model(catalog, overrides);
+    m.setModuleDefaults({ apic: { tenants: { bridge_domains: { unicast_routing: false } } } });
+    const built = S.buildSheets(sample.comb.apic, m, sample.comb.defaults, {}).sheets.find((s) => s.path === "tenants.bridge_domains");
+    const c = built.rows[0][built.columns.findIndex((x) => x.h === "unicast_routing")];
+    assert.strictEqual(c.v, "false"); assert.strictEqual(c.src, "modfile");
+  });
+  test("defaults: the version state decides the notice", () => {
+    // AC-7-1：版が同じか、モジュールの defaults.yaml があれば matched。版が違えば mismatch。分からなければ unknown
+    const V = require(path.join(ROOT, "src/version.js"));
+    assert.strictEqual(V.defaultCertainty({ version: "2.1.0" }, "2.1.0", false), "matched");
+    assert.strictEqual(V.defaultCertainty({ version: "2.2.0" }, "2.1.0", true), "matched");
+    assert.strictEqual(V.defaultCertainty(null, "2.1.0", true), "matched");
+    assert.strictEqual(V.defaultCertainty({ version: "2.2.0" }, "2.1.0", false), "mismatch");
+    assert.strictEqual(V.defaultCertainty(null, "2.1.0", false), "unknown");
+    assert.strictEqual(V.defaultCertainty({}, "2.1.0", false), "unknown");
+  });
   test("module defaults: the module's defaults.yaml replaces the built-in defaults; defaults.nac.yaml still wins", () => {
     const m = new Model(catalog, overrides);
     const before = m.defaultOf("fabric_policies", "fabric_isis_bfd", null);
