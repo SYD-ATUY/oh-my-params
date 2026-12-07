@@ -1,4 +1,4 @@
-Status: Approved
+Status: In Review
 
 # PROJECT.md
 
@@ -67,7 +67,7 @@ Status: Approved
 
 | 場面 | コマンド | 条件・備考 |
 | --- | --- | --- |
-| 初回セットアップ | `pip install pyyaml`、`ln -s ../../scripts/pre-commit .git/hooks/pre-commit`、`git config user.name "Oh My Params"`、`git config user.email noreply@example.com` | Node.js 18 以上（CI は 22）と Python 3（CI は 3.12）。PyYAML は `build.py`、`catalog/`、`tests/check_public.py` に要る。作者の設定は、このリポジトリだけに対して行い、個人の名前とメールアドレスを履歴に入れない（公開前の検査が、コミットの作者とコミッターのアドレスを指摘する）。worktree ごとにフックが要るかは未確認（フックは共通の `.git/hooks` にあるため、1 回でよいと見込む） |
+| 初回セットアップ | `pip install pyyaml`、`ln -s ../../scripts/pre-commit .git/hooks/pre-commit`、`git config user.name "<GitHub のユーザー名>"`、`git config user.email "<ID>+<GitHub のユーザー名>@users.noreply.github.com"` | Node.js 18 以上（CI は 22）と Python 3（CI は 3.12）。PyYAML は `build.py`、`catalog/`、`tests/check_public.py` に要る。作者の設定は、このリポジトリだけに対して行い、個人のメールアドレスを履歴に入れない（公開前の検査が、コミットの作者とコミッターのアドレスを指摘する）。メールアドレスは、自分の GitHub の noreply アドレス（Settings → Emails に表示される）にする。`noreply@example.com` のような、だれのものでもないつもりのアドレスは使わない。2026-12-07 に、`noreply@example.com` が無関係の GitHub アカウントに登録されていて、コミットがすべてそのアカウントの作として表示されていたため、履歴を書き換えた。worktree ごとにフックが要るかは未確認（フックは共通の `.git/hooks` にあるため、1 回でよいと見込む） |
 | レビュー前の確認（事前チェック。全区分で必須） | `npm test && python3 build.py` | `npm test` は `node tests/run.js`、`python3 tests/test_check_public.py`、`python3 tests/check_public.py`。ビルドで、同梱できない文字（`</script`）や読み込みの誤りを検出する |
 | `src/nac.js`・`model.js`・`sheets.js`・`checks.js`・`access.js`・`diagram.js`・`guide.js`・`xlsx.js`、またはカタログの変更 | `node tests/smoke.js <nac-aci-comprehensive-example>/data <nac-aci-simple-example>/data` | 公式の例の取得（`git clone`）にネットワークが要る。CI でも実行する。エージェントが実行できないときは未実施と報告し、CI の結果を記録に書く |
 | nac-aci の新しい版に追随する | `python3 catalog/extract.py <nac-aci のチェックアウト> -o catalog/nac-aci-<版>.json --report`、`python3 catalog/diff.py <前の版の json> <新しい版の json>` | 通常は `catalog-update.yml` がプルリクエストを作る。手で実行するときはネットワークが要る |
