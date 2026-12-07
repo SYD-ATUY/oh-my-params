@@ -2,7 +2,7 @@
 
 **A tool for reading, reviewing, and documenting Cisco ACI [Network as Code (NaC)](https://netascode.cisco.com/) data before deployment.**
 
-Compared to dealing directly with ACI’s complex Managed Object (MO) hierarchy in native Terraform resources, NaC YAML is far easier for humans to read.
+Even with the same ACI Terraform provider, NaC’s higher-level YAML data model is far easier for humans to read than dealing directly with ACI’s complex Managed Object (MO) hierarchy as individual resources.
 However, in enterprise environments, operations teams, change approvers, and engineers without deep ACI expertise still struggle to review configurations from YAML alone. Key parameters are split across multiple files, many rely on implicit module defaults, and a two-line diff can unexpectedly impact ports in another tenant.
 
 **Oh My Params** is built to bridge the gap between coders and non-coders. Treating the NaC YAML version-controlled in Git, the desired state of your network, as the Single Source of Truth (SoT), it eliminates manual spreadsheet maintenance by automatically generating familiar parameter sheets, logical topology diagrams, and configuration guides—making changes and their blast radius clear to everyone before running `terraform apply`.
@@ -20,12 +20,12 @@ However, in enterprise environments, operations teams, change approvers, and eng
 - **Excel output** with cover page, revision history, table of contents, diagrams and findings.
 - **English and Japanese.** Switch in the header; the Excel file and reports follow the language.
 
-### The YAML is the source of truth. The sheets are not.
+### The YAML in Git is the source of truth. The sheets are not.
 
 This tool exists to move teams from hand-maintained parameter sheets to configuration as code — not to keep
 parameter sheets alive. Everything it produces is **generated, read-only output**:
 
-- Never edit the Excel file, the diagrams or the reports. Change the YAML and generate them again.
+- Never edit the Excel file, the diagrams or the reports. Change the YAML in Git and generate them again.
 - Every sheet is protected by default (no password; it prevents accidental edits, it is not security),
   and every page carries a footer saying it is generated and that the YAML is the source of truth,
   with the generation time and an identifier of the input data.
