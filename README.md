@@ -1,5 +1,7 @@
 # Oh My Params
 
+> **From Parameter Sheets to Source of Truth.** Move network configuration management from hand-maintained parameter sheets to YAML in Git as the single source of truth.
+
 **A tool for reading, reviewing, and documenting Cisco ACI [Network as Code (NaC)](https://netascode.cisco.com/) data before deployment.**
 
 Even with the same ACI Terraform provider, NaC’s higher-level YAML data model is far easier for humans to read than dealing directly with ACI’s complex Managed Object (MO) hierarchy as individual resources.
@@ -20,10 +22,29 @@ However, in enterprise environments, operations teams, change approvers, and eng
 - **Excel output** with cover page, revision history, table of contents, diagrams and findings.
 - **English and Japanese.** Switch in the header; the Excel file and reports follow the language.
 
+## Why Oh My Params?
+
+Infrastructure as Code (IaC) is standard practice in the cloud, where tools like Terraform define and manage infrastructure declaratively. Networks have been slower to follow: device-specific configuration and hard-to-abstract features keep many teams on CLI changes and hand-maintained parameter sheets. Cisco ACI's controller and the NaC data model provide a declarative foundation for the network.
+
+Technology alone does not change operations, though. In many enterprise environments, especially in Japan, parameter sheets are built into design reviews, change approvals, implementation and operational handover, and they cannot simply be dropped. The problem is not the spreadsheet itself; it is the spreadsheet being the only record of the configuration.
+
+Oh My Params keeps the familiar sheets but moves the source of truth to the YAML in Git. Sheets become documents you generate when you need them, and teams can move forward one step at a time:
+
+| Step | How the configuration is managed | What Oh My Params provides |
+| --- | --- | --- |
+| 0 | Hand-maintained parameter sheets (Excel) are the source of truth | – |
+| 1 | The YAML in Git is the source of truth; parameter sheets are generated | Parameter sheets, logical diagrams and Excel output (marked as generated, sheets protected) |
+| 2 | Changes are reviewed as diffs in Git | Comparison with planned data, `omp diff --before-ref` |
+| 3 | Changes are reviewed and approved in pull requests | [`examples/pr-review.yml`](examples/pr-review.yml): every pull request gets the changed parameters, new findings and diagrams |
+| 4 | CI checks the configuration automatically | `omp check --fail-on`, `omp diff --fail-on-new` |
+| 5 | `terraform plan` is reviewed, then applied | Outside this tool (the job of NaC and Terraform) |
+
+You can start at any step. The goal is not to produce parameter sheets, but to stop maintaining them by hand.
+
 ### The YAML in Git is the source of truth. The sheets are not.
 
 This tool exists to move teams from hand-maintained parameter sheets to configuration as code — not to keep
-parameter sheets alive. Everything it produces is **generated, read-only output**:
+hand-maintained parameter sheets alive. Everything it produces is **generated, read-only output**:
 
 - Never edit the Excel file, the diagrams or the reports. Change the YAML in Git and generate them again.
 - Every sheet is protected by default (no password; it prevents accidental edits, it is not security),
