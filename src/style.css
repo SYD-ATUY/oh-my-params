@@ -20,6 +20,7 @@
   --ink: var(--base0); --strong: var(--base1); --muted: var(--base01); --dim: #4a6069;
   --default-ink: var(--base01);
   --user-default-ink: #6c8db3;
+  --inherited-ink: #c9a227;
   --hover: #04384a; --sel-bg: #0b4a5e; --dotgrid: #ffffff07;
   --accent: var(--yellow); --accent-bg: #2b3420; --accent-line: #6d5a12; --accent-hover: #d6a51a;
   --value: var(--blue); --err-ink: #ff7b6f; --red-bg: #3a1f1f; --red-line: #7a2a28;
@@ -32,6 +33,7 @@
   --ink: var(--base00); --strong: var(--base02); --muted: var(--base1); --dim: #a8afaa;
   --default-ink: var(--base1);
   --user-default-ink: #5b7290;
+  --inherited-ink: #9c7a00;
   --hover: #f3ecd6; --sel-bg: #e1ecf2; --dotgrid: #00000008;
   --accent: var(--yellow); --accent-bg: #f6ecc8; --accent-line: #d9c27a; --accent-hover: #8f6c00;
   --value: var(--blue); --err-ink: var(--red); --red-bg: #fbe6df; --red-line: #e3b2a6;
@@ -47,6 +49,7 @@
   --ink: #d5deec; --strong: #ffffff; --muted: #8fa8d6; --dim: #4b5c79;
   --default-ink: #7c8aa3;
   --user-default-ink: #7fb6c9;
+  --inherited-ink: #e0b84a;
   --hover: #1b3157; --sel-bg: #acc9ff; --sel-ink: #0c214b; --dotgrid: transparent;
   --accent: #acc9ff; --accent-bg: #1b3157; --accent-line: #3d5a8c; --accent-hover: #ffffff;
   --warn: #fbbf24; --warn-line: #92400e;
@@ -144,6 +147,7 @@ button.icon { padding: 2px 8px; }
 .legend { margin-left: auto; color: var(--muted); }
 .legend i { color: var(--default-ink); font-family: var(--mono); }
 .legend i.u, table.grid td.d.u { color: var(--user-default-ink); }
+.legend i.i, table.grid td.d.i { color: var(--inherited-ink); }
 #out { overflow: auto; flex: 1; }
 table.grid { border-collapse: separate; border-spacing: 0; font-size: 12.5px; }
 table.grid th, table.grid td { padding: 6px 12px; text-align: left; vertical-align: top; white-space: pre-line; overflow-wrap: anywhere; min-width: 6em; max-width: 26em; border-bottom: 1px solid var(--line-soft); border-right: 1px solid var(--line-soft); }

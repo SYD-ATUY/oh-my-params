@@ -16,6 +16,8 @@
   const DEFAULT_COLOR = "FF7F7F7F";
   // defaults.nac.yaml の値（AC-7-1 (b)）。灰色の斜体のまま、青みで見分ける
   const USER_DEFAULT_COLOR = "FF5B7290";
+  // 別の要素の値が先に使われる、または使われるかが分からない既定値（AC-7-1 (c)）
+  const INHERITED_COLOR = "FF9C7A00";
   // 既定値の版についての注意（AC-7-1 (d)）
   const NOTICE_COLOR = "FFC05A00";
   const EXCEL_MAX_CELL = 32767;
@@ -101,7 +103,7 @@
     });
   }
 
-  function addToc(wb, entries, font, legend, legendUser, notice) {
+  function addToc(wb, entries, font, legend, legendUser, notice, legendInherited) {
     const ws = wb.addWorksheet(t("目次"), { views: [{ showGridLines: false }] });
     ws.columns = [{ width: 6 }, { width: 30 }, { width: 44 }, { width: 56 }, { width: 16 }, { width: 10 }];
     Object.assign(ws.getCell("A1"), { value: t("目次"), font: { name: font, size: 14, bold: true } });
@@ -138,6 +140,11 @@
       Object.assign(ws.getCell(r + 1, 2), { value: t("青みの灰色斜体の値"), font: { name: font, size: 10, italic: true, color: { argb: USER_DEFAULT_COLOR } } });
       Object.assign(ws.getCell(r + 1, 3), { value: legendUser, font: { name: font, size: 10 } });
     }
+    if (legendInherited) {
+      r++;
+      Object.assign(ws.getCell(r + 1, 2), { value: t("琥珀色斜体の値"), font: { name: font, size: 10, italic: true, color: { argb: INHERITED_COLOR } } });
+      Object.assign(ws.getCell(r + 1, 3), { value: legendInherited, font: { name: font, size: 10 } });
+    }
     Object.assign(ws.getCell(r + 2, 2), { value: "********", font: { name: font, size: 10 } });
     Object.assign(ws.getCell(r + 2, 3), { value: t("秘密の値（伏せ字で出力）"), font: { name: font, size: 10 } });
     if (notice) Object.assign(ws.getCell(r + 3, 2), { value: notice, font: { name: font, size: 10, color: { argb: NOTICE_COLOR } } });
@@ -167,6 +174,7 @@
     const ctxFont = { name: font, size: 10, bold: true };
     const dflt = { name: font, size: 10, italic: true, color: { argb: DEFAULT_COLOR } };
     const userDflt = { name: font, size: 10, italic: true, color: { argb: USER_DEFAULT_COLOR } };
+    const inhDflt = { name: font, size: 10, italic: true, color: { argb: INHERITED_COLOR } };
     sheet.rows.forEach((r, i) => {
       const row = ws.getRow(HR + 1 + i);
       row.getCell(1).value = i + 1;
@@ -178,9 +186,15 @@
           if (c.v.length > EXCEL_MAX_CELL) truncated.push(t("{sheet} {n} 行目", { sheet: sheet.title, n: i + 1 }));
           x.value = c.v.length > EXCEL_MAX_CELL ? c.v.slice(0, EXCEL_MAX_CELL - 20) + t("…（以下省略）") : c.v;
         }
-        x.font = c.d ? (c.src === "user" ? userDflt : dflt) : c.k ? ctxFont : plain;
+        // 先に使われる値がある既定値は、defaults.nac.yaml の値でも琥珀色にする（表示した値が実際と違いうるのは同じため）
+        x.font = c.d ? (c.inh || c.cond ? inhDflt : c.src === "user" ? userDflt : dflt) : c.k ? ctxFont : plain;
         // メモは defaults.nac.yaml の値だけ（モジュールの既定値は数が多く、全部に印が付くと読みにくいため凡例で説明する）
-        if (c.d && c.src === "user") x.note = t("既定値：defaults.nac.yaml");
+        if (c.d) {
+          const notes = [c.src === "user" ? t("既定値：defaults.nac.yaml") : "",
+            c.inh ? t("別の要素の値が先に使われることがあります：{from}", { from: t(c.inh) }) : "",
+            c.cond ? t("使われるかは、タグで書かれた条件の値によります。") : ""].filter(Boolean);
+          if (notes.length) x.note = notes.join("\n");
+        }
         x.border = BORDER;
         x.alignment = { vertical: "top", wrapText: true, horizontal: c.n ? "right" : "left" };
       });
@@ -250,10 +264,11 @@
     const named = sheets.map((s) => ({ s, n: sheetName(s, used) }));
     addCover(wb, book.doc || {}, font, book.meta || {});
     addRevisions(wb, book.revisions, font);
-    const hasUser = named.some((x) => x.s.rows.some((r) => r.some((c) => c.d && c.src === "user")));
+    const hasUser = named.some((x) => x.s.rows.some((r) => r.some((c) => c.d && c.src === "user" && !c.inh && !c.cond)));
+    const hasInherited = named.some((x) => x.s.rows.some((r) => r.some((c) => c.d && (c.inh || c.cond))));
     addToc(wb, (changes ? [{ sheetName: t("変更一覧"), title: t("変更前との差分"), path: "", count: changes.length, tabLabel: "Review", groupLabel: t("変更一覧") }] : [])
       .concat(diagrams.map((x) => ({ sheetName: x.n, title: t("論理構成図（Tenant {t}）", { t: x.d.tenant }), path: "", count: "", tabLabel: "Diagram", groupLabel: t("論理構成図") })))
-      .concat(named.map((x) => ({ sheetName: x.n, title: x.s.title, path: x.s.path ? `apic.${x.s.path}` : "", count: x.s.rows.length, apic: (x.s.apic || [])[0] || "", tabLabel: x.s.tabLabel, groupLabel: x.s.groupLabel }))), font, book.legend || "", hasUser ? book.legendUser || "" : "", (book.meta || {}).defaultsNotice || "");
+      .concat(named.map((x) => ({ sheetName: x.n, title: x.s.title, path: x.s.path ? `apic.${x.s.path}` : "", count: x.s.rows.length, apic: (x.s.apic || [])[0] || "", tabLabel: x.s.tabLabel, groupLabel: x.s.groupLabel }))), font, book.legend || "", hasUser ? book.legendUser || "" : "", (book.meta || {}).defaultsNotice || "", hasInherited ? book.legendInherited || "" : "");
     if (changes) addChanges(wb, changes, font, t("変更一覧"));
     diagrams.forEach((x) => addDiagram(wb, x.d, x.n, font, book.meta || {}));
     named.forEach((x) => addDataSheet(wb, x.s, x.n, font, truncated, (book.meta || {}).defaultsNotice || ""));

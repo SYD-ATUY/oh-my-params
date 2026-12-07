@@ -808,6 +808,59 @@ for (const catalog of catalogs) {
       assert.ok(r.stdout.split("\n").slice(0, 6).some((l) => l.includes(notice)), r.stdout.slice(0, 300));
     } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
   });
+  test("default conditions: inherited defaults are marked", () => {
+    // AC-7-1 (c)：別の要素の値が先に使われる既定値（default_inherited）に印を付ける。VMM ドメインは nac-aci 2.1.0 から（since）
+    const r = load(path.join(__dirname, "fixtures/references"), model);
+    const vmm = sheet(r, "fabric_policies.vmware_vmm_domains");
+    const c = cellAt(vmm, 0, "allocation");
+    assert.ok(c.d && c.v === "dynamic");
+    const since = catalog.source.version.localeCompare("2.1.0", undefined, { numeric: true }) >= 0;
+    assert.strictEqual(c.inh, since ? "参照する VLAN プールの allocation" : undefined, `nac-aci ${catalog.source.version}`);
+    assert.strictEqual(cellAt(sheet(r, "access_policies.vlan_pools"), 0, "allocation").inh, undefined, "written values are not marked");
+    // 条件の値がタグで分からない既定値も、同じ印（cond）
+    const dc = load(path.join(__dirname, "fixtures/default-conditions"), model);
+    const dpp = sheet(dc, "tenants.policies.data_plane_policing_policies");
+    const row = dpp.rows.findIndex((x) => x[col(dpp, "name")].v === "POL-TAG");
+    assert.strictEqual(dpp.rows[row][col(dpp, "peak_rate")].cond, true);
+    const row2 = dpp.rows.findIndex((x) => x[col(dpp, "name")].v === "POL-2R3C");
+    assert.strictEqual(dpp.rows[row2][col(dpp, "peak_rate")].cond, undefined);
+    if (!since) return;
+    const tmp = tmpDir("inherited");
+    try {
+      const xlsx = path.join(tmp, "r.xlsx");
+      const b = cliRun(["build", path.join(ROOT, "tests/fixtures/references"), "-o", xlsx, "--lang", "ja"]);
+      assert.strictEqual(b.status, 0, b.stderr);
+      const cells = xlsxCells(xlsx);
+      const a = cells.find((x) => x.sheet.includes("VMware") && x.text === "dynamic");
+      assert.ok(a, "the VMM domain allocation cell");
+      assert.ok(a.italic && a.color === "FF9C7A00", JSON.stringify(a));
+      assert.ok((a.note || "").includes("参照する VLAN プールの allocation"), a.note);
+      assert.ok(cells.some((x) => x.sheet === "目次" && x.text === "琥珀色斜体の値"), "the legend");
+    } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+  });
+  test("default conditions: L3Out pod_id replaces the pod column", () => {
+    // 前提 H5：nac-aci は pod_id を読み、既定値のキーは pod。pod の列は出さず、pod_id に既定値を印付きで出す
+    const doc = yaml.load([
+      "apic:", "  tenants:", "    - name: TENANT-L3", "      l3outs:", "        - name: L3OUT-1", "          vrf: VRF-1",
+      "          node_profiles:", "            - name: NP-1", "              nodes:",
+      "                - { node_id: 101, pod_id: 2, router_id: 192.0.2.1 }", "                - { node_id: 102, router_id: 192.0.2.2 }",
+      "              interface_profiles:", "                - name: IFP-1", "                  interfaces:",
+      "                    - { node_id: 101, port: 1, ip: 192.0.2.5/30 }",
+    ].join("\n"));
+    const comb = N.combine([{ doc, source: "t" }], (mp, it, i) => model.label(mp, it, i));
+    const b = S.buildSheets(comb.apic, model, null, {});
+    for (const p of ["tenants.l3outs.node_profiles.nodes", "tenants.l3outs.node_profiles.interface_profiles.interfaces"]) {
+      const s = sheet(b, p);
+      assert.ok(col(s, "pod") < 0, `${p}: no pod column`);
+      assert.ok(col(s, "pod_id") >= 0, `${p}: pod_id column`);
+    }
+    const nodes = sheet(b, "tenants.l3outs.node_profiles.nodes");
+    assert.deepStrictEqual([cellAt(nodes, 0, "pod_id").v, cellAt(nodes, 0, "pod_id").d, cellAt(nodes, 0, "pod_id").inh], ["2", false, undefined]);
+    const d = cellAt(nodes, 1, "pod_id");
+    assert.deepStrictEqual([d.v, d.d, d.inh], ["1", true, "同じ ID のノードの pod"]);
+    const ifs = cellAt(sheet(b, "tenants.l3outs.node_profiles.interface_profiles.interfaces"), 0, "pod_id");
+    assert.deepStrictEqual([ifs.v, ifs.d, ifs.inh], ["1", true, "同じ ID のノードの pod"]);
+  });
   test("xlsx: values starting with = + - @ are written as text", () => {
     // AC-5-4：数式のように見える値も、Excel には文字列として書く（開いても計算されない）
     if (catalog.source.version !== newest) return;
@@ -931,6 +984,8 @@ for (const catalog of catalogs) {
         assert.ok(a in (m.attrs(p) || {}), `${p}.${a} is not an attribute`);
         const from = typeof x === "string" ? x : x.from;
         assert.ok(typeof from === "string" && from.length > 0, `${p}.${a} needs the text of what comes first`);
+        // 画面と Excel は T(from) で訳す。src/ に無い文なので、英訳があることをここで確かめる
+        assert.ok(from in require(path.join(ROOT, "src/i18n-en.js")), `${from}: add an English entry to src/i18n-en.js`);
         assert.ok(m.defaultOf(p, (x && x.default_key) || a, null), `${p}.${(x && x.default_key) || a} has no default`);
       }
     }

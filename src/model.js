@@ -6,6 +6,12 @@
   "use strict";
   const N = typeof require !== "undefined" && typeof module !== "undefined" ? require("./nac.js") : root.OMP.nac;
   const { isMap } = N;
+  // 版（2.1.0 など）を数字の 3 つ組で比べる。src/version.js にも同じ比べ方があるが、読み込みの順が model.js の後なので持つ
+  const compareVersions = (a, b) => {
+    const p = (s) => (String(s).match(/\d+/g) || []).slice(0, 3).map(Number).concat([0, 0, 0]).slice(0, 3);
+    const x = p(a), y = p(b);
+    return x[0] - y[0] || x[1] - y[1] || x[2] - y[2];
+  };
 
   class Model {
     constructor(catalog, overrides) {
@@ -102,6 +108,8 @@
      * 返り値 { v, src: "user"|"modfile"|"module" } または null
      */
     defaultOf(path, attr, userDefaults) {
+      // 既定値を別の名前のキーから読む属性（default_inherited の default_key。L3Out の pod_id は pod）
+      attr = this.inheritedEntry(path, attr).default_key || attr;
       const look = (tree) => {
         let cur = tree && tree.apic;
         for (const seg of path ? path.split(".") : []) { cur = isMap(cur) ? cur[seg] : undefined; }
@@ -121,6 +129,21 @@
       const a = this.attrs(path)[attr];
       if (a && a.default !== undefined && a.default !== null && !isMap(a.default)) return { v: a.default, src: "module" };
       return null;
+    }
+    // default_inherited の項目（文字列は from だけの省略形）。無ければ空のオブジェクト
+    inheritedEntry(path, attr) {
+      const x = this.ov.default_inherited && this.ov.default_inherited[path] && this.ov.default_inherited[path][attr];
+      return typeof x === "string" ? { from: x } : x || {};
+    }
+    /**
+     * 別の要素の値が先に使われる既定値なら、先に使われる値の説明（docs/specs/default-conditions の種類 2）。
+     * since の版よりカタログが古ければ null（nac-aci 2.0.0 の VMM ドメインは既定値をそのまま使った）
+     */
+    inheritedFrom(path, attr) {
+      const e = this.inheritedEntry(path, attr);
+      if (!e.from) return null;
+      if (e.since && compareVersions(this.version, e.since) < 0) return null;
+      return e.from;
     }
     /**
      * 既定値が使われるか（overrides の default_conditions。docs/specs/default-conditions の種類 1）。

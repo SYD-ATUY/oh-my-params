@@ -94,6 +94,14 @@
       if (isDefault && src) c.src = src;
       return c;
     }
+    // 既定値のセル。inh：別の要素の値が先に使われる（先に使われる値の説明）、cond：使われるかが条件の値（タグ）で分からない
+    function defaultCell(path, attr, d, met) {
+      const c = cellOf(path, attr, d.v, true, d.src);
+      const inh = model.inheritedFrom(path, attr);
+      if (inh) c.inh = inh;
+      if (met === null) c.cond = true;
+      return c;
+    }
 
     // 入れ子の map を列に平らにする。mapPath はその map のデータモデル上のパス
     function flatten(obj, mapPath, prefix, row, s, ctx, where, itemForDefaults) {
@@ -116,9 +124,10 @@
         if (model.node(mapPath ? `${mapPath}.${a}` : a)) continue;
         if (model.defaultNotApplicable(mapPath, a, itemForDefaults || obj)) continue;
         // 同じ要素のほかの値によって使われない既定値は出さない（判断できない null のときは出す）
-        if (model.defaultConditionMet(mapPath, a, itemForDefaults || obj, userDefaults) === false) continue;
+        const met = model.defaultConditionMet(mapPath, a, itemForDefaults || obj, userDefaults);
+        if (met === false) continue;
         const d = model.defaultOf(mapPath, a, userDefaults);
-        if (d && opts.defaultColumns) put(s, row, prefix + a, cellOf(mapPath, a, d.v, true, d.src), true);
+        if (d && opts.defaultColumns) put(s, row, prefix + a, defaultCell(mapPath, a, d, met), true);
       }
     }
 
@@ -164,9 +173,10 @@
       if (!showDefaults) return;
       for (const [a, meta] of Object.entries(model.attrs(path))) {
         if (a === "name_suffix" || obj[a] !== undefined || meta.list || model.node(path ? `${path}.${a}` : a)) continue;
-        if (model.defaultConditionMet(path, a, obj, userDefaults) === false) continue;
+        const met = model.defaultConditionMet(path, a, obj, userDefaults);
+        if (met === false) continue;
         const d = model.defaultOf(path, a, userDefaults);
-        if (d && opts.defaultColumns) settingRow(path, a, cellOf(path, a, d.v, true, d.src));
+        if (d && opts.defaultColumns) settingRow(path, a, defaultCell(path, a, d, met));
       }
     }
     function settingRow(path, attr, cell, obj) {
