@@ -15,7 +15,7 @@ Status: In Review
 
 1. 取り込んだ後の `main` を push し、デモ（`https://syd-atuy.github.io/oh-my-params/`、右下の版が `2.0.1`）で確かめる：
    - 見本データ（`?demo`）で、L3Out の BGP Peer のシートの `password` のセルと、同じ行の `remote_as` のセルを押し、出どころの欄に 72 行目と「秘密の値を含むため、YAML の行は表示しません。」が出て、YAML の行が出ないこと。EPG の `bridge_domain` を押すと、YAML の行が出ること
-   - `auth_key_id`（L3Out の OSPF）が値のまま見えること
+   - L3Out の OSPF の `ospf.auth_key_id` の列が、`********` ではなく既定値（灰色の数字）として見えること（見本データの YAML には書かれていないので、モジュールの既定値が出る）
 2. Excel で開いて確かめる（spec の前提 E2、手動のシナリオ「Excel で開いても計算されない」）：次の YAML を 1 つのファイルにしてデモか HTML に読み込み、Excel を出力して開き、4 つの値が計算されずに文字のまま表示されること
 
    ```yaml
