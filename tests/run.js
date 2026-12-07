@@ -787,6 +787,21 @@ for (const catalog of catalogs) {
     assert.deepStrictEqual(Rf.referrers(a, model, "tenants.vrfs", "SHARED", "common").map((x) => x.name).sort(), ["B1", "B2"]);
     assert.deepStrictEqual(Rf.referrers(a, model, "tenants.vrfs", "SHARED", "T2").map((x) => x.name), ["B2"]);
   });
+  test("refs: reference-like attributes not in the table match the recorded list", () => {
+    // AC-6-2：参照らしいのに、参照の表にも推定にもない属性の一覧を、tests/reference-candidates.txt と比べる。
+    // nac-aci の新しい版で増えたり減ったりしたら知らせる（参照の表に加えるか、一覧を更新するかを記録で決める）
+    if (catalog.source.version !== newest) return;
+    const file = path.join(__dirname, "reference-candidates.txt");
+    assert.ok(fs.existsSync(file), `${file} is missing`);
+    const recorded = new Set(fs.readFileSync(file, "utf8").split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !l.startsWith("#")));
+    const now = Rf.referenceCandidates(model);
+    assert.ok(now.every((c) => c.to.length > 0), "every candidate names the lists it may point to");
+    const current = new Set(now.map((c) => c.from));
+    const added = [...current].filter((x) => !recorded.has(x)), removed = [...recorded].filter((x) => !current.has(x));
+    assert.ok(!added.length && !removed.length, `reference-like attributes changed. Added: ${added.join(", ") || "none"}. Removed: ${removed.join(", ") || "none"}`);
+    // 参照の表と推定にあるものは、候補に入らない
+    for (const r of model.references()) assert.ok(!current.has(r.from), `${r.from} is in the table but listed as a candidate`);
+  });
   test("refs: every reference in the table shows up as an impact", () => {
     // AC-6-3：参照の表の各関係について、参照元の行の参照先から影響範囲を引くと、その参照元の行が出る。
     // 見本データで使われていない関係は、tests/fixtures/references の試験データで補う
