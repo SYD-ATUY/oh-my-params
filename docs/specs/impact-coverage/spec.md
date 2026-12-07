@@ -1,4 +1,4 @@
-Status: In Review
+Status: Approved
 
 # 影響範囲で、出ていない関係があることを伝え、網羅を広げる
 

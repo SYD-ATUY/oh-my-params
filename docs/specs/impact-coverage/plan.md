@@ -1,4 +1,4 @@
-Status: In Review
+Status: Approved
 
 # 影響範囲の網羅：実装の方針
 

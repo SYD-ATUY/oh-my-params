@@ -1,4 +1,4 @@
-Status: In Review
+Status: Approved
 
 # docs/spec-impact-coverage
 
