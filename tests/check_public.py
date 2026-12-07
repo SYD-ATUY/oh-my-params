@@ -102,14 +102,15 @@ def load_denylist(root, environ):
 
 
 def load_secrets(root):
-    """秘密の属性の判定：(属性名のパターン, パス)。画面の伏せ字（src/model.js の isSecret）と同じ一覧を使う。"""
+    """秘密の属性の判定：(属性名のパターン, パス, 例外)。画面の伏せ字（src/model.js の isSecret）と同じ一覧と規則を使う。"""
     try:
         import yaml
     except ImportError:
         raise SetupError("PyYAML is required (pip install pyyaml)")
     try:
         s = yaml.safe_load((root / "catalog/overrides.yaml").read_text(encoding="utf-8"))["secrets"]
-        return [re.compile(x) for x in s["attr_patterns"]], set(s["paths"])
+        # 画面（JavaScript の RegExp(p, "i")）と同じく、大文字と小文字を区別しない
+        return [re.compile(x, re.I) for x in s["attr_patterns"]], set(s["paths"]), set(s.get("except") or [])
     except (OSError, KeyError, TypeError, yaml.YAMLError) as e:
         raise SetupError(f"cannot read secrets from catalog/overrides.yaml ({e.__class__.__name__})")
 
@@ -153,7 +154,7 @@ def check_nac_data(text, secrets):
     """NaC のデータの秘密の値とシリアル番号。行の正規表現ではフローの書き方（{ password: x }）を取りこぼすため、ノードの木で見る。"""
     import yaml
     from yaml.nodes import MappingNode, ScalarNode, SequenceNode
-    attr_res, paths = secrets
+    attr_res, paths, except_ = secrets
     try:
         docs = list(yaml.compose_all(text, Loader=yaml.SafeLoader))
     except yaml.YAMLError as e:
@@ -178,7 +179,11 @@ def check_nac_data(text, secrets):
                 walk(v, path)
                 continue
             full = f"{path}.{attr}" if path else attr
-            if full in paths or path in paths or any(r.search(attr) for r in attr_res):
+            if attr in except_ or full in except_:
+                secret = False
+            else:
+                secret = full in paths or path in paths or any(r.search(attr) for r in attr_res)
+            if secret:
                 values = [v] if isinstance(v, ScalarNode) else [x for x in v.value if isinstance(x, ScalarNode)] if isinstance(v, SequenceNode) else []
                 for x in values:
                     if not allowed_secret(x):

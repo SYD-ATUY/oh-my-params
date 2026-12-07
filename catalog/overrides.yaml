@@ -98,10 +98,19 @@ secrets:
     - "(^|_)key$"
     - "(^|_)psk$"
     - "(^|_)token$"
-    - "private_key"
-    - "auth_key"
-    - "privacy_key"
-    - "authorization_key"
+    - "(^|_)private_key$"
+    - "(^|_)auth_key$"
+    - "(^|_)privacy_key$"
+    - "(^|_)authorization_key$"
+  # Not secret although a pattern above matches: an attribute name (any path) or a full path.
+  # hash_key is a hash type (src-ip, dst-ip, ...); tag_annotations / tag_selectors key is a tag name.
+  except:
+    - ssh_public_key
+    - hash_key
+    - tenants.application_profiles.endpoint_groups.tag_annotations.key
+    - tenants.application_profiles.useg_endpoint_groups.tag_annotations.key
+    - tenants.l3outs.external_endpoint_groups.tag_annotations.key
+    - tenants.application_profiles.endpoint_security_groups.tag_selectors.key
   paths:
     - fabric_policies.pod_policies.snmp_policies.communities
     - fabric_policies.pod_policies.snmp_policies.communities.name

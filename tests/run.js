@@ -604,6 +604,34 @@ for (const catalog of catalogs) {
     const set = sh.find((x) => x.kind === "settings" && x.rows.some((r) => r.rid === "fabric_policies.ntp.x"));
     assert.strictEqual(S.originOfCell(set.rows.find((r) => r.rid === "fabric_policies.ntp.x"), "value").pop().source, "b.yaml");
   });
+  test("secrets: key ids and public keys are not masked", () => {
+    // AC-5-2：鍵の番号・公開鍵・ハッシュの種類・タグの名前は秘密ではない。認証の鍵とパスワードは秘密
+    const notSecret = [
+      ["tenants.l3outs.ospf", "auth_key_id"],
+      ["fabric_policies.pod_policies.date_time_policies.ntp_servers", "auth_key_id"],
+      ["fabric_policies.remote_locations", "ssh_public_key"],
+      ["access_policies.interface_policies.port_channel_policies", "hash_key"],
+      ["tenants.application_profiles.endpoint_groups.tag_annotations", "key"],
+      ["tenants.application_profiles.useg_endpoint_groups.tag_annotations", "key"],
+      ["tenants.l3outs.external_endpoint_groups.tag_annotations", "key"],
+      ["tenants.application_profiles.endpoint_security_groups.tag_selectors", "key"],
+    ];
+    const secret = [
+      ["access_policies.mcp", "key"], ["fabric_policies.aaa.radius_providers", "key"], ["tenants.policies.hsrp_group_policies", "key"],
+      ["tenants.l3outs.ospf", "auth_key"], ["fabric_policies.remote_locations", "ssh_private_key"], ["fabric_policies.remote_locations", "password"],
+      ["fabric_policies.pod_policies.snmp_policies.communities", "name"],
+    ];
+    for (const [p, a] of notSecret) assert.ok(!model.isSecret(p, a), `${p}.${a} should not be secret`);
+    for (const [p, a] of secret) assert.ok(model.isSecret(p, a), `${p}.${a} should be secret`);
+  });
+  test("overrides: secrets.except names and paths exist in the newest catalog", () => {
+    if (catalog.source.version !== newest) return;
+    const attrs = new Set(), full = new Set();
+    for (const [p, n] of Object.entries(model.nodes)) for (const a of Object.keys(n.attrs || {})) { attrs.add(a); full.add(`${p}.${a}`); }
+    const except = overrides.secrets.except || [];
+    assert.ok(except.length > 0);
+    for (const e of except) assert.ok(e.includes(".") ? full.has(e) : attrs.has(e), `secrets.except: ${e} is not in the catalog`);
+  });
   test("secrets: provenance hides YAML lines that contain a secret", () => {
     // 出どころの欄は、押したセルではなく、示そうとする行の中身で決める（同じ行の秘密でない属性からも漏れないように）
     const dir = path.join(ROOT, "tests/fixtures/sample");
