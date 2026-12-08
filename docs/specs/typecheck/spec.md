@@ -1,4 +1,4 @@
-Status: In Review
+Status: Approved
 
 # データの形を型で書き、CI で確かめる
 
