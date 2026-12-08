@@ -158,14 +158,18 @@ export interface Cell {
   child?: string;
   /** 比較中に変更したセルの、変更前の表示 */
   prev?: string;
+  /** 伏せたセルの、比べるための元の値（JSON。列挙されない属性で、表示・Excel には乗らない） */
+  cmp?: string;
 }
 
 /** 行。セルの配列に、行の名前と比較の印が付く */
 export type Row = Cell[] & {
   /** 行の名前（親の名前から順に \u001f で区切る） */
   rid?: string;
-  /** 比較中の印 */
-  ds?: "add" | "chg" | "del";
+  /** 比較中の印（変更の無い行は ""） */
+  ds?: "add" | "chg" | "del" | "";
+  /** 値の出どころを引くための元の map と、設定の行の属性名（列挙されない属性） */
+  src?: { obj: unknown; key?: string };
 };
 
 /** 列 */
@@ -174,6 +178,8 @@ export interface Column {
   h: string;
   /** 親の見出しの列 */
   ctx?: boolean;
+  /** 比較中：変更前にだけある列 */
+  gone?: boolean;
 }
 
 /** シート */
@@ -189,6 +195,73 @@ export interface Sheet {
   groupLabel: string;
   columns: Column[];
   rows: Row[];
+  /** APIC のクラス（一覧のシート。先頭が本体） */
+  apic?: string[];
+  /** 比較中：行の追加・変更・削除の数 */
+  diff?: ChangeCount;
+  /** 比較中：変更前にだけあるシート */
+  onlyBefore?: boolean;
+}
+
+/** 組み立て中のシート（src/sheets.js の buildSheets の中だけ）。最後に Sheet になる */
+export interface SheetDraft extends Omit<Sheet, "columns" | "rows"> {
+  ctx: string[];
+  explicit: string[];
+  dflt: string[];
+  rows: Array<{ ctx: unknown[]; row: Map<string, Cell>; rid: string; src?: unknown; srcKey?: string }>;
+  columns?: Column[];
+  _i?: number;
+  _o?: number;
+}
+
+/** カタログに無い属性（buildSheets の unknown） */
+export interface UnknownAttr {
+  path: string;
+  attr: string;
+  where: string;
+}
+
+// ---------- 比較（src/diff.js） ----------
+
+export interface ChangeCount {
+  add: number;
+  chg: number;
+  del: number;
+}
+
+/** 変更の一覧の 1 件 */
+export interface Change {
+  sheet: string;
+  title: string;
+  rid: string;
+  kind: "add" | "chg" | "del";
+  col: string;
+  before: string;
+  after: string;
+}
+
+/** シートの比較の結果 */
+export interface SheetDiff {
+  sheets: Sheet[];
+  summary: Record<string, ChangeCount>;
+  changes: Change[];
+}
+
+/** 確認事項（src/checks.js）のうち、比較で使う部分 */
+export interface Check {
+  id: string;
+  level: string;
+  title: string;
+  name?: string;
+  detail: string[];
+}
+
+/** 確認事項の比較の結果 */
+export interface CheckDiff {
+  checks: Array<Check & { isNew: boolean; newDetail: string[] }>;
+  resolved: Array<{ level: string; title: string; detail: string[] }>;
+  added: number;
+  removedCount: number;
 }
 
 // ---------- 画面の判断（src/view.js） ----------

@@ -44,7 +44,7 @@ Status: Approved
 
 | # | 前提 | 確かめ方 | 状態 |
 | --- | --- | --- | --- |
-| H1 | TypeScript 7.0.2 は、JSDoc の `@typedef`・`import()` の型・`@param`・`@returns` を、`// @ts-check` のファイルで読む | 試験（CI の型の検査が、わざと誤った型で落ちることを確かめる） | 未確認 |
+| H1 | TypeScript 7.0.2 は、JSDoc の `@typedef`・`import()` の型・`@param`・`@returns` を、`// @ts-check` のファイルで読む | 試験（CI の型の検査が、わざと誤った型で落ちることを確かめる） | 確認済み（2026-12-08）。手元で、わざと入れた型の誤り（タスク 1〜3 で 7 つ）をすべて見つけた。GitHub の CI でも、試作のプルリクエスト #1 で typecheck の job が型の誤り 3 件で失敗した（実行 48018248200） |
 | H2 | `package-lock.json` は公開の検査（`tests/check_public.py`）に引っかからない | 試作で確かめた（TypeScript 7 のロックファイルで指摘 0 件） | 確認済み（2026-12-08） |
-| H3 | 型の注記（コメント）を足しても、ビルドした HTML と CLI の振る舞いは変わらない | 既存の試験と smoke がすべて通る | 未確認 |
+| H3 | 型の注記（コメント）を足しても、ビルドした HTML と CLI の振る舞いは変わらない | 既存の試験と smoke がすべて通る | 確認済み（2026-12-08）。タスク 1〜3 のそれぞれで、既存の試験・smoke がすべて通った |
 | H4 | Dependabot の脆弱性の更新は、`package-lock.json` の開発用の依存も見る | GitHub の画面の Dependabot alerts で、人間が確かめる | 未確認 |
