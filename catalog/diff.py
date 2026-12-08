@@ -38,7 +38,8 @@ def overrides_paths(path):
     for sec in ("keys", "extra_attrs", "ignore_attrs", "default_not_applicable", "apic_classes"):
         out.update((ov.get(sec) or {}).keys())
     for ref in ov.get("references") or []:
-        out.add(ref["from"].rsplit(".", 1)[0])
+        # references by several names (requirement 10) name the referring item in "at"
+        out.add(ref["at"] if isinstance(ref["from"], list) else ref["from"].rsplit(".", 1)[0])
         out.update([ref["to"]] if isinstance(ref["to"], str) else ref["to"])
     for g in (ov.get("groups") or []):
         out.update(g.get("paths") or [])

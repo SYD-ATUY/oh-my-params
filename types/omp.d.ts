@@ -298,7 +298,12 @@ export interface ViewPick {
 
 /** 参照の表の 1 件（overrides.yaml の references と、名前から分かるもの） */
 export interface Reference {
-  from: string;
+  /** 参照元の属性のパス。組の参照（要件 10 節）では、組になる属性の並び（参照先の行の名前の順） */
+  from: string | string[];
+  /** 組の参照：参照元の要素のパス */
+  at?: string;
+  /** 組の参照：書かれていない部分を補うリスト（参照元の親） */
+  fill?: Record<string, string>;
   to: string | string[];
   scope?: string;
   /** 名前から推定した参照（参照切れの確認には使わない） */

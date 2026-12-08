@@ -61,7 +61,8 @@ for (const catalog of catalogs) {
     const bad = [];
     // since の版より古いカタログには、そのリストが無い（model.references() も返さない）
     const inThisCatalog = new Set(model.references().map((r) => r.from));
-    for (const r of overrides.references.filter((x) => !x.since || inThisCatalog.has(x.from))) {
+    // 組の参照（from が並び）は "references: every candidate is in the table or excluded with a reason" で確かめる
+    for (const r of overrides.references.filter((x) => !Array.isArray(x.from) && (!x.since || inThisCatalog.has(x.from)))) {
       const i = r.from.lastIndexOf(".");
       const p = r.from.slice(0, i), a = r.from.slice(i + 1);
       if (!model.node(p) || !(a in model.attrs(p) || model.node(r.from))) bad.push(`from ${r.from}`);
@@ -1192,6 +1193,48 @@ for (const catalog of catalogs) {
     // 参照の表と推定にあるものは、候補に入らない
     for (const r of model.references()) assert.ok(!current.has(r.from), `${r.from} is in the table but listed as a candidate`);
   });
+  test("references: a reference by several names reaches the row they name together", () => {
+    // AC-10-1：組の参照は、組のすべての名前が合う行だけを指す。書かれていない部分は fill で、参照元の親から補う
+    const apic = {
+      tenants: [{ name: "T1", application_profiles: [
+        { name: "AP1", endpoint_groups: [{ name: "E1" }, { name: "E2", contracts: { masters: [{ endpoint_group: "E1" }] } }] },
+        { name: "AP2", endpoint_groups: [{ name: "E1" }] },
+      ] }],
+      access_policies: { aaeps: [{ name: "AAEP-1", endpoint_groups: [{ tenant: "T1", application_profile: "AP2", endpoint_group: "E1", vlan: 10 }] }] },
+    };
+    const EPG = "tenants.application_profiles.endpoint_groups";
+    const who = (where) => Rf.referrers(apic, model, EPG, "E1", "T1", where).map((r) => r.path).sort();
+    // AAEP の EPG の組の参照は nac-aci 2.1.0 から（2.0.0 のカタログには、その属性が無い。since: 2.1.0）
+    const aaep = model.references().some((r) => r.at === "access_policies.aaeps.endpoint_groups");
+    assert.strictEqual(aaep, catalog.source.version.localeCompare("2.1.0", undefined, { numeric: true }) >= 0);
+    // AP2 の E1 は AAEP の EPG から、AP1 の E1 は同じ AP の E2 の master（AP とテナントを補う）から
+    assert.deepStrictEqual(who("T1 / AP2 / E1"), aaep ? ["access_policies.aaeps.endpoint_groups"] : []);
+    assert.deepStrictEqual(who("T1 / AP1 / E1"), ["tenants.application_profiles.endpoint_groups.contracts.masters"]);
+    assert.deepStrictEqual(who("T2 / AP2 / E1"), [], "a different tenant is not the same EPG");
+    if (!aaep) return;
+    const outs = Rf.referents(apic, model, "access_policies.aaeps.endpoint_groups", "T1/AP2/E1", "")
+      .concat(Rf.referents(apic, model, "access_policies.aaeps.endpoint_groups", model.label("access_policies.aaeps.endpoint_groups", apic.access_policies.aaeps[0].endpoint_groups[0], 0), ""));
+    assert.ok(outs.some((x) => x.where === "T1 / AP2 / E1" && x.to.includes(EPG)), JSON.stringify(outs));
+    // 影響範囲：行の名前を渡すと、その行だけをたどる
+    assert.strictEqual(Rf.count(Rf.impact(apic, model, EPG, "E1", "T1", 2, "T1 / AP2 / E1")), 1);
+    // 名前がタグなら、参照は成り立たない
+    const tagged = JSON.parse(JSON.stringify(apic));
+    tagged.access_policies.aaeps[0].endpoint_groups[0].endpoint_group = N.parseYaml("a: !env EPG", yaml)[0].a;
+    assert.deepStrictEqual(Rf.referrers(tagged, model, EPG, "E1", "T1", "T1 / AP2 / E1"), []);
+  });
+  test("references: every candidate is in the table or excluded with a reason", () => {
+    // AC-10-2：参照らしい属性は、どれも参照の表（名前 1 つ、または組の部分）か、対象外の一覧にある
+    const excluded = yaml.load(fs.readFileSync(path.join(__dirname, "reference-excluded.yaml"), "utf8")) || {};
+    const left = Rf.referenceCandidates(model).map((c) => c.from).filter((f) => !(f in excluded));
+    assert.deepStrictEqual(left, [], "classify these: add them to the reference table, or to tests/reference-excluded.yaml with a reason");
+    // 組の参照の書き誤り：at と to はリスト、from の部分は at の属性か fill にある
+    for (const r of model.references().filter((x) => Array.isArray(x.from))) {
+      // at はリストか map（nac-aci 2.0.0 の AAEP の endpoint_groups は map）。to はリスト
+      assert.ok(model.node(r.at) && model.isList(/** @type {string} */ (r.to)), `${r.at} -> ${r.to}`);
+      for (const part of r.from) assert.ok(part in model.attrs(r.at) || (r.fill && r.fill[part]), `${r.at}: ${part}`);
+      for (const f of Object.values(r.fill || {})) assert.ok(model.isList(f) && r.at.startsWith(f + "."), `${r.at}: fill from ${f}`);
+    }
+  });
   test("references: added references are not used to report broken references", () => {
     // AC-10-4：要件 10 節で足した参照（check: false）は、参照先が無くても参照切れとして指摘しない。手書きの参照は今までどおり指摘する
     const added = overrides.references.filter((r) => r.check === false);
@@ -1212,7 +1255,22 @@ for (const catalog of catalogs) {
     const lists = Object.keys(model.nodes).filter((p) => model.isList(p));
     const missing = [];
     const inThisCatalog = new Set(model.references().map((r) => r.from));
-    for (const ref of overrides.references.filter((x) => inThisCatalog.has(x.from))) {
+    // 組の参照（要件 10 節）：参照元の要素の参照先（行の名前）から影響範囲を引くと、その要素が出る
+    for (const ref of model.references().filter((x) => Array.isArray(x.from))) {
+      let found = false;
+      for (const d of data) {
+        C.each(d.comb.apic, ref.at, (item, ctx) => {
+          if (found || !N.isMap(item)) return;
+          const name = model.label(ref.at, item, 0), tenant = ctx.tenant || "";
+          for (const r of Rf.referents(d.comb.apic, model, ref.at, name, tenant).filter((x) => x.where && x.to.includes(ref.to))) {
+            if (Rf.referrers(d.comb.apic, model, ref.to, r.name, r.tenant, r.where).some((x) => x.path === ref.at && x.name === name)) found = true;
+          }
+        }, model);
+        if (found) break;
+      }
+      if (!found) missing.push(`${ref.at} [${ref.from.join("+")}]`);
+    }
+    for (const ref of overrides.references.filter((x) => !Array.isArray(x.from) && inThisCatalog.has(x.from))) {
       // 参照元の属性を持つ行のリスト（属性のパスに含まれる、いちばん長いリスト）
       const listPath = lists.filter((p) => ref.from.startsWith(p + ".")).sort((a, b) => b.length - a.length)[0];
       const attr = ref.from.slice(listPath.length + 1);
