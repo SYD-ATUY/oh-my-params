@@ -77,7 +77,8 @@
 
     // ---------- 参照切れ ----------
     // 手書きの表だけを使う。名前から推定した参照（model.references() の inferred）は、APIC の既定のポリシー名を書くことがあり、参照切れと誤って出るため
-    for (const ref of (model.ov.references || [])) {
+    // check: false は、要件 10 節で足した参照（実データで誤った指摘が出ないかを確かめるまで、参照切れの確認に使わない。AC-10-4）
+    for (const ref of (model.ov.references || []).filter((r) => r.check !== false)) {
       const [srcPath, attr] = [ref.from.slice(0, ref.from.lastIndexOf(".")), ref.from.slice(ref.from.lastIndexOf(".") + 1)];
       const targets = arr(ref.to);
       const names = new Map(); // tenant|"" -> Set

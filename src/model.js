@@ -80,7 +80,8 @@
      */
     references() {
       if (this._refs) return this._refs;
-      const hand = (this.ov.references || []).slice();
+      // since：その版より古いカタログでは使わない（参照元か参照先のリストが、その版で増えたもの）
+      const hand = (this.ov.references || []).filter((r) => !r.since || compareVersions(this.version, r.since) >= 0);
       const known = new Set(hand.map((r) => r.from));
       /** @type {Map<string, string[]>} */
       const byLast = new Map();

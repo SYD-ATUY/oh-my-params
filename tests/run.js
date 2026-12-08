@@ -59,7 +59,9 @@ for (const catalog of catalogs) {
   });
   test("overrides: references point to existing attributes and lists", () => {
     const bad = [];
-    for (const r of overrides.references) {
+    // since の版より古いカタログには、そのリストが無い（model.references() も返さない）
+    const inThisCatalog = new Set(model.references().map((r) => r.from));
+    for (const r of overrides.references.filter((x) => !x.since || inThisCatalog.has(x.from))) {
       const i = r.from.lastIndexOf(".");
       const p = r.from.slice(0, i), a = r.from.slice(i + 1);
       if (!model.node(p) || !(a in model.attrs(p) || model.node(r.from))) bad.push(`from ${r.from}`);
@@ -437,8 +439,8 @@ for (const catalog of catalogs) {
     assert.strictEqual(llp.inferred, true);
     // 手書きの表にあるものは重ねない
     assert.strictEqual(refs.filter((r) => r.from === "access_policies.leaf_interface_policy_groups.aaep").length, 1);
-    // 候補が複数ある名前は推定しない
-    assert.ok(!refs.some((r) => r.from === "fabric_policies.vmware_vmm_domains.vcenters.credential_policy"));
+    // 候補が複数ある名前は推定しない（credential_policy は、要件 10 節で nac-aci のソースから参照先を決めて手で足した）
+    assert.ok(!refs.some((r) => r.from === "fabric_policies.vmware_vmm_domains.vcenters.credential_policy" && r.inferred));
     assert.ok(refs.filter((r) => r.inferred).length >= 50);
   });
   test("references: the reference panel lists inferred references, checks do not report them as missing", () => {
@@ -1177,11 +1179,31 @@ for (const catalog of catalogs) {
     const recorded = new Set(fs.readFileSync(file, "utf8").split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !l.startsWith("#")));
     const now = Rf.referenceCandidates(model);
     assert.ok(now.every((c) => c.to.length > 0), "every candidate names the lists it may point to");
-    const current = new Set(now.map((c) => c.from));
+    // 理由を付けて対象外にした候補（tests/reference-excluded.yaml。要件 10 節）は、分け終えたものとして一覧に入れない
+    const excluded = yaml.load(fs.readFileSync(path.join(__dirname, "reference-excluded.yaml"), "utf8")) || {};
+    const all = new Set(now.map((c) => c.from));
+    for (const [k, why] of Object.entries(excluded)) {
+      assert.ok(all.has(k), `${k} is excluded but is no longer a candidate`);
+      assert.ok(typeof why === "string" && why.length > 3, `${k} needs a reason`);
+    }
+    const current = new Set([...all].filter((x) => !(x in excluded)));
     const added = [...current].filter((x) => !recorded.has(x)), removed = [...recorded].filter((x) => !current.has(x));
     assert.ok(!added.length && !removed.length, `reference-like attributes changed. Added: ${added.join(", ") || "none"}. Removed: ${removed.join(", ") || "none"}`);
     // 参照の表と推定にあるものは、候補に入らない
     for (const r of model.references()) assert.ok(!current.has(r.from), `${r.from} is in the table but listed as a candidate`);
+  });
+  test("references: added references are not used to report broken references", () => {
+    // AC-10-4：要件 10 節で足した参照（check: false）は、参照先が無くても参照切れとして指摘しない。手書きの参照は今までどおり指摘する
+    const added = overrides.references.filter((r) => r.check === false);
+    assert.ok(added.length >= 60, "the added references are marked");
+    const apic = {
+      fabric_policies: { remote_locations: [{ name: "RL-1" }], config_exports: [{ name: "EXP-1", remote_location: "RL-NONE" }] },
+      tenants: [{ name: "T1", vrfs: [{ name: "V1" }], bridge_domains: [{ name: "BD1", vrf: "V-NONE" }] }],
+    };
+    const ch = C.checkAll(apic, model, { conflicts: [], duplicates: [], scalarDuplicates: [], shapes: [] }, [], null);
+    const refIds = ch.filter((c) => c.id.startsWith("ref:")).map((c) => c.id);
+    assert.ok(refIds.includes("ref:tenants.bridge_domains.vrf"), "a hand-written reference is still checked");
+    assert.ok(!refIds.includes("ref:fabric_policies.config_exports.remote_location"), "an added reference is not checked");
   });
   test("refs: every reference in the table shows up as an impact", () => {
     // AC-6-3：参照の表の各関係について、参照元の行の参照先から影響範囲を引くと、その参照元の行が出る。
@@ -1189,7 +1211,8 @@ for (const catalog of catalogs) {
     const data = [sample, load(path.join(__dirname, "fixtures/references"), model)];
     const lists = Object.keys(model.nodes).filter((p) => model.isList(p));
     const missing = [];
-    for (const ref of overrides.references) {
+    const inThisCatalog = new Set(model.references().map((r) => r.from));
+    for (const ref of overrides.references.filter((x) => inThisCatalog.has(x.from))) {
       // 参照元の属性を持つ行のリスト（属性のパスに含まれる、いちばん長いリスト）
       const listPath = lists.filter((p) => ref.from.startsWith(p + ".")).sort((a, b) => b.length - a.length)[0];
       const attr = ref.from.slice(listPath.length + 1);

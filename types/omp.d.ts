@@ -303,6 +303,10 @@ export interface Reference {
   scope?: string;
   /** 名前から推定した参照（参照切れの確認には使わない） */
   inferred?: boolean;
+  /** false：参照切れの確認に使わない（要件 10 節で足した参照） */
+  check?: boolean;
+  /** その版より古いカタログでは使わない */
+  since?: string;
 }
 
 // ---------- ブラウザと Node の両方で読み込むための最小の宣言（@types/node は使わない） ----------

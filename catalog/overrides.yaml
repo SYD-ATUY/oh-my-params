@@ -217,6 +217,77 @@ references:
   - { from: fabric_policies.pod_policy_groups.snmp_policy, to: fabric_policies.pod_policies.snmp_policies, scope: global }
   - { from: access_policies.leaf_interface_policy_groups.aaep, to: access_policies.aaeps, scope: global }
   - { from: interface_policies.nodes.interfaces.policy_group, to: [access_policies.leaf_interface_policy_groups, access_policies.spine_interface_policy_groups], scope: global }
+  # Added for requirement 10 (docs/specs/references-complete/classification.md). Shown in impacts and links;
+  # check: false keeps them out of the broken-reference check until real data shows no false findings (AC-10-4).
+  # since: left out with an older catalog (the lists are new in that nac-aci release).
+  # One name, or a list of names, that points to one list:
+  - { from: access_policies.aaeps.nutanix_vmm_domains, to: fabric_policies.nutanix_vmm_domains, scope: global, check: false }
+  - { from: access_policies.leaf_switch_profiles.selectors.policy, to: access_policies.leaf_switch_policy_groups, scope: global, check: false }
+  - { from: access_policies.monitoring.policies.snmp_traps.destination_group, to: fabric_policies.monitoring.snmp_traps, scope: global, check: false }
+  - { from: access_policies.monitoring.policies.syslogs.destination_group, to: fabric_policies.monitoring.syslogs, scope: global, check: false }
+  - { from: access_policies.physical_domains.security_domains, to: fabric_policies.aaa.security_domains, scope: global, check: false }
+  - { from: access_policies.routed_domains.security_domains, to: fabric_policies.aaa.security_domains, scope: global, check: false }
+  - { from: access_policies.span.source_groups.filter_group, to: access_policies.span.filter_groups, scope: global, check: false }
+  - { from: access_policies.spine_interface_policy_groups.aaep, to: access_policies.aaeps, scope: global, check: false }
+  - { from: access_policies.spine_switch_profiles.interface_profiles, to: access_policies.spine_interface_profiles, scope: global, check: false }
+  - { from: access_policies.spine_switch_profiles.selectors.policy, to: access_policies.spine_switch_policy_groups, scope: global, check: false }
+  - { from: fabric_policies.config_exports.remote_location, to: fabric_policies.remote_locations, scope: global, check: false }
+  - { from: fabric_policies.config_exports.scheduler, to: fabric_policies.schedulers, scope: global, check: false }
+  - { from: fabric_policies.leaf_switch_profiles.interface_profiles, to: fabric_policies.leaf_interface_profiles, scope: global, check: false }
+  - { from: fabric_policies.leaf_switch_profiles.selectors.policy, to: fabric_policies.leaf_switch_policy_groups, scope: global, check: false }
+  - { from: fabric_policies.monitoring.policies.snmp_traps.destination_group, to: fabric_policies.monitoring.snmp_traps, scope: global, check: false }
+  - { from: fabric_policies.monitoring.policies.syslogs.destination_group, to: fabric_policies.monitoring.syslogs, scope: global, check: false }
+  - { from: fabric_policies.monitoring.policies.tacacs.destination_group, to: fabric_policies.monitoring.tacacs, scope: global, check: false, since: 2.1.0 }
+  - { from: fabric_policies.nutanix_vmm_domains.security_domains, to: fabric_policies.aaa.security_domains, scope: global, check: false }
+  - { from: fabric_policies.nutanix_vmm_domains.vlan_pool, to: access_policies.vlan_pools, scope: global, check: false }
+  - { from: fabric_policies.spine_switch_profiles.interface_profiles, to: fabric_policies.spine_interface_profiles, scope: global, check: false }
+  - { from: fabric_policies.spine_switch_profiles.selectors.policy, to: fabric_policies.spine_switch_policy_groups, scope: global, check: false }
+  - { from: fabric_policies.vmware_vmm_domains.security_domains, to: fabric_policies.aaa.security_domains, scope: global, check: false }
+  - { from: fabric_policies.vmware_vmm_domains.vcenters.credential_policy, to: fabric_policies.vmware_vmm_domains.credential_policies, scope: global, check: false }
+  - { from: node_policies.nodes.security_domains, to: fabric_policies.aaa.security_domains, scope: global, check: false }
+  - { from: node_policies.nodes.update_group, to: node_policies.update_groups, scope: global, check: false }
+  - { from: node_policies.update_groups.scheduler, to: fabric_policies.schedulers, scope: global, check: false }
+  - { from: node_policies.vpc_groups.groups.policy, to: access_policies.switch_policies.vpc_policies, scope: global, check: false }
+  - { from: tenants.application_profiles.endpoint_security_groups.vrf, to: tenants.vrfs, scope: tenant, check: false }
+  - { from: tenants.application_profiles.useg_endpoint_groups.bridge_domain, to: tenants.bridge_domains, scope: tenant, check: false }
+  - { from: tenants.application_profiles.useg_endpoint_groups.physical_domains, to: access_policies.physical_domains, scope: global, check: false }
+  - { from: tenants.contracts.subjects.consumer_to_provider.filters.filter, to: tenants.filters, scope: tenant, check: false }
+  - { from: tenants.contracts.subjects.provider_to_consumer.filters.filter, to: tenants.filters, scope: tenant, check: false }
+  - { from: tenants.inb_endpoint_groups.bridge_domain, to: tenants.bridge_domains, scope: tenant, check: false }
+  - { from: tenants.l3outs.export_route_map.contexts.match_rules, to: tenants.policies.match_rules, scope: tenant, check: false }
+  - { from: tenants.l3outs.export_route_map.contexts.set_rule, to: tenants.policies.set_rules, scope: tenant, check: false }
+  - { from: tenants.l3outs.import_route_map.contexts.match_rules, to: tenants.policies.match_rules, scope: tenant, check: false }
+  - { from: tenants.l3outs.import_route_map.contexts.set_rule, to: tenants.policies.set_rules, scope: tenant, check: false }
+  - { from: tenants.l3outs.node_profiles.nodes.static_routes.track_list, to: tenants.policies.track_lists, scope: tenant, check: false }
+  - { from: tenants.l3outs.nodes.static_routes.track_list, to: tenants.policies.track_lists, scope: tenant, check: false }
+  - { from: tenants.l3outs.redistribution_route_maps.route_map, to: tenants.policies.route_control_route_maps, scope: tenant, check: false }
+  - { from: tenants.l3outs.route_maps.contexts.match_rules, to: tenants.policies.match_rules, scope: tenant, check: false }
+  - { from: tenants.l3outs.route_maps.contexts.set_rule, to: tenants.policies.set_rules, scope: tenant, check: false }
+  - { from: tenants.oob_contracts.subjects.filters.filter, to: tenants.filters, scope: tenant, check: false }
+  - { from: tenants.policies.endpoint_ip_tags.vrf, to: tenants.vrfs, scope: tenant, check: false }
+  - { from: tenants.policies.endpoint_mac_tags.bridge_domain, to: tenants.bridge_domains, scope: tenant, check: false }
+  - { from: tenants.policies.endpoint_mac_tags.vrf, to: tenants.vrfs, scope: tenant, check: false }
+  - { from: tenants.policies.monitoring.policies.snmp_traps.destination_group, to: fabric_policies.monitoring.snmp_traps, scope: global, check: false }
+  - { from: tenants.policies.monitoring.policies.syslogs.destination_group, to: fabric_policies.monitoring.syslogs, scope: global, check: false }
+  - { from: tenants.policies.netflow_exporters.vrf, to: tenants.vrfs, scope: tenant, check: false }
+  - { from: tenants.policies.route_control_route_maps.contexts.match_rules, to: tenants.policies.match_rules, scope: tenant, check: false }
+  - { from: tenants.policies.route_control_route_maps.contexts.set_rule, to: tenants.policies.set_rules, scope: tenant, check: false }
+  - { from: tenants.policies.span.source_groups.destination, to: tenants.policies.span.destination_groups, scope: tenant, check: false }
+  - { from: tenants.policies.track_lists.track_members, to: tenants.policies.track_members, scope: tenant, check: false }
+  - { from: tenants.security_domains, to: fabric_policies.aaa.security_domains, scope: global, check: false }
+  - { from: tenants.services.device_selection_policies.contract, to: tenants.contracts, scope: tenant, check: false }
+  - { from: tenants.services.device_selection_policies.service_graph_template, to: tenants.services.service_graph_templates, scope: tenant, check: false }
+  - { from: tenants.services.l4l7_devices.physical_domain, to: access_policies.physical_domains, scope: global, check: false }
+  - { from: tenants.services.l4l7_devices.vmware_vmm_domain, to: fabric_policies.vmware_vmm_domains, scope: global, check: false }
+  - { from: tenants.services.redirect_backup_policies.l3_destinations.redirect_health_group, to: tenants.services.redirect_health_groups, scope: tenant, check: false }
+  - { from: tenants.services.redirect_policies.l1l2_destinations.redirect_health_group, to: tenants.services.redirect_health_groups, scope: tenant, check: false }
+  - { from: tenants.services.redirect_policies.l3_destinations.redirect_health_group, to: tenants.services.redirect_health_groups, scope: tenant, check: false }
+  - { from: tenants.sr_mpls_l3outs.domain, to: access_policies.routed_domains, scope: global, check: false }
+  - { from: tenants.sr_mpls_l3outs.vrf, to: tenants.vrfs, scope: tenant, check: false }
+  - { from: tenants.vrfs.pim.fabric_rps.multicast_route_map, to: tenants.policies.multicast_route_maps, scope: tenant, check: false }
+  - { from: tenants.vrfs.pim.inter_vrf_policies.multicast_route_map, to: tenants.policies.multicast_route_maps, scope: tenant, check: false }
+  - { from: tenants.vrfs.pim.static_rps.multicast_route_map, to: tenants.policies.multicast_route_maps, scope: tenant, check: false }
+  - { from: tenants.vrfs.pimv6.static_rps.multicast_route_map, to: tenants.policies.multicast_route_maps, scope: tenant, check: false, since: 2.1.0 }
 
 # Objects APIC creates itself (mostly in tenant common). References to them are not reported as missing.
 # APIC classes the extractor cannot read from the module (the module re-shapes the list first)
