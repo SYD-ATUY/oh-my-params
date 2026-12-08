@@ -5,9 +5,17 @@
     "strict": true,
     "noImplicitAny": false,
     "target": "es2022",
-    "lib": ["es2022", "dom"],
+    "lib": [
+      "es2022",
+      "dom"
+    ],
     "module": "commonjs",
     "types": []
   },
-  "include": ["types/omp.d.ts", "src/view.js"]
+  "include": [
+    "types/omp.d.ts",
+    "src/nac.js",
+    "src/model.js",
+    "src/view.js"
+  ]
 }

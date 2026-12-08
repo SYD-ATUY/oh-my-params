@@ -4,6 +4,132 @@
  * 各モジュールは /** @typedef {import("../types/omp").Cell} Cell *\/ の形で参照する。
  */
 
+// ---------- YAML と結合（src/nac.js） ----------
+
+/** !env / !vault の値（解決せずに持つ。src/nac.js の Tag） */
+export interface YamlTag {
+  tag: string;
+  value: unknown;
+  toString(): string;
+}
+
+/** YAML の値 */
+export type YamlValue = string | number | boolean | null | YamlTag | YamlValue[] | YamlMap;
+export interface YamlMap { [key: string]: YamlValue }
+
+/** 読み込む文書と、そのファイル名 */
+export interface SourceDoc {
+  doc: unknown;
+  source: string;
+}
+
+/** 値を書いた場所（ファイル名と、1 始まりの行番号） */
+export interface Origin {
+  source: string | undefined;
+  line: number | undefined;
+}
+
+/** 結合のときに見つけたこと（path は表示用、mpath はデータモデルのパス） */
+export interface MergeEventBase {
+  path: string;
+  mpath: string;
+  source?: string;
+}
+export interface MergeConflict extends MergeEventBase { before: string; after: string }
+export interface MergeScalarDuplicate extends MergeEventBase { value: string }
+export interface MergeShape extends MergeEventBase { before: string; after: string }
+export interface MergeEvents {
+  conflicts: MergeConflict[];
+  duplicates: MergeEventBase[];
+  scalarDuplicates: MergeScalarDuplicate[];
+  shapes: MergeShape[];
+}
+
+/** リストの要素の見出し（model.label） */
+export type LabelFn = (mpath: string, item: unknown, index: number) => unknown;
+
+/** 結合の途中で使う記録の入れ物 */
+export interface MergeLog extends MergeEvents {
+  label: LabelFn;
+}
+
+/** 文書を結合した結果（src/nac.js の combine） */
+export interface Combined {
+  apic: YamlMap;
+  defaults: YamlMap;
+  other: YamlMap;
+  otherKeys: string[];
+  events: MergeEvents;
+}
+
+// ---------- カタログと overrides（src/model.js） ----------
+
+/** カタログの属性 */
+export interface CatalogAttr {
+  default?: YamlValue;
+  list?: boolean;
+}
+
+/** カタログのパス（list か map） */
+export interface CatalogNode {
+  kind: "list" | "map";
+  attrs: Record<string, CatalogAttr>;
+  key?: string[];
+  apic?: string[];
+}
+
+/** catalog/nac-aci-<版>.json */
+export interface Catalog {
+  generator?: unknown;
+  source: { version: string; [key: string]: unknown };
+  nodes: Record<string, CatalogNode>;
+}
+
+/** 既定値が使われる条件（overrides.yaml の default_conditions） */
+export interface DefaultCondition {
+  when?: Record<string, YamlValue>;
+  unless?: Record<string, YamlValue>;
+  written_only?: boolean;
+}
+
+/** 別の要素の値が先に使われる既定値（overrides.yaml の default_inherited。文字列は from だけの省略形） */
+export interface InheritedEntry {
+  from?: string;
+  default_key?: string;
+  since?: string;
+}
+
+/** catalog/overrides.yaml（手で保守する補正） */
+export interface Overrides {
+  tabs?: Array<{ id: string; label: string; groups?: Array<{ id: string; label: string; match?: string[] }> }>;
+  keys?: Record<string, string[]>;
+  extra_attrs?: Record<string, string[]>;
+  ignore_attrs?: Record<string, string[]>;
+  secrets?: { attr_patterns?: string[]; paths?: string[]; except?: string[] };
+  default_not_applicable?: Record<string, Record<string, string[]>>;
+  default_conditions?: Record<string, Record<string, DefaultCondition>>;
+  default_inherited?: Record<string, Record<string, string | InheritedEntry>>;
+  references?: Reference[];
+  apic_classes?: Record<string, string | string[]>;
+  [key: string]: unknown;
+}
+
+/** 既定値と、その出どころ（model.defaultOf） */
+export interface DefaultValue {
+  v: YamlValue;
+  src: DefaultSource;
+}
+
+/** シートを置くタブとグループ（model.place） */
+export interface Placement {
+  prefix?: string;
+  order: number;
+  tab: string;
+  tabLabel: string;
+  group: string;
+  groupLabel: string;
+}
+
 // ---------- シート（src/sheets.js が作り、view.js・diff.js・xlsx.js・app.js が読む） ----------
 
 /** 既定値の出どころ：user＝defaults.nac.yaml、modfile＝モジュールの defaults.yaml、module＝同梱のカタログ */
@@ -102,6 +228,8 @@ export interface Reference {
   from: string;
   to: string | string[];
   scope?: string;
+  /** 名前から推定した参照（参照切れの確認には使わない） */
+  inferred?: boolean;
 }
 
 // ---------- ブラウザと Node の両方で読み込むための最小の宣言（@types/node は使わない） ----------
