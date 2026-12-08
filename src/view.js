@@ -26,7 +26,7 @@
    * @returns {string[]}
    */
   function cellValues(c) {
-    const v = c ? String(c.v) : "";
+    const v = c ? c.vv : "";
     return v === "" ? [BLANK] : v.split("\n");
   }
   // cols：Map(列番号 -> 表示する値の Set)。どの列でも、値のどれかが選ばれていれば残す
