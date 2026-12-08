@@ -1,4 +1,4 @@
-Status: In Review
+Status: Approved
 
 # シートの絞り込みの欄をやめる：実装の方針
 
