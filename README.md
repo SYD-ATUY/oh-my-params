@@ -1,13 +1,7 @@
 # Oh My Params
 
-> **From Spreadsheets to Source of Truth.** Move network configuration management from manually maintained spreadsheets to YAML in Git as the single source of truth.
-
-**A browser and CLI tool for reading, reviewing, validating, and documenting Cisco ACI [Network as Code (NaC)](https://netascode.cisco.com/) YAML before `terraform apply`.**
-
-Even with the same ACI Terraform provider, NaC’s higher-level YAML data model is far easier for humans to read than dealing directly with ACI’s complex Managed Object (MO) hierarchy as individual resources.
-However, in enterprise environments, operations teams, change approvers, and engineers without deep ACI expertise still struggle to review configurations from YAML alone. Key parameters are split across multiple files, many rely on implicit module defaults, and a two-line diff can unexpectedly impact ports in another tenant.
-
-**Oh My Params** bridges the gap between coders and non-coders. Treating the NaC YAML version-controlled in Git—the desired state of your network—as the Single Source of Truth (SoT), it eliminates manual spreadsheet maintenance by automatically generating familiar parameter sheets, logical topology diagrams, and configuration guides, making changes and their blast radius clear to everyone before running `terraform apply`.
+**An open-source project that accelerates the adoption of Cisco [Network as Code (NaC)](https://netascode.cisco.com/) and helps teams move from a legacy, document-driven culture to a code-centric one.**
+It works as a browser and CLI tool for reading, reviewing, validating, and documenting (Excel and logical diagrams) Cisco ACI NaC YAML before `terraform apply`.
 
 **[Try the live demo](https://syd-atuy.github.io/oh-my-params/?demo=compare&lang=en)** (runs 100% in your browser with invented sample data) · [日本語の説明はこちら（README.ja.md）](README.ja.md)
 
@@ -34,11 +28,11 @@ However, in enterprise environments, operations teams, change approvers, and eng
 
 ## Why Oh My Params?
 
-Infrastructure as Code (IaC) is standard practice in the cloud, where tools like Terraform define and manage infrastructure declaratively. Networks have been slower to follow: device-specific configuration and hard-to-abstract features keep many teams on CLI changes and hand-maintained spreadsheets. Cisco ACI's controller and the NaC data model provide a declarative foundation for the network.
+Infrastructure as Code (IaC)—defining and managing infrastructure declaratively as code with tools like Terraform—has become standard practice in the cloud. Networks have been slower to follow: device-specific configuration and hard-to-abstract features keep many teams on CLI changes and hand-maintained spreadsheets. Cisco ACI's controller and the NaC data model provide a foundation for defining the network declaratively. Even with the same ACI Terraform provider, NaC's higher-level YAML is far easier for people to read, and better organized, than handling ACI's complex Managed Object (MO) hierarchy directly as resources.
 
-Technology alone does not change operations, though. In many enterprise environments—especially in Japan, where they are called *parameter sheets*—configuration spreadsheets are built into design reviews, change approvals, implementation, and operational handover, and they cannot simply be dropped. The problem is not the spreadsheet itself; it is the spreadsheet being the only record of the configuration.
+Technology alone does not change operations, though. For day-to-day operators, change approvers, and engineers without deep ACI expertise, grasping the whole configuration or the impact of a change from YAML alone is not easy: key values are split across many files, many are hidden in the module's defaults, and a two-line diff can affect ports in another tenant. And configuration spreadsheets—called *parameter sheets* in Japan—are built deep into design reviews, approvals, implementation, and operational handover, so they cannot simply be dropped. The problem is not the spreadsheet itself; it is the spreadsheet being the only record of the configuration.
 
-Oh My Params keeps the familiar sheets but moves the source of truth to the YAML in Git. Sheets become documents you generate when you need them, and teams can move forward one step at a time:
+**Oh My Params** was built to bridge the gap between coders and non-coders. It keeps the familiar sheets, but makes the NaC YAML version-controlled in Git—the desired state of the network—the Single Source of Truth, and generates what non-coders and operators are used to reading: parameter sheets, logical diagrams, and a guide to where settings live. This shows the whole change and its blast radius clearly before `terraform apply`, and from there teams can move forward one step at a time:
 
 | Step | How the configuration is managed | What Oh My Params provides |
 | --- | --- | --- |
