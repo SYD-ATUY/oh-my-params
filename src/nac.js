@@ -1,3 +1,4 @@
+// @ts-check
 /*
  * YAML の読み込みと、NaC と同じ規則での複数ファイルの結合。
  * DOM には触れない（Node で単体テストできる）。
@@ -12,16 +13,27 @@
  */
 (function (root) {
   "use strict";
+  /** @typedef {import("../types/omp").YamlValue} YamlValue */
+  /** @typedef {import("../types/omp").YamlMap} YamlMap */
+  /** @typedef {import("../types/omp").SourceDoc} SourceDoc */
+  /** @typedef {import("../types/omp").Origin} Origin */
+  /** @typedef {import("../types/omp").MergeLog} MergeLog */
+  /** @typedef {import("../types/omp").LabelFn} LabelFn */
+  /** @typedef {import("../types/omp").Combined} Combined */
 
   // !env / !vault は値を解決せず、タグ付きの文字列として持つ（秘密の値を画面に出さないため）
   class Tag {
+    /** @param {string} tag @param {unknown} value */
     constructor(tag, value) { this.tag = tag; this.value = value; }
     toString() { return `${this.tag} ${this.value}`; }
   }
   const TAGS = ["!env", "!vault"];
 
+  /** @type {(v: unknown) => v is Tag} */
   const isTag = (v) => v instanceof Tag;
+  /** @param {unknown} v @returns {v is YamlMap} */
   const isMap = (v) => v !== null && typeof v === "object" && !Array.isArray(v) && !isTag(v);
+  /** @type {(v: unknown) => boolean} */
   const isPrim = (v) => !isMap(v) && !Array.isArray(v);
   // 比較用のキー（タグは文字列表現で比較する）
   const pkey = (v) => (isTag(v) ? "\u0000" + String(v) : typeof v + ":" + String(v));
@@ -39,12 +51,14 @@
   const LINES = new WeakMap(), OWNER = new WeakMap(), PROV = new WeakMap();
   // js-yaml の listener：open で枠を積み、close で外す。mapping の子は「キー, 値, キー, 値…」の順に閉じるので、キーの行が分かる
   function lineListener() {
+    /** @type {Array<{ line: number, kids: Array<{ line: number, v: unknown }> }>} */
     const stack = [];
     return (ev, st) => {
       if (ev === "open") { stack.push({ line: st.line, kids: [] }); return; }
       const f = stack.pop(); if (!f) return;
       if (stack.length) stack[stack.length - 1].kids.push({ line: f.line, v: st.result });
       if (st.kind === "mapping" && isMap(st.result) && f.kids.length % 2 === 0) {
+        /** @type {Record<string, number>} */
         const m = {};
         for (let i = 0; i < f.kids.length; i += 2) { const k = f.kids[i].v; if (isPrim(k) && k !== null) m[String(k)] = f.kids[i].line + 1; }
         LINES.set(st.result, m);
@@ -58,14 +72,22 @@
   // 連鎖は 1 秒以内に誤りにできる値にする（docs/specs/js-yaml-update/spec.md の前提 D5）
   const MAX_TOTAL_MERGE_KEYS = 1000000;
 
-  // YAML 1.2 CORE スキーマで読む（yes/no・日付らしい値を文字列のまま残すため）。"---" 区切りの複数文書に対応。
+  /**
+   * YAML 1.2 CORE スキーマで読む（yes/no・日付らしい値を文字列のまま残すため）。"---" 区切りの複数文書に対応。
+   * 誤りは Error に where（{ line, column }、1 始まり）を付けて投げる
+   * @param {string} text
+   * @param {any} yaml js-yaml（vendor/js-yaml.min.js）
+   * @returns {unknown[]}
+   */
   function parseYaml(text, yaml) {
+    /** @type {unknown[]} */
     const docs = [];
     try {
       yaml.loadAll(String(text).replace(/^﻿/, ""), (d) => docs.push(d), { schema: schemaFor(yaml), listener: lineListener(), maxTotalMergeKeys: MAX_TOTAL_MERGE_KEYS });
-    } catch (e) {
+    } catch (thrown) {
+      const e = /** @type {{ mark?: { line: number, column: number }, reason?: string, message?: string }} */ (thrown);
       const where = e.mark ? { line: e.mark.line + 1, column: e.mark.column + 1 } : null;
-      const err = new Error(e.reason || e.message);
+      const err = /** @type {Error & { where?: { line: number, column: number } | null }} */ (new Error(e.reason || e.message));
       err.where = where;
       throw err;
     }
@@ -73,6 +95,7 @@
   }
 
   // 複製するとき、行番号と出どころのファイル名も引き継ぐ
+  /** @type {(v: any, source?: string) => any} */
   const clone = (v, source) => {
     if (Array.isArray(v)) return v.map((x) => clone(x, source));
     if (!isMap(v)) return v;
@@ -82,6 +105,7 @@
     if (src !== undefined) OWNER.set(o, src);
     return o;
   };
+  /** @type {(m: object, k: string) => Origin} */
   const at = (m, k) => ({ source: OWNER.get(m), line: (LINES.get(m) || {})[k] });
   // dst のキー k に src の値が書かれたことを記録する（最初の 1 回は dst 自身の出どころから始める）
   function note(dst, k, src) {
@@ -89,7 +113,12 @@
     if (!h[k]) h[k] = dst[k] === undefined || dst[k] === null ? [] : [at(dst, k)];
     h[k].push(at(src, k));
   }
-  /** 結合後の map のキー k が、どのファイルの何行目から来たか（後ろほど新しい＝採用された値） */
+  /**
+   * 結合後の map のキー k が、どのファイルの何行目から来たか（後ろほど新しい＝採用された値）
+   * @param {unknown} m
+   * @param {string} k
+   * @returns {Origin[]}
+   */
   function originOf(m, k) {
     if (!isMap(m)) return [];
     const h = PROV.get(m);
@@ -97,7 +126,9 @@
     const o = at(m, k);
     return o.source !== undefined ? [o] : [];
   }
+  /** @type {(m: YamlMap) => Map<string, string>} */
   const prims = (m) => {
+    /** @type {Map<string, string>} */
     const o = new Map();
     for (const [k, v] of Object.entries(m)) if (isPrim(v) && v !== null && v !== undefined) o.set(k, pkey(v));
     return o;
@@ -107,6 +138,11 @@
     for (const [k, v] of a) if (b.has(k)) { shared = true; if (b.get(k) !== v) return false; }
     return shared;
   }
+  /**
+   * リストに、結合の規則で同じとみなす map の要素が 2 つ以上あるか
+   * @param {unknown[]} list
+   * @returns {boolean}
+   */
   function hasDuplicates(list) {
     const ps = list.filter(isMap).map(prims);
     for (let i = 0; i < ps.length; i++) for (let j = i + 1; j < ps.length; j++) if (primsMatch(ps[i], ps[j])) return true;
@@ -117,6 +153,13 @@
    * src を dst に結合する（dst を書き換える）。
    * ev: { conflicts: [], duplicates: [], shapes: [], label(path, item, index) }
    * path は表示用（tenants[TEN-A].bridge_domains[BD1] の形）、mpath はデータモデルのパス（tenants.bridge_domains）。
+   * @param {YamlMap} src
+   * @param {YamlMap} dst
+   * @param {MergeLog} ev
+   * @param {string} path
+   * @param {string} mpath
+   * @param {string} [source]
+   * @returns {YamlMap}
    */
   function mergeInto(src, dst, ev, path, mpath, source) {
     for (const [k, sv] of Object.entries(src)) {
@@ -143,8 +186,10 @@
           let hit = -1;
           if (ps.size) for (let i = 0; i < dv.length; i++) if (index[i] && primsMatch(ps, index[i])) { hit = i; break; }
           if (hit >= 0) {
-            mergeInto(item, dv[hit], ev, `${p}[${ev.label(mp, dv[hit], hit)}]`, mp, source);
-            index[hit] = prims(dv[hit]);
+            // index は map の要素にだけ作るので、当たった要素は map
+            const target = /** @type {YamlMap} */ (dv[hit]);
+            mergeInto(item, target, ev, `${p}[${ev.label(mp, target, hit)}]`, mp, source);
+            index[hit] = prims(target);
           } else { dv.push(item); index.push(ps); }
         }
         continue;
@@ -161,10 +206,15 @@
 
   /**
    * 文書を順に結合する。docs: [{ doc, source }]（source はファイル名）
-   * 返り値：{ data: {apic}, defaults, other, events }
+   * 返り値：{ apic, defaults, other, otherKeys, events }
+   * @param {SourceDoc[]} docs
+   * @param {LabelFn} [labelFn]
+   * @returns {Combined}
    */
   function combine(docs, labelFn) {
+    /** @type {MergeLog} */
     const ev = { conflicts: [], duplicates: [], scalarDuplicates: [], shapes: [], label: labelFn || ((mp, item, i) => (isMap(item) && item.name !== undefined ? item.name : i)) };
+    /** @type {YamlMap} */
     const data = {}, defaults = {}, other = {};
     const topLevel = new Set();
     for (const { doc, source } of docs) {
@@ -177,6 +227,7 @@
       }
     }
     // data.apic の中のパスは apic. を外して扱う
+    /** @type {<E extends { path: string, mpath: string }>(a: E[]) => E[]} */
     const strip = (a) => a.map((x) => ({ ...x, path: x.path.replace(/^apic\.?/, ""), mpath: x.mpath.replace(/^apic\.?/, "") }));
     return {
       apic: isMap(data.apic) ? data.apic : {},
