@@ -1,0 +1,355 @@
+# Requirement 10 (docs/specs/references-complete): one referring item and one target for each reference added with
+# check: false, so that tests/run.js can see every added reference as an impact (AC-10-5). All names are invented.
+apic:
+  fabric_policies:
+    nutanix_vmm_domains:
+      - name: REF1-TARGET
+      - name: REF18-SOURCE
+        security_domains: REF18-TARGET
+      - name: REF19-SOURCE
+        vlan_pool: REF19-TARGET
+    monitoring:
+      snmp_traps:
+        - name: REF3-TARGET
+        - name: REF15-TARGET
+        - name: REF47-TARGET
+      syslogs:
+        - name: REF4-TARGET
+        - name: REF16-TARGET
+        - name: REF48-TARGET
+      policies:
+        - name: REF-PARENT
+          snmp_traps:
+            - name: REF15-SOURCE
+              destination_group: REF15-TARGET
+          syslogs:
+            - name: REF16-SOURCE
+              destination_group: REF16-TARGET
+          tacacs:
+            - name: REF17-SOURCE
+              destination_group: REF17-TARGET
+      tacacs:
+        - name: REF17-TARGET
+    aaa:
+      security_domains:
+        - name: REF5-TARGET
+        - name: REF6-TARGET
+        - name: REF18-TARGET
+        - name: REF22-TARGET
+        - name: REF24-TARGET
+        - name: REF54-TARGET
+    remote_locations:
+      - name: REF11-TARGET
+    config_exports:
+      - name: REF11-SOURCE
+        remote_location: REF11-TARGET
+      - name: REF12-SOURCE
+        scheduler: REF12-TARGET
+    schedulers:
+      - name: REF12-TARGET
+      - name: REF26-TARGET
+    leaf_interface_profiles:
+      - name: REF13-TARGET
+    leaf_switch_profiles:
+      - name: REF13-SOURCE
+        interface_profiles:
+          - REF13-TARGET
+      - name: REF-PARENT
+        selectors:
+          - name: REF14-SOURCE
+            policy: REF14-TARGET
+    leaf_switch_policy_groups:
+      - name: REF14-TARGET
+    spine_interface_profiles:
+      - name: REF20-TARGET
+    spine_switch_profiles:
+      - name: REF20-SOURCE
+        interface_profiles:
+          - REF20-TARGET
+      - name: REF-PARENT
+        selectors:
+          - name: REF21-SOURCE
+            policy: REF21-TARGET
+    spine_switch_policy_groups:
+      - name: REF21-TARGET
+    vmware_vmm_domains:
+      - name: REF22-SOURCE
+        security_domains: REF22-TARGET
+      - name: REF-PARENT
+        credential_policies:
+          - name: REF23-TARGET
+        vcenters:
+          - name: REF23-SOURCE
+            credential_policy: REF23-TARGET
+      - name: REF58-TARGET
+  access_policies:
+    aaeps:
+      - name: REF1-SOURCE
+        nutanix_vmm_domains: REF1-TARGET
+      - name: REF8-TARGET
+    leaf_switch_policy_groups:
+      - name: REF2-TARGET
+    leaf_switch_profiles:
+      - name: REF-PARENT
+        selectors:
+          - name: REF2-SOURCE
+            policy: REF2-TARGET
+    monitoring:
+      policies:
+        - name: REF-PARENT
+          snmp_traps:
+            - name: REF3-SOURCE
+              destination_group: REF3-TARGET
+          syslogs:
+            - name: REF4-SOURCE
+              destination_group: REF4-TARGET
+    physical_domains:
+      - name: REF5-SOURCE
+        security_domains: REF5-TARGET
+      - name: REF30-TARGET
+      - name: REF57-TARGET
+    routed_domains:
+      - name: REF6-SOURCE
+        security_domains: REF6-TARGET
+      - name: REF62-TARGET
+    span:
+      filter_groups:
+        - name: REF7-TARGET
+      source_groups:
+        - name: REF7-SOURCE
+          filter_group: REF7-TARGET
+    spine_interface_policy_groups:
+      - name: REF8-SOURCE
+        aaep: REF8-TARGET
+    spine_interface_profiles:
+      - name: REF9-TARGET
+    spine_switch_profiles:
+      - name: REF9-SOURCE
+        interface_profiles:
+          - REF9-TARGET
+      - name: REF-PARENT
+        selectors:
+          - name: REF10-SOURCE
+            policy: REF10-TARGET
+    spine_switch_policy_groups:
+      - name: REF10-TARGET
+    vlan_pools:
+      - name: REF19-TARGET
+    switch_policies:
+      vpc_policies:
+        - name: REF27-TARGET
+  node_policies:
+    nodes:
+      - id: 2100
+        name: REF24-SOURCE
+        security_domains:
+          - REF24-TARGET
+      - id: 2101
+        name: REF25-SOURCE
+        update_group: REF25-TARGET
+    update_groups:
+      - name: REF25-TARGET
+      - name: REF26-SOURCE
+        scheduler: REF26-TARGET
+    vpc_groups:
+      groups:
+        - name: REF27-SOURCE
+          policy: REF27-TARGET
+  tenants:
+    - name: TENANT-REF
+      vrfs:
+        - name: REF28-TARGET
+        - name: REF44-TARGET
+        - name: REF46-TARGET
+        - name: REF49-TARGET
+        - name: REF63-TARGET
+        - name: REF-PARENT
+          pim:
+            fabric_rps:
+              - ip: REF64-SOURCE
+                multicast_route_map: REF64-TARGET
+            inter_vrf_policies:
+              - name: REF65-SOURCE
+                multicast_route_map: REF65-TARGET
+            static_rps:
+              - ip: REF66-SOURCE
+                multicast_route_map: REF66-TARGET
+          pimv6:
+            static_rps:
+              - ip: REF67-SOURCE
+                multicast_route_map: REF67-TARGET
+      application_profiles:
+        - name: REF-PARENT
+          endpoint_security_groups:
+            - name: REF28-SOURCE
+              vrf: REF28-TARGET
+          useg_endpoint_groups:
+            - name: REF29-SOURCE
+              bridge_domain: REF29-TARGET
+            - name: REF30-SOURCE
+              physical_domains:
+                - REF30-TARGET
+      bridge_domains:
+        - name: REF29-TARGET
+        - name: REF33-TARGET
+        - name: REF45-TARGET
+      filters:
+        - name: REF31-TARGET
+        - name: REF32-TARGET
+        - name: REF43-TARGET
+      contracts:
+        - name: REF-PARENT
+          subjects:
+            - name: REF-PARENT
+              consumer_to_provider:
+                filters:
+                  - filter: REF31-TARGET
+              provider_to_consumer:
+                filters:
+                  - filter: REF32-TARGET
+        - name: REF55-TARGET
+      inb_endpoint_groups:
+        - name: REF33-SOURCE
+          bridge_domain: REF33-TARGET
+      policies:
+        match_rules:
+          - name: REF34-TARGET
+          - name: REF36-TARGET
+          - name: REF41-TARGET
+          - name: REF50-TARGET
+        set_rules:
+          - name: REF35-TARGET
+          - name: REF37-TARGET
+          - name: REF42-TARGET
+          - name: REF51-TARGET
+        track_lists:
+          - name: REF38-TARGET
+          - name: REF39-TARGET
+          - name: REF53-SOURCE
+            track_members:
+              - REF53-TARGET
+        route_control_route_maps:
+          - name: REF40-TARGET
+          - name: REF-PARENT
+            contexts:
+              - name: REF50-SOURCE
+                match_rules:
+                  - REF50-TARGET
+              - name: REF51-SOURCE
+                set_rule: REF51-TARGET
+        endpoint_ip_tags:
+          - vrf: REF44-TARGET
+            ip: REF44-SOURCE
+        endpoint_mac_tags:
+          - mac: REF45-SOURCE
+            bridge_domain: REF45-TARGET
+          - mac: REF46-SOURCE
+            bridge_domain: REF46-SOURCE
+            vrf: REF46-TARGET
+        monitoring:
+          policies:
+            - name: REF-PARENT
+              snmp_traps:
+                - name: REF47-SOURCE
+                  destination_group: REF47-TARGET
+              syslogs:
+                - name: REF48-SOURCE
+                  destination_group: REF48-TARGET
+        netflow_exporters:
+          - name: REF49-SOURCE
+            vrf: REF49-TARGET
+        span:
+          destination_groups:
+            - name: REF52-TARGET
+          source_groups:
+            - name: REF52-SOURCE
+              destination: REF52-TARGET
+        track_members:
+          - name: REF53-TARGET
+        multicast_route_maps:
+          - name: REF64-TARGET
+          - name: REF65-TARGET
+          - name: REF66-TARGET
+          - name: REF67-TARGET
+      l3outs:
+        - name: REF-PARENT
+          export_route_map:
+            contexts:
+              - name: REF34-SOURCE
+                match_rules:
+                  - REF34-TARGET
+              - name: REF35-SOURCE
+                set_rule: REF35-TARGET
+          import_route_map:
+            contexts:
+              - name: REF36-SOURCE
+                match_rules:
+                  - REF36-TARGET
+              - name: REF37-SOURCE
+                set_rule: REF37-TARGET
+          node_profiles:
+            - name: REF-PARENT
+              nodes:
+                - node_id: 2102
+                  static_routes:
+                    - prefix: REF38-SOURCE
+                      track_list: REF38-TARGET
+          nodes:
+            - node_id: 2103
+              static_routes:
+                - prefix: REF39-SOURCE
+                  track_list: REF39-TARGET
+          redistribution_route_maps:
+            - name: REF40-SOURCE
+              route_map: REF40-TARGET
+          route_maps:
+            - name: REF-PARENT
+              contexts:
+                - name: REF41-SOURCE
+                  match_rules:
+                    - REF41-TARGET
+                - name: REF42-SOURCE
+                  set_rule: REF42-TARGET
+      oob_contracts:
+        - name: REF-PARENT
+          subjects:
+            - name: REF-PARENT
+              filters:
+                - filter: REF43-TARGET
+      services:
+        device_selection_policies:
+          - contract: REF55-TARGET
+            service_graph_template: REF55-SOURCE
+          - contract: REF56-SOURCE
+            service_graph_template: REF56-TARGET
+        service_graph_templates:
+          - name: REF56-TARGET
+        l4l7_devices:
+          - name: REF57-SOURCE
+            physical_domain: REF57-TARGET
+          - name: REF58-SOURCE
+            vmware_vmm_domain: REF58-TARGET
+        redirect_health_groups:
+          - name: REF59-TARGET
+          - name: REF60-TARGET
+          - name: REF61-TARGET
+        redirect_backup_policies:
+          - name: REF-PARENT
+            l3_destinations:
+              - ip: REF59-SOURCE
+                redirect_health_group: REF59-TARGET
+        redirect_policies:
+          - name: REF-PARENT
+            l1l2_destinations:
+              - name: REF60-SOURCE
+                redirect_health_group: REF60-TARGET
+            l3_destinations:
+              - name: REF61-SOURCE
+                redirect_health_group: REF61-TARGET
+      sr_mpls_l3outs:
+        - name: REF62-SOURCE
+          domain: REF62-TARGET
+        - name: REF63-SOURCE
+          vrf: REF63-TARGET
+    - name: REF54-SOURCE
+      security_domains: REF54-TARGET
