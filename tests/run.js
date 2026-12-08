@@ -1052,6 +1052,43 @@ for (const catalog of catalogs) {
     assert.deepStrictEqual(idx({ changedOnly: true, cols: new Map([[1, new Set(["bd-web-2"])]]) }), [2]);
     assert.deepStrictEqual(Vw.filterRows([], {}), []);
   });
+  test("view: a link by several names goes to the row they name together", () => {
+    // AC-10-3：組の参照の最後の部分の列をリンクにし、組のすべての名前が合う行へ移る（書かれていない部分は行の親から補う）
+    const apic = {
+      tenants: [{ name: "T1", application_profiles: [
+        { name: "AP1", endpoint_groups: [{ name: "E1" }, { name: "E2", contracts: { masters: [{ endpoint_group: "E1" }] } }] },
+        { name: "AP2", endpoint_groups: [{ name: "E1" }] },
+      ] }],
+      access_policies: { aaeps: [{ name: "AAEP-1", endpoint_groups: [{ tenant: "T1", application_profile: "AP2", endpoint_group: "E1", vlan: 10 }] }] },
+    };
+    const sh = S.buildSheets(apic, model, null, {}).sheets;
+    const byId = new Map(sh.map((x) => [x.id, x]));
+    const EPG = "tenants.application_profiles.endpoint_groups";
+    const at = (p) => byId.get(p);
+    // master（テナントと AP を補う）
+    const ms = at("tenants.application_profiles.endpoint_groups.contracts.masters");
+    const mcols = Vw.compositeColumns(ms, model);
+    // 親の EPG の見出しの列も endpoint_group なので、見出しの列でない方
+    const attrCol = (sh, h) => sh.columns.findIndex((c) => !c.ctx && c.h === h);
+    const j = attrCol(ms, "endpoint_group");
+    assert.ok(mcols.has(j), "the last part of the group is the link");
+    const where = Vw.compositeWhere(ms, ms.rows[0], mcols.get(j), model);
+    assert.strictEqual(where, "T1 / AP1 / E1");
+    const hit = Vw.findObjectByWhere(byId, EPG, where);
+    assert.ok(hit && hit.sheet.id === EPG && hit.sheet.rows[hit.row].rid === "T1\u001fAP1\u001fE1", JSON.stringify(hit && hit.sheet.rows[hit.row].rid));
+    // 同じ名前の EPG が別の AP にあっても、組の値の行へ移る（nac-aci 2.1.0 から。2.0.0 の AAEP の EPG は map で組の属性が無い）
+    if (model.references().some((r) => r.at === "access_policies.aaeps.endpoint_groups")) {
+      const ae = at("access_policies.aaeps.endpoint_groups");
+      const acols = Vw.compositeColumns(ae, model);
+      const w = Vw.compositeWhere(ae, ae.rows[0], acols.get(attrCol(ae, "endpoint_group")), model);
+      assert.strictEqual(w, "T1 / AP2 / E1");
+      assert.strictEqual(Vw.findObjectByWhere(byId, EPG, w).sheet.rows[Vw.findObjectByWhere(byId, EPG, w).row].rid, "T1\u001fAP2\u001fE1");
+    }
+    assert.strictEqual(Vw.findObjectByWhere(byId, EPG, "T9 / AP1 / E1"), null);
+    // 一覧でないシートや、組の参照の無いシートは空
+    assert.strictEqual(Vw.compositeColumns(at(EPG), model).size, 0);
+    assert.strictEqual(Vw.compositeColumns(null, model).size, 0);
+  });
   test("view: a child link filters the child sheet by its parent columns", () => {
     // docs/specs/remove-sheet-filter：子の件数のリンクから、子のシートの見出しの列に親の値で列ごとのフィルタを掛ける（完全一致）
     const bd = sheet(sample, "tenants.bridge_domains"), sub = sheet(sample, "tenants.bridge_domains.subnets");

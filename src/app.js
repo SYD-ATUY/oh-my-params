@@ -429,11 +429,20 @@
     if (!refColsCache.has(s)) refColsCache.set(s, Vw.refColumns(s, model));
     return refColsCache.get(s);
   }
+  // 組の参照（要件 10 節）のリンクを付ける列。シートごとに一度だけ作る
+  const compColsCache = new WeakMap();
+  function compColsOf(s) {
+    if (!compColsCache.has(s)) compColsCache.set(s, Vw.compositeColumns(s, model));
+    return compColsCache.get(s);
+  }
   // 値（複数は改行区切り）を、参照先へ移るリンクにする
   const refLinks = (to, v, tenant) => String(v).split("\n").map((x) => (x === "" ? "" : `<a class="ref" data-goto="${esc(to.join("|"))}" data-name="${esc(x)}" data-tenant="${esc(tenant || "")}">${esc(x)}</a>`)).join("\n");
-  /** 参照先の行へ移る。paths は候補のシート（| 区切り）。テナント内の参照は、同じテナントを先に、無ければ common を探す */
-  function gotoObject(paths, name, tenant) {
-    const hit = Vw.findObject(sheetById, paths, name, tenant);
+  /**
+   * 参照先の行へ移る。paths は候補のシート（| 区切り）。テナント内の参照は、同じテナントを先に、無ければ common を探す。
+   * where（行の名前）を渡すと、その名前の行へ移る（組の参照）
+   */
+  function gotoObject(paths, name, tenant, where) {
+    const hit = where ? Vw.findObjectByWhere(sheetById, paths, where) : Vw.findObject(sheetById, paths, name, tenant);
     if (!hit) {
       toast(T("参照先「{name}」は読み込んだ YAML にありません（APIC の既定のポリシーなど）", { name }));
       return false;
@@ -550,11 +559,16 @@
       (userLegend ? `   <i class="u">${T("青みの灰色斜体")}</i> ＝ ${T("defaults.nac.yaml の値")}` : "") +
       (inhLegend ? `   <i class="i">${T("琥珀色斜体")}</i> ＝ ${T("別の要素の値が先に使われることがある既定値")}` : "") +
       (s.diff ? `   <span class="la">■ ${T("追加")}</span> <span class="lc">■ ${T("変更（上：変更前・下：変更後）")}</span> <span class="lr">■ ${T("削除")}</span>` : "") + "</span>");
-    const refCols = refColsOf(s);
+    const refCols = refColsOf(s), compCols = compColsOf(s);
+    // 組の参照の列：組のすべての値で、参照先の行の名前を作ってリンクにする（作れなければ、ふつうの値）
+    const compLink = (c, row, j) => {
+      const ref = compCols.get(j), where = ref && !c.d && !c.s && !c.t && c.v !== "" ? Vw.compositeWhere(s, row, ref, model) : null;
+      return where ? `<a class="ref" data-goto="${esc([].concat(ref.to).join("|"))}" data-name="${esc(c.v)}" data-where="${esc(where)}" title="${esc(where)}">${esc(c.v)}</a>` : esc(c.v);
+    };
     const td = (c, row, j) => {
       if (c.child) return childTd(c, row);
       const cls = [c.d ? "d" : "", c.d && (c.inh || c.cond) ? "i" : c.d && c.src === "user" ? "u" : "", c.k ? "k" : "", c.s ? "s" : "", c.t ? "t" : "", c.prev !== undefined ? "chg" : ""].filter(Boolean).join(" ");
-      let v = c.child ? `<a class="child" data-child="${esc(c.child)}">${esc(c.v)}</a>` : refCols.has(j) && !c.d && !c.s && !c.t ? refLinks(refCols.get(j), c.v, rowObject(s, row).tenant) : esc(c.v);
+      let v = c.child ? `<a class="child" data-child="${esc(c.child)}">${esc(c.v)}</a>` : refCols.has(j) && !c.d && !c.s && !c.t ? refLinks(refCols.get(j), c.v, rowObject(s, row).tenant) : compCols.has(j) ? compLink(c, row, j) : esc(c.v);
       // 変更したセル：変更前（取り消し線）と変更後を並べる
       if (c.prev !== undefined) v = `<span class="was">${c.prev === "" ? T("（なし）") : esc(c.prev)}</span><span class="now">${c.v === "" ? T("（なし）") : v}</span>`;
       const tip = c.prev !== undefined ? ` title="${esc(T("変更前：{a}\n変更後：{b}", { a: c.prev === "" ? T("（なし）") : c.prev, b: c.v === "" ? T("（なし）") : c.v }))}"`
@@ -628,7 +642,7 @@
       p.innerHTML = `<h3>${esc(T("{where}：{attr}", { where: s.title, attr: r.rid || "" }))}<button class="b icon x" data-close title="${T("閉じる")}">✕</button></h3>${prov}`;
       return;
     }
-    const link = (path, name, tenant, text) => `<a data-goto="${esc(path)}" data-name="${esc(name)}" data-tenant="${esc(tenant || "")}">${esc(text || name)}</a>`;
+    const link = (path, name, tenant, text, where) => `<a data-goto="${esc(path)}" data-name="${esc(name)}" data-tenant="${esc(tenant || "")}"${where ? ` data-where="${esc(where)}"` : ""}>${esc(text || name)}</a>`;
     const tree = (nodes) => nodes.length ? "<ul>" + nodes.map((n) => `<li>${link(n.path, n.name, n.tenant, T("{where}：{attr}", { where: S.titleOf(n.path), attr: `${n.tenant && n.path !== "tenants" ? n.tenant + " / " : ""}${n.name}` }))}<span class="attr">${esc(n.attr)}</span>${tree(n.children)}</li>`).join("") + "</ul>" : "";
     const outs = Rf.referents(apic, model, o.path, o.name, o.tenant);
     // 行の名前（親から順に " / " でつないだもの）を渡し、組の参照（要件 10 節）をこの行に絞る
@@ -636,7 +650,7 @@
     p.hidden = false;
     const none = `<div class="none">${T("なし（参照の表にある関係の範囲）")}</div>`;
     p.innerHTML = `<h3>${esc(T("{where}：{attr}", { where: s.title, attr: (o.tenant && o.path !== "tenants" ? o.tenant + " / " : "") + o.name }))}<button class="b icon x" data-close title="${T("閉じる")}">✕</button></h3>${prov}
-      <h4>${T("参照先（この行が指しているもの）")}</h4>${outs.length ? "<ul>" + outs.map((x) => `<li>${esc(x.attr)}: ${link(x.to.join("|"), x.name, x.where ? x.tenant : o.tenant, x.where || x.name)}</li>`).join("") + "</ul>" : none}
+      <h4>${T("参照先（この行が指しているもの）")}</h4>${outs.length ? "<ul>" + outs.map((x) => `<li>${esc(x.attr)}: ${link(x.to.join("|"), x.name, x.where ? x.tenant : o.tenant, x.where || x.name, x.where)}</li>`).join("") + "</ul>" : none}
       <h4>${T("影響範囲（この行を参照しているもの・{n} 件）", { n: Rf.count(imp) })}</h4>${imp.length ? tree(imp) : none}
       <div class="none">${esc(T("参照の表（catalog/overrides.yaml）にある関係と、名前から推定したポリシーの関係だけを示しています。ほかにも参照しているものがある場合があります。"))}</div>`;
   }
@@ -689,7 +703,7 @@
     if (e.target.closest("[data-close]")) { refSel = null; renderRefPanel(); renderSheetSel(); return; }
     const a = e.target.closest("[data-goto]"); if (!a) return;
     if (!String(a.dataset.goto).split("|").some((id) => sheetById.has(id))) return toast(T("そのシートは表示中のデータにありません"));
-    gotoObject(a.dataset.goto, a.dataset.name, a.dataset.tenant);
+    gotoObject(a.dataset.goto, a.dataset.name, a.dataset.tenant, a.dataset.where);
   });
   function renderSheetSel() {
     $("out").querySelectorAll("tr.sel").forEach((x) => x.classList.remove("sel"));
@@ -700,7 +714,7 @@
     const cfb = e.target.closest("button.cf");
     if (cfb) { if (cfState && cfState.col === +cfb.dataset.cf && !cfPop.hidden) closeColFilter(); else openColFilter(cfb); return; }
     const ref = e.target.closest("a.ref[data-goto]");
-    if (ref) { gotoObject(ref.dataset.goto, ref.dataset.name, ref.dataset.tenant); return; }
+    if (ref) { gotoObject(ref.dataset.goto, ref.dataset.name, ref.dataset.tenant, ref.dataset.where); return; }
     const num = e.target.closest("td.num");
     if (num) { refSel = { sheet: view.sheet, row: +num.closest("tr").dataset.row }; renderRefPanel(); renderSheetSel(); return; }
     // データのセル：出どころ（と、その行の参照）を出す。件数のリンクは下の処理へ

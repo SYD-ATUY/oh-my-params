@@ -215,7 +215,70 @@
     return cols;
   }
 
-  const api = { BLANK, cellValues, filterRows, columnValues, searchSheets, tabsOf, settleView, rowObject, findObject, refColumns, childFilter, nameFilter };
+  /**
+   * 組の参照（要件 10 節。from が属性の並び）のリンクを付ける列：組の最後の部分の列。Map(列番号 -> 参照)
+   * @param {Sheet | null | undefined} s
+   * @param {{ references(): Reference[] } | null | undefined} model
+   * @returns {Map<number, Reference>}
+   */
+  function compositeColumns(s, model) {
+    /** @type {Map<number, Reference>} */
+    const m = new Map();
+    if (!s || s.kind !== "list" || !model) return m;
+    for (const r of model.references()) {
+      if (!Array.isArray(r.from) || r.at !== s.path) continue;
+      const last = r.from[r.from.length - 1];
+      const j = s.columns.findIndex((c) => !c.ctx && c.h === last);
+      if (j >= 0) m.set(j, r);
+    }
+    return m;
+  }
+
+  /**
+   * 組の参照の、参照先の行の名前（親から順に " / " でつないだもの）。部分が欠けていれば null。
+   * 書かれていない部分は fill のリスト（行の親）の名前で補う。行の名前（rid）の各部分は、シートのパスの中のリストの順に並ぶ
+   * @param {Sheet} sheet
+   * @param {Row} row
+   * @param {Reference} ref
+   * @param {{ isList(p: string): boolean }} model
+   * @returns {string | null}
+   */
+  function compositeWhere(sheet, row, ref, model) {
+    if (!Array.isArray(ref.from)) return null;
+    const segs = sheet.path.split("."), levels = [];
+    for (let i = 1; i <= segs.length; i++) { const q = segs.slice(0, i).join("."); if (model.isList(q)) levels.push(q); }
+    const labels = String(row.rid || "").split(SEP);
+    const vals = ref.from.map((part) => {
+      const j = sheet.columns.findIndex((c) => !c.ctx && c.h === part);
+      const c = j >= 0 ? row[j] : undefined;
+      // タグ（!env など）は値が分からない。既定値で埋めたセルは、書かれていないものとして扱う
+      if (c && c.t) return null;
+      if (c && !c.d && c.v !== "") return c.v;
+      const f = ref.fill && ref.fill[part];
+      const i = f ? levels.indexOf(f) : -1;
+      return i >= 0 && labels[i] !== undefined ? labels[i] : null;
+    });
+    return vals.includes(null) ? null : vals.join(" / ");
+  }
+
+  /**
+   * 行の名前（親から順に " / " でつないだもの）で、参照先の行を探す。paths は候補のシートの id（| 区切り）
+   * @param {Map<string, Sheet>} sheetById
+   * @param {string} paths
+   * @param {string} where
+   * @returns {{ sheet: Sheet, row: number } | null}
+   */
+  function findObjectByWhere(sheetById, paths, where) {
+    for (const id of String(paths).split("|")) {
+      const s = sheetById.get(id); if (!s) continue;
+      const row = s.rows.findIndex((r) => String(r.rid || "").split(SEP).join(" / ") === where);
+      if (row >= 0) return { sheet: s, row };
+    }
+    return null;
+  }
+
+  const api = { BLANK, cellValues, filterRows, columnValues, searchSheets, tabsOf, settleView, rowObject, findObject, refColumns, childFilter, nameFilter,
+    compositeColumns, compositeWhere, findObjectByWhere };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else (root.OMP = root.OMP || {}).view = api;
 })(typeof window !== "undefined" ? window : globalThis);
