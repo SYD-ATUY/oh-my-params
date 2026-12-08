@@ -203,4 +203,3 @@ Status: Approved
 
 - 現在のリリース・開発段階：`VERSION` は `2.0.0-dev` で、2.0.0 は未リリースです。`feat/child-preview` に、`main` に取り込んでいない 7 コミットがあります。
 - 既存の機能（2.0.0-dev までに作ったもの）の要件と spec は、遡って書きません（2026-12-06 に人間が決定）。`docs/requirements.md` と `docs/specs/` には、これからの変更の分だけを書きます。既存の機能に触れる変更では、その変更で変わる振る舞いだけを要件と spec に書きます。
-- `docs/agents-rationale.md`（`AGENTS.md` から参照）がリポジトリにありません。
