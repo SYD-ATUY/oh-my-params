@@ -24,14 +24,12 @@
 
   /**
    * 表示する行を [行, 元の番号] で返す。
-   * changedOnly：変更のある行だけ。text：どれかのセルの値に含まれる（大文字と小文字を区別しない）。
-   * cols：列の絞り込み（Excel のオートフィルタと同じ）
+   * changedOnly：変更のある行だけ。cols：列の絞り込み（Excel のオートフィルタと同じ）。
+   * 文字の絞り込みの欄はやめた（docs/specs/remove-sheet-filter）：子の件数のセルは画面の要約と値が違い、見えている文字で引っかからないため
    */
-  function filterRows(rows, { changedOnly = false, text = "", cols = null } = {}) {
-    const q = String(text).trim().toLowerCase();
+  function filterRows(rows, { changedOnly = false, cols = null } = {}) {
     let out = rows.map((r, i) => [r, i]);
     if (changedOnly) out = out.filter(([r]) => r.ds);
-    if (q) out = out.filter(([r]) => r.some((c) => c.v.toLowerCase().includes(q)));
     if (cols && cols.size) out = out.filter(([r]) => passesColumns(r, cols));
     return out;
   }
@@ -129,7 +127,27 @@
     return m;
   }
 
-  const api = { BLANK, cellValues, filterRows, columnValues, searchSheets, tabsOf, settleView, rowObject, findObject, refColumns };
+  /**
+   * 子の件数のリンクから移るときの、子のシートの列の絞り込み。子のシートの見出しの列は、親の見出しの列に親の名前を
+   * 足したもので、親の rid の各部分と順に対応する（前提 H1）。完全一致なので、前方が同じ別の親（BD-WEB と BD-WEB2）の子は残らない
+   */
+  function childFilter(parentRow, childSheet) {
+    const parts = String(parentRow.rid || "").split(SEP), cols = new Map();
+    childSheet.columns.forEach((c, j) => { if (c.ctx && cols.size < parts.length) cols.set(j, new Set([parts[cols.size]])); });
+    return cols;
+  }
+
+  /** 論理構成図の箱から移るときの列の絞り込み：tenant と name の列（無い列には掛けない） */
+  function nameFilter(sheet, tenant, name) {
+    const cols = new Map();
+    sheet.columns.forEach((c, j) => {
+      if (c.h === "tenant") cols.set(j, new Set([tenant]));
+      else if (c.h === "name") cols.set(j, new Set([name]));
+    });
+    return cols;
+  }
+
+  const api = { BLANK, cellValues, filterRows, columnValues, searchSheets, tabsOf, settleView, rowObject, findObject, refColumns, childFilter, nameFilter };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else (root.OMP = root.OMP || {}).view = api;
 })(typeof window !== "undefined" ? window : globalThis);

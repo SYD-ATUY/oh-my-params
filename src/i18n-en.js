@@ -156,7 +156,6 @@
     "◀ 前へ": "◀ Back",
     "⚠ 秘密の値を伏せない設定です。出力した Excel にパスワードや鍵がそのまま入ります。": "⚠ Secrets are not masked. Passwords and keys will be written to the Excel file as they are.",
     "この Pod に当たるセレクタが無い": "no selector matches this pod",
-    "このシートを絞り込み（部分一致）": "Filter this sheet (substring)",
     "このポートが {src} に無い": "this port is not in {src}",
     "この列で絞り込み中（{n} 件の値）": "Filtered on this column ({n} values)",
     "この列の値で絞り込む": "Filter by values in this column",

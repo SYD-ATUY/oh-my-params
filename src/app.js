@@ -284,7 +284,6 @@
   let display = [], diffRes = null, checksDiff = null, baseApic = null, baseSheets = [];
   const comparing = () => $("optCompare").checked && planSources.some((x) => !x.error);
   const view = store.get("view", { tab: "tenant", group: "", sheet: "" });
-  let filterText = "";
 
   function rebuild() {
     renderSources();
@@ -377,11 +376,9 @@
   $("sheetSelect").addEventListener("change", (e) => {
     const s = display.find((x) => x.id === e.target.value); if (!s) return;
     view.sheet = s.id; if (view.group && view.group !== s.group) view.group = "";
-    $("filter").value = filterText = ""; colFilt = null; renderNav(); renderSheet();
+    colFilt = null; renderNav(); renderSheet();
   });
-  $("sheetbar").addEventListener("click", (e) => { const b = e.target.closest("[data-sheet]"); if (!b) return; view.sheet = b.dataset.sheet; refSel = null; renderRefPanel(); $("filter").value = filterText = ""; colFilt = null; renderNav(); renderSheet(); });
-  let filterTimer;
-  $("filter").addEventListener("input", (e) => { clearTimeout(filterTimer); filterTimer = setTimeout(() => { filterText = e.target.value.trim().toLowerCase(); renderSheet(); }, 150); });
+  $("sheetbar").addEventListener("click", (e) => { const b = e.target.closest("[data-sheet]"); if (!b) return; view.sheet = b.dataset.sheet; refSel = null; renderRefPanel(); colFilt = null; renderNav(); renderSheet(); });
 
   // ---------- 子のリスト：親の件数のセルに要約を出し、ポインタを乗せると子の行を見せる ----------
   const kidsOf = (childId, row) => ((childIdx.get(childId) || new Map()).get(row && row.rid) || []);
@@ -442,7 +439,7 @@
       return false;
     }
     const s = hit.sheet, idx = hit.row;
-    view.tab = s.tab; view.group = ""; view.sheet = s.id; $("filter").value = filterText = ""; colFilt = null;
+    view.tab = s.tab; view.group = ""; view.sheet = s.id; colFilt = null;
     refSel = { sheet: s.id, row: idx };
     renderNav(); renderSheet(); renderRefPanel();
     let tries = 0;
@@ -466,7 +463,7 @@
     const j = +btn.dataset.cf;
     // 値の一覧は、この列以外の絞り込みを通った行から作る（Excel と同じ）
     const others = new Map([...colFilt.cols].filter(([k]) => k !== j));
-    const rows = Vw.filterRows(s.rows, { changedOnly: changedOnly(), text: filterText, cols: others }).map(([r]) => r);
+    const rows = Vw.filterRows(s.rows, { changedOnly: changedOnly(), cols: others }).map(([r]) => r);
     const values = Vw.columnValues(rows, j);
     const cur = colFilt.cols.get(j);
     cfState = { col: j, values, checked: new Set(cur ? values.map((x) => x[0]).filter((v) => cur.has(v)) : values.map((x) => x[0])) };
@@ -536,13 +533,13 @@
       return setStatus(st, errSrc.length ? T("YAML の構文エラーがあるファイルを除いて処理しました（{n} 件）", { n: errSrc.length }) : T("{n} 行", { n: 0 }), errSrc.length ? "err" : "warn");
     }
     if (!colFilt || colFilt.sheet !== s.id) colFilt = { sheet: s.id, cols: new Map() };
-    const rows = Vw.filterRows(s.rows, { changedOnly: changedOnly(), text: filterText, cols: colFilt.cols });
+    const rows = Vw.filterRows(s.rows, { changedOnly: changedOnly(), cols: colFilt.cols });
     $("colFilterClear").hidden = !colFilt.cols.size;
     const token = ++renderToken;
     $("out").innerHTML = '<table class="grid"><thead><tr><th class="num">#</th>' + s.columns.map((c, j) => `<th>${esc(c.h)}${/ \(#\)$/.test(c.h) ? "" : `<button class="cf${colFilt.cols.has(j) ? " on" : ""}" data-cf="${j}" title="${esc(colFilt.cols.has(j) ? T("この列で絞り込み中（{n} 件の値）", { n: colFilt.cols.get(j).size }) : T("この列の値で絞り込む"))}" aria-label="${esc(T("この列の値で絞り込む"))}">▼</button>`}</th>`).join("") + "</tr></thead><tbody></tbody></table>";
     $("out").scrollTop = 0;
     const tbody = $("out").querySelector("tbody");
-    const base = T("{title}：{shown}{rows} 行 × {cols} 列", { title: s.title, shown: filterText || changedOnly() || colFilt.cols.size ? `${rows.length} / ` : "", rows: s.rows.length, cols: s.columns.length }) +
+    const base = T("{title}：{shown}{rows} 行 × {cols} 列", { title: s.title, shown: changedOnly() || colFilt.cols.size ? `${rows.length} / ` : "", rows: s.rows.length, cols: s.columns.length }) +
       (s.diff ? "   " + T("変更：追加 {a}・変更 {c}・削除 {d}", { a: s.diff.add, c: s.diff.chg, d: s.diff.del }) + (s.onlyBefore ? T("（変更後には無いシート）") : "") : "") +
       (errSrc.length ? "\n" + T("構文エラーのファイルを除外しています（{files}）", { files: I.list(errSrc.map((x) => x.name)) }) : "") + (notes.length ? "\n" + notes.join("\n") : "");
     const kind = errSrc.length ? "err" : "ok";
@@ -593,7 +590,7 @@
   function gotoHit(h) {
     if (!h) return;
     const s = display.find((x) => x.id === h.sheet); if (!s) return;
-    view.tab = s.tab; view.group = ""; view.sheet = s.id; $("filter").value = filterText = ""; colFilt = null;
+    view.tab = s.tab; view.group = ""; view.sheet = s.id; colFilt = null;
     $("gsRes").hidden = true;
     refSel = { sheet: s.id, row: h.row, col: h.col >= 0 ? h.col : undefined };
     renderNav(); renderSheet(); renderRefPanel();
@@ -716,9 +713,9 @@
     const s = display.find((x) => x.id === view.sheet), child = display.find((x) => x.id === a.dataset.child);
     if (!s || !child) return;
     const row = s.rows[+a.closest("tr").dataset.row];
-    const keyCell = row.find((c, j) => !s.columns[j].ctx && c.v !== "");
+    // 子のシートへ移り、親の値で列ごとのフィルタを掛ける（完全一致。外すのは手で掛けたものと同じ）
     view.tab = child.tab; view.group = ""; view.sheet = child.id;
-    $("filter").value = filterText = keyCell ? keyCell.v.toLowerCase() : ""; colFilt = null;
+    colFilt = { sheet: child.id, cols: Vw.childFilter(row, child) };
     renderNav(); renderSheet();
   });
 
@@ -785,7 +782,8 @@
     const g = e.target.closest(".node[data-path]"); if (!g) return;
     const s = sheets.find((x) => x.id === g.dataset.path); if (!s) return;
     view.tab = s.tab; view.group = ""; view.sheet = s.id;
-    $("filter").value = filterText = g.dataset.key.toLowerCase();
+    // テナントと名前で列ごとのフィルタを掛ける（同じ名前のものはすべて残る）
+    colFilt = { sheet: s.id, cols: Vw.nameFilter(s, dg.tenant, g.dataset.key) };
     showTab("tabConvert"); renderNav(); renderSheet();
   });
   // SVG → PNG（Excel に貼るため）。Canvas の上限を超えないよう縮小する
@@ -886,7 +884,7 @@
   $("gdInfo").addEventListener("click", (e) => {
     const a = e.target.closest("[data-gsheet]"); if (!a) return; e.preventDefault();
     const s = sheets.find((x) => x.id === a.dataset.gsheet); if (!s) return;
-    view.tab = s.tab; view.group = ""; view.sheet = s.id; $("filter").value = filterText = ""; colFilt = null;
+    view.tab = s.tab; view.group = ""; view.sheet = s.id; colFilt = null;
     showTab("tabConvert"); renderNav(); renderSheet();
   });
 

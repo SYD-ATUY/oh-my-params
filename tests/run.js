@@ -1002,7 +1002,7 @@ for (const catalog of catalogs) {
     assert.deepStrictEqual(files.filter((f) => !listed.includes(f)), [], "add these to SCRIPTS in build.py");
     assert.strictEqual(listed[listed.length - 1], "src/app.js");
   });
-  test("view: rows are filtered by changes, text and column values", () => {
+  test("view: rows are filtered by changes and column values", () => {
     const rows = [
       vrow(["TENANT-A", "BD-WEB", "VRF-1"], { ds: "chg" }),
       vrow(["TENANT-A", "BD-DB", "VRF-2\nVRF-3"]),
@@ -1012,16 +1012,61 @@ for (const catalog of catalogs) {
     const idx = (opts) => Vw.filterRows(rows, opts).map(([, i]) => i);
     assert.deepStrictEqual(idx({}), [0, 1, 2, 3]);
     assert.deepStrictEqual(idx({ changedOnly: true }), [0, 2]);
-    // 文字：大文字と小文字を区別しない部分一致。既定値のセルも見る（移す前と同じ）
-    assert.deepStrictEqual(idx({ text: "bd-web" }), [0, 2]);
-    assert.deepStrictEqual(idx({ text: "VRF-1" }), [0, 3]);
-    assert.deepStrictEqual(idx({ text: "  " }), [0, 1, 2, 3], "blank text does not filter");
+    // 文字の絞り込みは無くなった（docs/specs/remove-sheet-filter）。text を渡しても絞り込まない
+    assert.deepStrictEqual(idx({ text: "bd-web" }), [0, 1, 2, 3]);
     // 列の値：改行で区切った値は別々。空のセルは BLANK。列どうしは「かつ」
     assert.deepStrictEqual(idx({ cols: new Map([[2, new Set(["VRF-3"])]]) }), [1]);
     assert.deepStrictEqual(idx({ cols: new Map([[2, new Set([Vw.BLANK])]]) }), [2]);
     assert.deepStrictEqual(idx({ cols: new Map([[0, new Set(["TENANT-A"])], [2, new Set(["VRF-1"])]]) }), [0]);
-    assert.deepStrictEqual(idx({ changedOnly: true, text: "tenant-b", cols: new Map([[1, new Set(["bd-web-2"])]]) }), [2]);
-    assert.deepStrictEqual(Vw.filterRows([], { text: "x" }), []);
+    assert.deepStrictEqual(idx({ changedOnly: true, cols: new Map([[1, new Set(["bd-web-2"])]]) }), [2]);
+    assert.deepStrictEqual(Vw.filterRows([], {}), []);
+  });
+  test("view: a child link filters the child sheet by its parent columns", () => {
+    // docs/specs/remove-sheet-filter：子の件数のリンクから、子のシートの見出しの列に親の値で列ごとのフィルタを掛ける（完全一致）
+    const bd = sheet(sample, "tenants.bridge_domains"), sub = sheet(sample, "tenants.bridge_domains.subnets");
+    const web = bd.rows.find((r) => r.rid.endsWith("\u001fBD-WEB"));
+    const f = Vw.childFilter(web, sub);
+    assert.deepStrictEqual([...f].map(([j, set]) => [sub.columns[j].h, [...set]]), [["tenant", ["TENANT-A"]], ["bridge_domain", ["BD-WEB"]]]);
+    // 前方が同じ別の名前（BD-WEB と BD-WEB2）の子は残らない
+    const kids = { columns: sub.columns, rows: [Object.assign(["TENANT-A", "BD-WEB", "x"].map((v) => ({ v })), { rid: "a" }), Object.assign(["TENANT-A", "BD-WEB2", "y"].map((v) => ({ v })), { rid: "b" })] };
+    assert.deepStrictEqual(Vw.filterRows(kids.rows, { cols: f }).map(([r]) => r.rid), ["a"]);
+    // 前提 H1：見本データと references の、子の件数のセルのすべてで、フィルタで残る行 ＝ 子の行（childview の index）
+    for (const data of [sample, load(path.join(__dirname, "fixtures/references"), model)]) {
+      const byId = new Map(data.sheets.map((s) => [s.id, s])), idx = Cv.index(data.sheets);
+      let checked = 0;
+      for (const s of data.sheets) for (const r of s.rows) for (const c of r) {
+        if (!c.child || !byId.has(c.child)) continue;
+        const child = byId.get(c.child);
+        const got = Vw.filterRows(child.rows, { cols: Vw.childFilter(r, child) }).map(([x]) => x.rid);
+        const want = ((idx.get(c.child) || new Map()).get(r.rid) || []).map((x) => x.rid);
+        assert.deepStrictEqual(got, want, `${s.path} ${r.rid} -> ${c.child}`);
+        checked++;
+      }
+      assert.ok(checked > 5, "child cells were checked");
+    }
+  });
+  test("view: a diagram box filters its sheet by tenant and name", () => {
+    const epg = sheet(sample, "tenants.application_profiles.endpoint_groups");
+    const f = Vw.nameFilter(epg, "TENANT-A", "EPG-WEB");
+    assert.deepStrictEqual([...f].map(([j, set]) => [epg.columns[j].h, [...set]]), [["tenant", ["TENANT-A"]], ["name", ["EPG-WEB"]]]);
+    assert.deepStrictEqual(Vw.filterRows(epg.rows, { cols: f }).map(([r]) => r.rid.split("\u001f").pop()), ["EPG-WEB"]);
+    // 同じ名前のものはすべて残る（別の Application Profile の同じ名前の EPG）
+    const dup = { columns: epg.columns, rows: [epg.rows[0], Object.assign(epg.rows[0].slice(), { rid: "other" })] };
+    assert.strictEqual(Vw.filterRows(dup.rows, { cols: Vw.nameFilter(dup, "TENANT-A", epg.rows[0][col(epg, "name")].v) }).length, 2);
+    // 前提 H2：図の箱が指すシートは、どれも tenant と name の列を持つ
+    const L = D.layoutTenant(sample.comb.apic, "TENANT-A", {});
+    const paths = [...new Set(L.nodes.filter((n) => n.ref).map((n) => n.ref.path))];
+    assert.ok(paths.length >= 4, paths.join(","));
+    for (const p of paths) {
+      const s = sheet(sample, p); assert.ok(s, p);
+      assert.strictEqual(Vw.nameFilter(s, "TENANT-A", "X").size, 2, `${p} has tenant and name columns`);
+    }
+  });
+  test("build: the sheet filter box is gone", () => {
+    const html = fs.readFileSync(path.join(ROOT, "src/app.html"), "utf8"), en = require(path.join(ROOT, "src/i18n-en.js"));
+    assert.ok(!/id="filter"/.test(html), "no sheet filter box");
+    assert.ok(!("このシートを絞り込み（部分一致）" in en), "its text is gone from the English table");
+    assert.ok(!/filterText/.test(fs.readFileSync(path.join(ROOT, "src/app.js"), "utf8")), "no text filter state in app.js");
   });
   test("view: column values are counted and ordered like Excel", () => {
     const rows = [vrow(["10"]), vrow(["9"]), vrow([""]), vrow(["9\n10"]), vrow(["a\na"])];
