@@ -1,4 +1,4 @@
-Status: In Review
+Status: Approved
 
 # 参照の候補 190 件の分け方（付表）
 

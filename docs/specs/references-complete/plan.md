@@ -1,4 +1,4 @@
-Status: In Review
+Status: Approved
 
 # 参照の表に無い関係を足す：実装の方針
 
