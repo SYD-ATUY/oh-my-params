@@ -5,7 +5,7 @@
 
 機能: 画面の判断の処理を、DOM を使わない関数に移す
 
-  # test: tests/run.js "view: rows are filtered by changes, text and column values"
+  # test: tests/run.js "view: rows are filtered by changes and column values"
   シナリオ: 行の絞り込み
     もし 変更のある行だけ、文字、列の値で絞り込む
     ならば 今までと同じ行が残る（改行で区切られた値、空のセル、大文字と小文字を含む）
