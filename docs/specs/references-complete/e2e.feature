@@ -1,4 +1,4 @@
-# Status: Approved
+# Status: In Review
 # language: ja
 # 注記の形（PROJECT.md 8 節の案）：@AC-<節>-<番号> のタグと、直前の行の "# test:" または "# manual:"
 
@@ -28,7 +28,7 @@
     前提 足した参照の参照先が無い試験データ
     ならば 参照切れの確認事項に出ない
 
-  # manual: ?demo で、AAEP の EPG の行の参照先、EPG の行の影響範囲、AAEP / Endpoint Group のシートの EPG のリンクを、日本語と英語の画面で確かめる
+  # manual: リポジトリの tests/fixtures/references のフォルダを画面に読み込み（見本データ ?demo には組の参照を使う要素が無い。2026-12-09 に直した）、AAEP の EPG の行の参照先、参照先の EPG の行の影響範囲、AAEP / Endpoint Group のシートの EPG のリンクを、日本語と英語の画面で確かめる
   @AC-10-3
   シナリオ: 画面で組の参照が出る
     ならば 参照先の欄・影響範囲・シートのリンクに、組の参照が出る
