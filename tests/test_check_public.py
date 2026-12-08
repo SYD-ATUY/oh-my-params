@@ -127,6 +127,19 @@ class CheckText(unittest.TestCase):
     def test_allowed_email(self):
         self.assertEqual(self.lines("noreply@github.com\nuser@example.org\nno-reply@x.test\n"), [])
 
+    def test_mail_package_version(self):
+        # docs/specs/public-check の「メールアドレスの判定」：パッケージ名＠版はメールアドレスとみなさない。
+        # 最後の部分（トップレベルドメイン）が英字 2 文字以上のときだけ指摘する
+        at = "@"
+        real = "user" + at + "corp.example.co.jp"
+        text = "\n".join([f"js-yaml{at}4.3.3", f"exceljs{at}4.4.0", f"pkg{at}1.2.3-beta.1", f"@scope/pkg{at}10.0.0", real])
+        self.assertEqual(self.lines(text), [(5, f"e-mail address {real}")])
+        # 1 文字の最後の部分と、数字が混じる最後の部分もメールアドレスとみなさない（実在のトップレベルドメインに無い）
+        self.assertEqual(self.lines(f"a{at}b.c\nx{at}host.c0m\n"), [])
+        # 国際化ドメインのトップレベルドメイン（xn-- で始まる）は数字や - を含むが、メールアドレスとして見つける
+        idn = "user" + at + "corp.xn--p1ai"
+        self.assertEqual(self.lines(idn), [(1, f"e-mail address {idn}")])
+
     def test_denylisted_word_is_not_printed(self):
         word = "Acme" + "Corp"
         found = self.lines(f"one\nhost {word.upper()}-01\n", [word])
