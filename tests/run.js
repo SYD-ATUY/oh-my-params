@@ -993,6 +993,32 @@ for (const catalog of catalogs) {
   });
   // docs/specs/ui-logic：画面の判断（src/app.js から src/view.js に移したもの）。移す前の振る舞いを写している
   const vrow = (vals, extra) => Object.assign(vals.map((v) => (typeof v === "object" ? v : { v: String(v), d: false })), extra || {});
+  test("typecheck: the checked modules and the shared types are in place", () => {
+    // AC-9-1：型の検査の対象（tsconfig.json の include）の src のファイルは、先頭に // @ts-check がある。データの形は types/omp.d.ts の 1 か所
+    const cfg = JSON.parse(fs.readFileSync(path.join(ROOT, "tsconfig.json"), "utf8"));
+    const srcs = (cfg.include || []).filter((f) => f.startsWith("src/"));
+    assert.ok(srcs.length > 0, "some modules are checked");
+    for (const f of srcs) assert.ok(/^\/\/ @ts-check\b/m.test(fs.readFileSync(path.join(ROOT, f), "utf8").split("\n").slice(0, 3).join("\n")), `${f} starts with // @ts-check`);
+    assert.ok(cfg.include.includes("types/omp.d.ts") && fs.existsSync(path.join(ROOT, "types/omp.d.ts")));
+    assert.strictEqual(cfg.compilerOptions.noEmit, true, "the checker writes nothing");
+    // データの形を各モジュールで定義し直さない（typedef は types/omp.d.ts を import する形だけ）
+    for (const f of srcs) {
+      const own = [...fs.readFileSync(path.join(ROOT, f), "utf8").matchAll(/@typedef\s+\{([^}]*)\}/g)].filter((m) => !/import\("\.\.\/types\/omp"\)/.test(m[1]));
+      assert.deepStrictEqual(own.map((m) => m[0]), [], `${f} defines shared shapes in types/omp.d.ts`);
+    }
+  });
+  test("typecheck: the tool stays out of the distribution and npm test", () => {
+    // AC-9-3・AC-9-4：TypeScript は開発用の依存だけで、版を固定し、ロックファイルがある。配布物と事前チェックには入らない
+    const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"));
+    assert.ok(!pkg.dependencies, "no runtime dependencies");
+    assert.ok(/^\d+\.\d+\.\d+$/.test(pkg.devDependencies.typescript), "an exact version");
+    const lock = JSON.parse(fs.readFileSync(path.join(ROOT, "package-lock.json"), "utf8"));
+    assert.strictEqual(lock.packages["node_modules/typescript"].version, pkg.devDependencies.typescript);
+    assert.ok(!/tsc|typecheck/.test(pkg.scripts.test), "npm test does not run the type checker");
+    assert.ok(/\btsc\b/.test(pkg.scripts.typecheck));
+    const built = fs.readFileSync(path.join(ROOT, "build.py"), "utf8");
+    assert.ok(!/types\/|typescript|node_modules/.test(built), "build.py does not read the type files or the tool");
+  });
   test("build: every module in src/ is bundled, and app.js comes last", () => {
     // docs/specs/ui-logic の前提 H2：新しいモジュールを build.py に足し忘れると、ブラウザでだけ動かない
     const m = fs.readFileSync(path.join(ROOT, "build.py"), "utf8").match(/^SCRIPTS = \[(.*)\]$/m);

@@ -4,12 +4,16 @@
   "description": "Parameter sheets (Excel) from Network as Code YAML for Cisco ACI",
   "scripts": {
     "test": "node tests/run.js && python3 tests/test_check_public.py && python3 tests/check_public.py",
-    "build": "python3 build.py"
+    "build": "python3 build.py",
+    "typecheck": "tsc -p tsconfig.json"
   },
   "bin": {
     "omp": "bin/omp.js"
   },
   "engines": {
     "node": ">=18"
+  },
+  "devDependencies": {
+    "typescript": "7.0.2"
   }
 }
