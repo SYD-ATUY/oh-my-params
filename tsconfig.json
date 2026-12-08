@@ -16,6 +16,8 @@
     "types/omp.d.ts",
     "src/nac.js",
     "src/model.js",
+    "src/sheets.js",
+    "src/diff.js",
     "src/view.js"
   ]
 }

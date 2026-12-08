@@ -998,6 +998,8 @@ for (const catalog of catalogs) {
     const cfg = JSON.parse(fs.readFileSync(path.join(ROOT, "tsconfig.json"), "utf8"));
     const srcs = (cfg.include || []).filter((f) => f.startsWith("src/"));
     assert.ok(srcs.length > 0, "some modules are checked");
+    // AC-9-1 が挙げる 5 つは、必ず対象にする（外すと落ちる）
+    for (const f of ["src/nac.js", "src/model.js", "src/sheets.js", "src/diff.js", "src/view.js"]) assert.ok(srcs.includes(f), `${f} is type checked`);
     for (const f of srcs) assert.ok(/^\/\/ @ts-check\b/m.test(fs.readFileSync(path.join(ROOT, f), "utf8").split("\n").slice(0, 3).join("\n")), `${f} starts with // @ts-check`);
     assert.ok(cfg.include.includes("types/omp.d.ts") && fs.existsSync(path.join(ROOT, "types/omp.d.ts")));
     assert.strictEqual(cfg.compilerOptions.noEmit, true, "the checker writes nothing");
