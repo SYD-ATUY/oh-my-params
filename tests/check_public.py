@@ -59,7 +59,9 @@ ALLOWED_NETS6 = [ipaddress.ip_network(n) for n in (
 # コードの x[::2] などと区別できないため見ない
 IP6_RE = re.compile(r"(?<![\w:.])((?:[0-9A-Fa-f]{0,4}:){2,7}[0-9A-Fa-f]{0,4})(?:/\d{1,3})?(?![\w:.])")
 IP_RE = re.compile(r"(?<![\d.])((?:\d{1,3}\.){3}\d{1,3})(?:/\d{1,2})?(?![\d.])")
-MAIL_RE = re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+")
+# @ の後ろは . で区切った 2 つ以上の部分で、最後（トップレベルドメイン）は英字 2 文字以上か、国際化ドメインの xn--。
+# 最後に数字だけの部分を認めると、js-yaml@4.3.3 のような「パッケージ名＠版」を指摘してしまう（docs/specs/public-check）
+MAIL_RE = re.compile(r"[\w.+-]+@(?:[\w-]+\.)+(?:[A-Za-z]{2,}|xn--[A-Za-z0-9-]+)(?![\w-])")
 MAIL_OK = re.compile(r"(noreply|no-reply|example\.(com|org|net))", re.I)
 # 形の決まったものだけを探す。エントロピーで推定する検出は誤検出が多く、見本の値を書きにくくするため採らない
 PRIVATE_KEY_RE = re.compile(r"-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY-----")
