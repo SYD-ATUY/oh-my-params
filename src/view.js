@@ -1,3 +1,4 @@
+// @ts-check
 /*
  * 画面の判断（何を表示するか）。表示とイベントは app.js（docs/specs/ui-logic）。
  * DOM・localStorage・文言（T）は使わない。Node の試験から直接呼べるようにするため。
@@ -7,16 +8,29 @@
  */
 (function (root) {
   "use strict";
+  /** @typedef {import("../types/omp").Cell} Cell */
+  /** @typedef {import("../types/omp").Row} Row */
+  /** @typedef {import("../types/omp").Sheet} Sheet */
+  /** @typedef {import("../types/omp").ColumnFilter} ColumnFilter */
+  /** @typedef {import("../types/omp").SearchHit} SearchHit */
+  /** @typedef {import("../types/omp").TabInfo} TabInfo */
+  /** @typedef {import("../types/omp").ViewPick} ViewPick */
+  /** @typedef {import("../types/omp").Reference} Reference */
   const SEP = "\u001f";
   // 列の絞り込みで、空のセルを表す値（実際の値と重ならないように NUL で始める）
   const BLANK = "\u0000blank";
 
-  /** 列の絞り込みで見るセルの値：改行で区切られた複数の値は別々に扱う（リストの値）。空なら BLANK */
+  /**
+   * 列の絞り込みで見るセルの値：改行で区切られた複数の値は別々に扱う（リストの値）。空なら BLANK
+   * @param {Cell | undefined} c
+   * @returns {string[]}
+   */
   function cellValues(c) {
     const v = c ? String(c.v) : "";
     return v === "" ? [BLANK] : v.split("\n");
   }
   // cols：Map(列番号 -> 表示する値の Set)。どの列でも、値のどれかが選ばれていれば残す
+  /** @type {(row: Row, cols: ColumnFilter) => boolean} */
   const passesColumns = (row, cols) => {
     for (const [j, set] of cols) if (!cellValues(row[j]).some((v) => set.has(v))) return false;
     return true;
@@ -26,27 +40,42 @@
    * 表示する行を [行, 元の番号] で返す。
    * changedOnly：変更のある行だけ。cols：列の絞り込み（Excel のオートフィルタと同じ）。
    * 文字の絞り込みの欄はやめた（docs/specs/remove-sheet-filter）：子の件数のセルは画面の要約と値が違い、見えている文字で引っかからないため
+   * @param {Row[]} rows
+   * @param {{ changedOnly?: boolean, cols?: ColumnFilter | null }} [opts]
+   * @returns {Array<[Row, number]>}
    */
   function filterRows(rows, { changedOnly = false, cols = null } = {}) {
+    /** @type {Array<[Row, number]>} */
     let out = rows.map((r, i) => [r, i]);
     if (changedOnly) out = out.filter(([r]) => r.ds);
     if (cols && cols.size) out = out.filter(([r]) => passesColumns(r, cols));
     return out;
   }
 
-  /** 列の値ごとの行数を [[値, 行数]] で返す。数字は数として並べ、空白は最後。1 行に同じ値が複数あっても 1 と数える */
+  /**
+   * 列の値ごとの行数を [[値, 行数]] で返す。数字は数として並べ、空白は最後。1 行に同じ値が複数あっても 1 と数える
+   * @param {Row[]} rows
+   * @param {number} col
+   * @returns {Array<[string, number]>}
+   */
   function columnValues(rows, col) {
+    /** @type {Map<string, number>} */
     const counts = new Map();
     for (const r of rows) for (const v of new Set(cellValues(r[col]))) counts.set(v, (counts.get(v) || 0) + 1);
-    return [...counts].sort((a, b) => (a[0] === BLANK) - (b[0] === BLANK) || a[0].localeCompare(b[0], undefined, { numeric: true }));
+    return [...counts].sort((a, b) => Number(a[0] === BLANK) - Number(b[0] === BLANK) || a[0].localeCompare(b[0], undefined, { numeric: true }));
   }
 
   /**
    * 全シートの検索：行の名前（rid）か値の部分一致（大文字と小文字を区別しない）。
    * 見出しの列（ctx）と既定値のセルの値は見ない（既定値はどの行にもあり、一致が多すぎるため）。
    * 一致した行のうち先頭 max 行を hits に、全体の行数を total に返す。col は最初に一致した列（行の名前だけなら -1）
+   * @param {Sheet[]} sheets
+   * @param {string} q
+   * @param {number} max
+   * @returns {{ hits: SearchHit[], total: number }}
    */
   function searchSheets(sheets, q, max) {
+    /** @type {SearchHit[]} */
     const hits = []; let total = 0;
     q = String(q).toLowerCase();
     for (const s of sheets) {
@@ -68,14 +97,21 @@
     return { hits, total };
   }
 
-  /** タブごとのシートの数と、その中のグループ（出てきた順）。Map(タブ -> { id, label, n, groups: Map(グループ -> { id, label, n }) }) */
+  /**
+   * タブごとのシートの数と、その中のグループ（出てきた順）
+   * @param {Sheet[]} sheets
+   * @returns {Map<string, TabInfo>}
+   */
   function tabsOf(sheets) {
+    /** @type {Map<string, TabInfo>} */
     const m = new Map();
     for (const s of sheets) {
-      if (!m.has(s.tab)) m.set(s.tab, { id: s.tab, label: s.tabLabel, groups: new Map(), n: 0 });
-      const t = m.get(s.tab); t.n++;
-      if (!t.groups.has(s.group)) t.groups.set(s.group, { id: s.group, label: s.groupLabel, n: 0 });
-      t.groups.get(s.group).n++;
+      let t = m.get(s.tab);
+      if (!t) { t = { id: s.tab, label: s.tabLabel, groups: new Map(), n: 0 }; m.set(s.tab, t); }
+      t.n++;
+      let g = t.groups.get(s.group);
+      if (!g) { g = { id: s.group, label: s.groupLabel, n: 0 }; t.groups.set(s.group, g); }
+      g.n++;
     }
     return m;
   }
@@ -85,6 +121,10 @@
    * タブが無ければ order（タブの id の並び）で最初にあるタブ（1 つも無ければ "tenant"）、
    * グループが無ければ解除、シートが見えていなければ見えている最初のシート（無ければ ""）。
    * view は書き換えず、選び直した tab・group・sheet と、tabs（tabsOf）・visible（見えるシート）を返す
+   * @param {ViewPick} view
+   * @param {Sheet[]} sheets
+   * @param {string[]} order
+   * @returns {ViewPick & { tabs: Map<string, TabInfo>, visible: Sheet[] }}
    */
   function settleView(view, sheets, order) {
     const tabs = tabsOf(sheets);
@@ -96,7 +136,12 @@
     return { tab, group, sheet, tabs, visible };
   }
 
-  /** 行が表すもの：名前は rid の最後、テナントは tenants の下のシートなら rid の先頭 */
+  /**
+   * 行が表すもの：名前は rid の最後、テナントは tenants の下のシートなら rid の先頭
+   * @param {Sheet} s
+   * @param {Row} r
+   * @returns {{ path: string, name: string, tenant: string }}
+   */
   function rowObject(s, r) {
     const parts = String(r.rid || "").split(SEP);
     return { path: s.path, name: parts[parts.length - 1], tenant: s.path.startsWith("tenants") ? parts[0] : "" };
@@ -106,6 +151,11 @@
    * 参照先の行を探す。paths は候補のシートの id（| 区切り、先にあるものから）。
    * テナント内の参照は、同じテナント、common、テナントを問わない、の順に探す。テナントの一覧のシートは名前だけで探す。
    * 見つかれば { sheet, row }（row は行の番号）、無ければ null
+   * @param {Map<string, Sheet>} sheetById
+   * @param {string} paths
+   * @param {string} name
+   * @param {string} [tenant]
+   * @returns {{ sheet: Sheet, row: number } | null}
    */
   function findObject(sheetById, paths, name, tenant) {
     for (const t of tenant ? [tenant, "common", ""] : [""]) {
@@ -118,27 +168,45 @@
     return null;
   }
 
-  /** 一覧のシートで、参照の表（model.references()）の参照元にあたる列。Map(列番号 -> 参照先のパスの配列)。見出しの列は除く */
+  /**
+   * 一覧のシートで、参照の表（model.references()）の参照元にあたる列。Map(列番号 -> 参照先のパスの配列)。見出しの列は除く
+   * @param {Sheet | null | undefined} s
+   * @param {{ references(): Reference[] } | null | undefined} model
+   * @returns {Map<number, string[]>}
+   */
   function refColumns(s, model) {
+    /** @type {Map<number, string[]>} */
     const m = new Map();
     if (!s || s.kind !== "list" || !model) return m;
     const refs = new Map(model.references().map((r) => [r.from, r]));
-    s.columns.forEach((c, j) => { if (!c.ctx) { const r = refs.get(`${s.path}.${c.h}`); if (r) m.set(j, [].concat(r.to)); } });
+    s.columns.forEach((c, j) => { if (!c.ctx) { const r = refs.get(`${s.path}.${c.h}`); if (r) m.set(j, /** @type {string[]} */ ([]).concat(r.to)); } });
     return m;
   }
 
   /**
    * 子の件数のリンクから移るときの、子のシートの列の絞り込み。子のシートの見出しの列は、親の見出しの列に親の名前を
    * 足したもので、親の rid の各部分と順に対応する（前提 H1）。完全一致なので、前方が同じ別の親（BD-WEB と BD-WEB2）の子は残らない
+   * @param {Row} parentRow
+   * @param {Sheet} childSheet
+   * @returns {ColumnFilter}
    */
   function childFilter(parentRow, childSheet) {
-    const parts = String(parentRow.rid || "").split(SEP), cols = new Map();
+    /** @type {ColumnFilter} */
+    const cols = new Map();
+    const parts = String(parentRow.rid || "").split(SEP);
     childSheet.columns.forEach((c, j) => { if (c.ctx && cols.size < parts.length) cols.set(j, new Set([parts[cols.size]])); });
     return cols;
   }
 
-  /** 論理構成図の箱から移るときの列の絞り込み：tenant と name の列（無い列には掛けない） */
+  /**
+   * 論理構成図の箱から移るときの列の絞り込み：tenant と name の列（無い列には掛けない）
+   * @param {Sheet} sheet
+   * @param {string} tenant
+   * @param {string} name
+   * @returns {ColumnFilter}
+   */
   function nameFilter(sheet, tenant, name) {
+    /** @type {ColumnFilter} */
     const cols = new Map();
     sheet.columns.forEach((c, j) => {
       if (c.h === "tenant") cols.set(j, new Set([tenant]));

@@ -29,6 +29,16 @@ jobs:
         with:
           name: oh-my-params
           path: dist/oh-my-params.html
+  # Types in JSDoc, checked by TypeScript (docs/specs/typecheck). The tool is a dev dependency
+  # pinned in package-lock.json; it is not part of the release, so the release job does not wait for it.
+  typecheck:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, package-manager-cache: false }
+      - run: npm ci --ignore-scripts
+      - run: npm run typecheck
   release:
     if: startsWith(github.ref, 'refs/tags/v')
     needs: test
