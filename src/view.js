@@ -70,7 +70,66 @@
     return { hits, total };
   }
 
-  const api = { BLANK, cellValues, filterRows, columnValues, searchSheets };
+  /** タブごとのシートの数と、その中のグループ（出てきた順）。Map(タブ -> { id, label, n, groups: Map(グループ -> { id, label, n }) }) */
+  function tabsOf(sheets) {
+    const m = new Map();
+    for (const s of sheets) {
+      if (!m.has(s.tab)) m.set(s.tab, { id: s.tab, label: s.tabLabel, groups: new Map(), n: 0 });
+      const t = m.get(s.tab); t.n++;
+      if (!t.groups.has(s.group)) t.groups.set(s.group, { id: s.group, label: s.groupLabel, n: 0 });
+      t.groups.get(s.group).n++;
+    }
+    return m;
+  }
+
+  /**
+   * 選んでいるタブ・グループ・シートを、今あるシートに合わせて選び直す。
+   * タブが無ければ order（タブの id の並び）で最初にあるタブ（1 つも無ければ "tenant"）、
+   * グループが無ければ解除、シートが見えていなければ見えている最初のシート（無ければ ""）。
+   * view は書き換えず、選び直した tab・group・sheet と、tabs（tabsOf）・visible（見えるシート）を返す
+   */
+  function settleView(view, sheets, order) {
+    const tabs = tabsOf(sheets);
+    const tab = tabs.has(view.tab) ? view.tab : order.find((id) => tabs.has(id)) || "tenant";
+    const t = tabs.get(tab);
+    const group = t && view.group && !t.groups.has(view.group) ? "" : view.group;
+    const visible = sheets.filter((s) => s.tab === tab && (!group || s.group === group));
+    const sheet = visible.some((s) => s.id === view.sheet) ? view.sheet : visible.length ? visible[0].id : "";
+    return { tab, group, sheet, tabs, visible };
+  }
+
+  /** 行が表すもの：名前は rid の最後、テナントは tenants の下のシートなら rid の先頭 */
+  function rowObject(s, r) {
+    const parts = String(r.rid || "").split(SEP);
+    return { path: s.path, name: parts[parts.length - 1], tenant: s.path.startsWith("tenants") ? parts[0] : "" };
+  }
+
+  /**
+   * 参照先の行を探す。paths は候補のシートの id（| 区切り、先にあるものから）。
+   * テナント内の参照は、同じテナント、common、テナントを問わない、の順に探す。テナントの一覧のシートは名前だけで探す。
+   * 見つかれば { sheet, row }（row は行の番号）、無ければ null
+   */
+  function findObject(sheetById, paths, name, tenant) {
+    for (const t of tenant ? [tenant, "common", ""] : [""]) {
+      for (const id of String(paths).split("|")) {
+        const s = sheetById.get(id); if (!s) continue;
+        const row = s.rows.findIndex((r) => { const o = rowObject(s, r); return o.name === name && (!t || o.tenant === t || s.path === "tenants"); });
+        if (row >= 0) return { sheet: s, row };
+      }
+    }
+    return null;
+  }
+
+  /** 一覧のシートで、参照の表（model.references()）の参照元にあたる列。Map(列番号 -> 参照先のパスの配列)。見出しの列は除く */
+  function refColumns(s, model) {
+    const m = new Map();
+    if (!s || s.kind !== "list" || !model) return m;
+    const refs = new Map(model.references().map((r) => [r.from, r]));
+    s.columns.forEach((c, j) => { if (!c.ctx) { const r = refs.get(`${s.path}.${c.h}`); if (r) m.set(j, [].concat(r.to)); } });
+    return m;
+  }
+
+  const api = { BLANK, cellValues, filterRows, columnValues, searchSheets, tabsOf, settleView, rowObject, findObject, refColumns };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else (root.OMP = root.OMP || {}).view = api;
 })(typeof window !== "undefined" ? window : globalThis);

@@ -1030,6 +1030,54 @@ for (const catalog of catalogs) {
     assert.deepStrictEqual(Vw.columnValues([], 0), []);
     assert.deepStrictEqual(Vw.cellValues(undefined), [Vw.BLANK]);
   });
+  test("view: the view falls back to the first tab, group and sheet that exist", () => {
+    const sh = (id, tab, group, extra) => Object.assign({ id, tab, tabLabel: tab.toUpperCase(), group, groupLabel: group.toUpperCase(), rows: [] }, extra || {});
+    const sheets = [sh("bd", "tenant", "net"), sh("vrf", "tenant", "net"), sh("epg", "tenant", "app"), sh("vlan", "access", "pool")];
+    const tabs = Vw.tabsOf(sheets);
+    assert.deepStrictEqual([...tabs.keys()], ["tenant", "access"]);
+    assert.strictEqual(tabs.get("tenant").n, 3);
+    assert.deepStrictEqual([...tabs.get("tenant").groups.values()].map((g) => [g.id, g.label, g.n]), [["net", "NET", 2], ["app", "APP", 1]]);
+    const order = ["fabric", "access", "tenant", "other"];
+    const pick = (view) => { const r = Vw.settleView(view, sheets, order); return [r.tab, r.group, r.sheet, r.visible.map((x) => x.id)]; };
+    // 選んでいるものがあれば、そのまま
+    assert.deepStrictEqual(pick({ tab: "tenant", group: "net", sheet: "vrf" }), ["tenant", "net", "vrf", ["bd", "vrf"]]);
+    // タブが無ければ、順番どおりで最初にあるタブ（fabric は無いので access）
+    assert.deepStrictEqual(pick({ tab: "fabric", group: "x", sheet: "y" }), ["access", "", "vlan", ["vlan"]]);
+    // グループが無ければ解除、シートが無ければ見えている最初のシート
+    assert.deepStrictEqual(pick({ tab: "tenant", group: "gone", sheet: "gone" }), ["tenant", "", "bd", ["bd", "vrf", "epg"]]);
+    // シートが 1 つも無いとき：タブは tenant、シートは空（グループは触らない。移す前と同じ）
+    const none = Vw.settleView({ tab: "x", group: "g", sheet: "y" }, [], order);
+    assert.deepStrictEqual([none.tab, none.group, none.sheet, none.visible], ["tenant", "g", "", []]);
+  });
+  test("view: a reference goes to the same tenant first, then common", () => {
+    const rid = (...p) => p.join("\u001f");
+    const row = (...p) => Object.assign([], { rid: rid(...p) });
+    const vrfs = { id: "tenants.vrfs", path: "tenants.vrfs", rows: [row("T1", "VRF-X"), row("common", "VRF-S"), row("T2", "VRF-S"), row("T1", "VRF-S")] };
+    const tenants = { id: "tenants", path: "tenants", rows: [row("T9")] };
+    const pools = { id: "access_policies.vlan_pools", path: "access_policies.vlan_pools", rows: [row("POOL-1")] };
+    const byId = new Map([vrfs, tenants, pools].map((s) => [s.id, s]));
+    assert.deepStrictEqual(Vw.rowObject(vrfs, vrfs.rows[0]), { path: "tenants.vrfs", name: "VRF-X", tenant: "T1" });
+    assert.deepStrictEqual(Vw.rowObject(pools, pools.rows[0]), { path: "access_policies.vlan_pools", name: "POOL-1", tenant: "" });
+    const at = (r) => (r ? [r.sheet.id, r.row] : null);
+    assert.deepStrictEqual(at(Vw.findObject(byId, "tenants.vrfs", "VRF-S", "T1")), ["tenants.vrfs", 3], "same tenant first");
+    assert.deepStrictEqual(at(Vw.findObject(byId, "tenants.vrfs", "VRF-S", "T3")), ["tenants.vrfs", 1], "then common");
+    assert.deepStrictEqual(at(Vw.findObject(byId, "tenants.vrfs", "VRF-X", "T5")), ["tenants.vrfs", 0], "then any tenant");
+    assert.deepStrictEqual(at(Vw.findObject(byId, "missing|access_policies.vlan_pools", "POOL-1", "")), ["access_policies.vlan_pools", 0], "candidate sheets in order");
+    // テナントの一覧のシートは、テナントを問わず名前で探す
+    assert.deepStrictEqual(at(Vw.findObject(byId, "tenants", "T9", "T1")), ["tenants", 0]);
+    assert.strictEqual(Vw.findObject(byId, "tenants.vrfs", "NONE", "T1"), null);
+  });
+  test("view: reference columns follow the reference table", () => {
+    const m = new Model(catalog, overrides);
+    const r = load(path.join(__dirname, "fixtures/sample"), m);
+    const bd = sheet(r, "tenants.bridge_domains");
+    const cols = Vw.refColumns(bd, m);
+    assert.deepStrictEqual(cols.get(col(bd, "vrf")), ["tenants.vrfs"]);
+    assert.deepStrictEqual(cols.get(col(bd, "l3outs")), ["tenants.l3outs"]);
+    assert.ok(!cols.has(col(bd, "name")) && !cols.has(col(bd, "tenant")), "names and parent columns are not references");
+    assert.strictEqual(Vw.refColumns({ kind: "setting", path: "fabric_policies", columns: [{ h: "x" }] }, m).size, 0, "only list sheets");
+    assert.strictEqual(Vw.refColumns(null, m).size, 0);
+  });
   test("view: search finds row names and values, not defaults", () => {
     const sh = (id, rows) => ({ id, title: id.toUpperCase(), columns: [{ h: "tenant", ctx: true }, { h: "name" }, { h: "vrf" }], rows });
     const sheets = [
