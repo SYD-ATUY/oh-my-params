@@ -23,10 +23,10 @@
   /**
    * 列の絞り込みで見るセルの値：改行で区切られた複数の値は別々に扱う（リストの値）。空なら BLANK
    * @param {Cell | undefined} c
-   * @returns {string[]}
+   * @returns {number}
    */
   function cellValues(c) {
-    const v = c ? c.vv : "";
+    const v = c ? String(c.v) : "";
     return v === "" ? [BLANK] : v.split("\n");
   }
   // cols：Map(列番号 -> 表示する値の Set)。どの列でも、値のどれかが選ばれていれば残す
