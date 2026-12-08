@@ -122,3 +122,10 @@
     前提 GitHub の secret PUBLIC_DENYLIST が設定されていない
     もし main に push する
     ならば pages.yml はデプロイの前に失敗する
+
+  # test: tests/test_check_public.py "test_mail_package_version"
+  # 要件 1 節より前からあるメールアドレスの検査の修正なので、受け入れ基準のタグは付けない
+  シナリオ: パッケージ名と版をメールアドレスとみなさない
+    前提 "js-yaml＠4.3.3" と "exceljs＠4.4.0" と "user＠corp.example.co.jp" を書いたファイル
+    もし 公開の検査をする
+    ならば "user＠corp.example.co.jp" だけをメールアドレスとして指摘する

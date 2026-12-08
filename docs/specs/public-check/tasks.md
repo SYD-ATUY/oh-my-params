@@ -14,6 +14,7 @@ Status: Approved
 | 6 | 環境変数の禁止語と、`--require-denylist` | AC-1-7、AC-1-8、AC-1-10 | 1 |
 | 7 | `--history` と、履歴の許可リスト `tests/public-allowlist.txt`。今の履歴に残る架空の例（`docs/specs/public-check/mock.md` の版など）を許可リストに加える | AC-1-6、AC-1-11 | 2〜6 |
 | 8 | `pages.yml` と `ci.yml` に公開前の検査を入れ、`.gitignore` に `*:Zone.Identifier` を足す。`ci.yml`、`pages.yml`、`catalog-update.yml` で個別に実行している試験を `npm test` にそろえ、`tests/test_check_public.py` も CI で動くようにする。`PROJECT.md` 3 節と 9 節のコマンドと手順を更新する変更を、別の `docs/` ブランチで提案する | AC-1-9 | 6、7 |
+| 9 | メールアドレスの判定で、トップレベルドメインを英字 2 文字以上に限る（「パッケージ名＠版」を指摘しない。2026-12-08 に追加） | －（要件 1 節より前からある検査の修正） | 8 |
 
 - タスク 1〜7 は、どれも `tests/check_public.py` を変えるため、並行して作業すると衝突します。1 つずつ順に行います。
 - 人間が行うこと（spec の「人間が行うこと」）は、タスク 8 の取り込みの前に済ませていただく必要があります。済ませないと、取り込んだ後の `main` への push で `pages.yml` が失敗します。
