@@ -82,11 +82,34 @@ apic:
           - name: REF23-SOURCE
             credential_policy: REF23-TARGET
       - name: REF58-TARGET
+    span:
+      destination_groups:
+        - name: CREF12-SOURCE
+          tenant: TENANT-REF
+          application_profile: CREF12-APPLICATION-PROFILE
+          endpoint_group: CREF12-ENDPOINT-GROUP
+      source_groups:
+        - name: CREF13-PARENT
+          sources:
+            - name: CREF13-SOURCE
+              tenant: TENANT-REF
+              bridge_domain: CREF13-BRIDGE-DOMAIN
+        - name: CREF14-PARENT
+          sources:
+            - name: CREF14-SOURCE
+              tenant: TENANT-REF
+              vrf: CREF14-VRF
   access_policies:
     aaeps:
       - name: REF1-SOURCE
         nutanix_vmm_domains: REF1-TARGET
       - name: REF8-TARGET
+      - name: CREF1-PARENT
+        endpoint_groups:
+          - name: CREF1-SOURCE
+            tenant: TENANT-REF
+            application_profile: CREF1-APPLICATION-PROFILE
+            endpoint_group: CREF1-ENDPOINT-GROUP
     leaf_switch_policy_groups:
       - name: REF2-TARGET
     leaf_switch_profiles:
@@ -118,6 +141,22 @@ apic:
       source_groups:
         - name: REF7-SOURCE
           filter_group: REF7-TARGET
+        - name: CREF8-PARENT
+          sources:
+            - name: CREF8-SOURCE
+              tenant: TENANT-REF
+              application_profile: CREF8-APPLICATION-PROFILE
+              endpoint_group: CREF8-ENDPOINT-GROUP
+        - name: CREF9-PARENT
+          sources:
+            - name: CREF9-SOURCE
+              tenant: TENANT-REF
+              l3out: CREF9-L3OUT
+      destination_groups:
+        - name: CREF7-SOURCE
+          tenant: TENANT-REF
+          application_profile: CREF7-APPLICATION-PROFILE
+          endpoint_group: CREF7-ENDPOINT-GROUP
     spine_interface_policy_groups:
       - name: REF8-SOURCE
         aaep: REF8-TARGET
@@ -138,6 +177,47 @@ apic:
     switch_policies:
       vpc_policies:
         - name: REF27-TARGET
+    dhcp_relay_policies:
+      - name: CREF2-PARENT
+        providers:
+          - ip: CREF2-SOURCE
+            tenant: TENANT-REF
+            application_profile: CREF2-APPLICATION-PROFILE
+            endpoint_group: CREF2-ENDPOINT-GROUP
+      - name: CREF3-PARENT
+        providers:
+          - ip: CREF3-SOURCE
+            tenant: TENANT-REF
+            l3out: CREF3-L3OUT
+            external_endpoint_group: CREF3-EXTERNAL-ENDPOINT-GROUP
+    interface_policies:
+      netflow_exporters:
+        - name: CREF4-SOURCE
+          tenant: TENANT-REF
+          application_profile: CREF4-APPLICATION-PROFILE
+          endpoint_group: CREF4-ENDPOINT-GROUP
+        - name: CREF5-SOURCE
+          tenant: TENANT-REF
+          l3out: CREF5-L3OUT
+          external_endpoint_group: CREF5-EXTERNAL-ENDPOINT-GROUP
+        - name: CREF6-SOURCE
+          tenant: TENANT-REF
+          vrf: CREF6-VRF
+    vspan:
+      destination_groups:
+        - name: CREF10-PARENT
+          destinations:
+            - name: CREF10-SOURCE
+              tenant: TENANT-REF
+              application_profile: CREF10-APPLICATION-PROFILE
+              endpoint_group: CREF10-ENDPOINT-GROUP
+      sessions:
+        - name: CREF11-PARENT
+          sources:
+            - name: CREF11-SOURCE
+              tenant: TENANT-REF
+              application_profile: CREF11-APPLICATION-PROFILE
+              endpoint_group: CREF11-ENDPOINT-GROUP
   node_policies:
     nodes:
       - id: 2100
@@ -178,6 +258,39 @@ apic:
             static_rps:
               - ip: REF67-SOURCE
                 multicast_route_map: REF67-TARGET
+        - name: CREF6-VRF
+        - name: CREF14-VRF
+        - name: CREF30-VRF
+        - name: CREF30-PARENT
+          leaked_external_prefixes:
+            - prefix: CREF30-PARENT
+              destinations:
+                - name: CREF30-SOURCE
+                  tenant: TENANT-REF
+                  vrf: CREF30-VRF
+        - name: CREF31-VRF
+        - name: CREF31-PARENT
+          leaked_internal_prefixes:
+            - prefix: CREF31-PARENT
+              destinations:
+                - name: CREF31-SOURCE
+                  tenant: TENANT-REF
+                  vrf: CREF31-VRF
+        - name: CREF32-VRF
+        - name: CREF32-PARENT
+          leaked_internal_subnets:
+            - prefix: CREF32-PARENT
+              destinations:
+                - name: CREF32-SOURCE
+                  tenant: TENANT-REF
+                  vrf: CREF32-VRF
+        - name: CREF33-VRF
+        - name: CREF33-PARENT
+          pim:
+            inter_vrf_policies:
+              - name: CREF33-SOURCE
+                tenant: TENANT-REF
+                vrf: CREF33-VRF
       application_profiles:
         - name: REF-PARENT
           endpoint_security_groups:
@@ -189,10 +302,80 @@ apic:
             - name: REF30-SOURCE
               physical_domains:
                 - REF30-TARGET
+        - name: CREF1-APPLICATION-PROFILE
+          endpoint_groups:
+            - name: CREF1-ENDPOINT-GROUP
+        - name: CREF2-APPLICATION-PROFILE
+          endpoint_groups:
+            - name: CREF2-ENDPOINT-GROUP
+        - name: CREF4-APPLICATION-PROFILE
+          endpoint_groups:
+            - name: CREF4-ENDPOINT-GROUP
+        - name: CREF7-APPLICATION-PROFILE
+          endpoint_groups:
+            - name: CREF7-ENDPOINT-GROUP
+        - name: CREF8-APPLICATION-PROFILE
+          endpoint_groups:
+            - name: CREF8-ENDPOINT-GROUP
+        - name: CREF10-APPLICATION-PROFILE
+          endpoint_groups:
+            - name: CREF10-ENDPOINT-GROUP
+        - name: CREF11-APPLICATION-PROFILE
+          endpoint_groups:
+            - name: CREF11-ENDPOINT-GROUP
+        - name: CREF12-APPLICATION-PROFILE
+          endpoint_groups:
+            - name: CREF12-ENDPOINT-GROUP
+        - name: CREF15-APPLICATION-PROFILE
+          endpoint_groups:
+            - name: CREF15-ENDPOINT-GROUP
+            - name: CREF15-PARENT
+              contracts:
+                masters:
+                  - name: CREF15-SOURCE
+                    endpoint_group: CREF15-ENDPOINT-GROUP
+        - name: CREF16-APPLICATION-PROFILE
+          endpoint_security_groups:
+            - name: CREF16-ENDPOINT-SECURITY-GROUP
+            - name: CREF16-PARENT
+              contracts:
+                masters:
+                  - name: CREF16-SOURCE
+                    endpoint_security_group: CREF16-ENDPOINT-SECURITY-GROUP
+        - name: CREF17-APPLICATION-PROFILE
+          endpoint_groups:
+            - name: CREF17-ENDPOINT-GROUP
+          endpoint_security_groups:
+            - name: CREF17-PARENT
+              epg_selectors:
+                - name: CREF17-SOURCE
+                  endpoint_group: CREF17-ENDPOINT-GROUP
+        - name: CREF18-APPLICATION-PROFILE
+          endpoint_groups:
+            - name: CREF18-ENDPOINT-GROUP
+          useg_endpoint_groups:
+            - name: CREF18-PARENT
+              contracts:
+                masters:
+                  - name: CREF18-SOURCE
+                    endpoint_group: CREF18-ENDPOINT-GROUP
+        - name: CREF21-APPLICATION-PROFILE
+          endpoint_groups:
+            - name: CREF21-ENDPOINT-GROUP
+        - name: CREF23-APPLICATION-PROFILE
+          endpoint_groups:
+            - name: CREF23-ENDPOINT-GROUP
+        - name: CREF25-APPLICATION-PROFILE
+          endpoint_groups:
+            - name: CREF25-ENDPOINT-GROUP
+        - name: CREF26-APPLICATION-PROFILE
+          endpoint_groups:
+            - name: CREF26-ENDPOINT-GROUP
       bridge_domains:
         - name: REF29-TARGET
         - name: REF33-TARGET
         - name: REF45-TARGET
+        - name: CREF13-BRIDGE-DOMAIN
       filters:
         - name: REF31-TARGET
         - name: REF32-TARGET
@@ -208,6 +391,7 @@ apic:
                 filters:
                   - filter: REF32-TARGET
         - name: REF55-TARGET
+        - name: CREF19-CONTRACT
       inb_endpoint_groups:
         - name: REF33-SOURCE
           bridge_domain: REF33-TARGET
@@ -258,12 +442,29 @@ apic:
         netflow_exporters:
           - name: REF49-SOURCE
             vrf: REF49-TARGET
+          - name: CREF23-SOURCE
+            vrf: CREF23-SOURCE
+            application_profile: CREF23-APPLICATION-PROFILE
+            endpoint_group: CREF23-ENDPOINT-GROUP
+          - name: CREF24-SOURCE
+            vrf: CREF24-SOURCE
+            l3out: CREF24-L3OUT
+            external_endpoint_group: CREF24-EXTERNAL-ENDPOINT-GROUP
         span:
           destination_groups:
             - name: REF52-TARGET
+            - name: CREF25-SOURCE
+              tenant: TENANT-REF
+              application_profile: CREF25-APPLICATION-PROFILE
+              endpoint_group: CREF25-ENDPOINT-GROUP
           source_groups:
             - name: REF52-SOURCE
               destination: REF52-TARGET
+            - name: CREF26-PARENT
+              sources:
+                - name: CREF26-SOURCE
+                  application_profile: CREF26-APPLICATION-PROFILE
+                  endpoint_group: CREF26-ENDPOINT-GROUP
         track_members:
           - name: REF53-TARGET
         multicast_route_maps:
@@ -271,6 +472,17 @@ apic:
           - name: REF65-TARGET
           - name: REF66-TARGET
           - name: REF67-TARGET
+        dhcp_relay_policies:
+          - name: CREF21-PARENT
+            providers:
+              - ip: CREF21-SOURCE
+                application_profile: CREF21-APPLICATION-PROFILE
+                endpoint_group: CREF21-ENDPOINT-GROUP
+          - name: CREF22-PARENT
+            providers:
+              - ip: CREF22-SOURCE
+                l3out: CREF22-L3OUT
+                external_endpoint_group: CREF22-EXTERNAL-ENDPOINT-GROUP
       l3outs:
         - name: REF-PARENT
           export_route_map:
@@ -310,6 +522,27 @@ apic:
                     - REF41-TARGET
                 - name: REF42-SOURCE
                   set_rule: REF42-TARGET
+        - name: CREF3-L3OUT
+          external_endpoint_groups:
+            - name: CREF3-EXTERNAL-ENDPOINT-GROUP
+        - name: CREF5-L3OUT
+          external_endpoint_groups:
+            - name: CREF5-EXTERNAL-ENDPOINT-GROUP
+        - name: CREF9-L3OUT
+        - name: CREF20-L3OUT
+          external_endpoint_groups:
+            - name: CREF20-EXTERNAL-ENDPOINT-GROUP
+            - name: CREF20-PARENT
+              contracts:
+                masters:
+                  - name: CREF20-SOURCE
+                    external_endpoint_group: CREF20-EXTERNAL-ENDPOINT-GROUP
+        - name: CREF22-L3OUT
+          external_endpoint_groups:
+            - name: CREF22-EXTERNAL-ENDPOINT-GROUP
+        - name: CREF24-L3OUT
+          external_endpoint_groups:
+            - name: CREF24-EXTERNAL-ENDPOINT-GROUP
       oob_contracts:
         - name: REF-PARENT
           subjects:
@@ -324,11 +557,24 @@ apic:
             service_graph_template: REF56-TARGET
         service_graph_templates:
           - name: REF56-TARGET
+          - name: CREF29-PARENT
+            devices:
+              - name: CREF29-NAME
         l4l7_devices:
           - name: REF57-SOURCE
             physical_domain: REF57-TARGET
           - name: REF58-SOURCE
             vmware_vmm_domain: REF58-TARGET
+          - name: CREF27-NAME
+          - name: CREF28-L4L7-DEVICE
+            concrete_devices:
+              - name: CREF28-DEVICE
+            logical_interfaces:
+              - name: CREF28-PARENT
+                concrete_interfaces:
+                  - name: CREF28-SOURCE
+                    device: CREF28-DEVICE
+          - name: CREF29-NAME
         redirect_health_groups:
           - name: REF59-TARGET
           - name: REF60-TARGET
@@ -346,10 +592,17 @@ apic:
             l3_destinations:
               - name: REF61-SOURCE
                 redirect_health_group: REF61-TARGET
+        imported_l4l7_devices:
+          - name: CREF27-NAME
+            tenant: TENANT-REF
       sr_mpls_l3outs:
         - name: REF62-SOURCE
           domain: REF62-TARGET
         - name: REF63-SOURCE
           vrf: REF63-TARGET
+      imported_contracts:
+        - name: CREF19-SOURCE
+          tenant: TENANT-REF
+          contract: CREF19-CONTRACT
     - name: REF54-SOURCE
       security_domains: REF54-TARGET

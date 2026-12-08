@@ -288,6 +288,41 @@ references:
   - { from: tenants.vrfs.pim.inter_vrf_policies.multicast_route_map, to: tenants.policies.multicast_route_maps, scope: tenant, check: false }
   - { from: tenants.vrfs.pim.static_rps.multicast_route_map, to: tenants.policies.multicast_route_maps, scope: tenant, check: false }
   - { from: tenants.vrfs.pimv6.static_rps.multicast_route_map, to: tenants.policies.multicast_route_maps, scope: tenant, check: false, since: 2.1.0 }
+  # References by several names together (requirement 10). from: the parts, in the order of the target's row name
+  # (tenant, parent, name); fill: a part not written is taken from the referring item's parent in that list, as nac-aci does.
+  - { at: access_policies.aaeps.endpoint_groups, from: [tenant, application_profile, endpoint_group], to: tenants.application_profiles.endpoint_groups, check: false, since: 2.1.0 }
+  - { at: access_policies.dhcp_relay_policies.providers, from: [tenant, application_profile, endpoint_group], to: tenants.application_profiles.endpoint_groups, check: false }
+  - { at: access_policies.dhcp_relay_policies.providers, from: [tenant, l3out, external_endpoint_group], to: tenants.l3outs.external_endpoint_groups, check: false }
+  - { at: access_policies.interface_policies.netflow_exporters, from: [tenant, application_profile, endpoint_group], to: tenants.application_profiles.endpoint_groups, check: false }
+  - { at: access_policies.interface_policies.netflow_exporters, from: [tenant, l3out, external_endpoint_group], to: tenants.l3outs.external_endpoint_groups, check: false }
+  - { at: access_policies.interface_policies.netflow_exporters, from: [tenant, vrf], to: tenants.vrfs, check: false }
+  - { at: access_policies.span.destination_groups, from: [tenant, application_profile, endpoint_group], to: tenants.application_profiles.endpoint_groups, check: false }
+  - { at: access_policies.span.source_groups.sources, from: [tenant, application_profile, endpoint_group], to: tenants.application_profiles.endpoint_groups, check: false }
+  - { at: access_policies.span.source_groups.sources, from: [tenant, l3out], to: tenants.l3outs, check: false }
+  - { at: access_policies.vspan.destination_groups.destinations, from: [tenant, application_profile, endpoint_group], to: tenants.application_profiles.endpoint_groups, check: false }
+  - { at: access_policies.vspan.sessions.sources, from: [tenant, application_profile, endpoint_group], to: tenants.application_profiles.endpoint_groups, check: false }
+  - { at: fabric_policies.span.destination_groups, from: [tenant, application_profile, endpoint_group], to: tenants.application_profiles.endpoint_groups, check: false }
+  - { at: fabric_policies.span.source_groups.sources, from: [tenant, bridge_domain], to: tenants.bridge_domains, check: false }
+  - { at: fabric_policies.span.source_groups.sources, from: [tenant, vrf], to: tenants.vrfs, check: false }
+  - { at: tenants.application_profiles.endpoint_groups.contracts.masters, from: [tenant, application_profile, endpoint_group], to: tenants.application_profiles.endpoint_groups, check: false, fill: { tenant: tenants, application_profile: tenants.application_profiles } }
+  - { at: tenants.application_profiles.endpoint_security_groups.contracts.masters, from: [tenant, application_profile, endpoint_security_group], to: tenants.application_profiles.endpoint_security_groups, check: false, fill: { tenant: tenants, application_profile: tenants.application_profiles } }
+  - { at: tenants.application_profiles.endpoint_security_groups.epg_selectors, from: [tenant, application_profile, endpoint_group], to: tenants.application_profiles.endpoint_groups, check: false, fill: { tenant: tenants, application_profile: tenants.application_profiles } }
+  - { at: tenants.application_profiles.useg_endpoint_groups.contracts.masters, from: [tenant, application_profile, endpoint_group], to: tenants.application_profiles.endpoint_groups, check: false, fill: { tenant: tenants, application_profile: tenants.application_profiles } }
+  - { at: tenants.imported_contracts, from: [tenant, contract], to: tenants.contracts, check: false }
+  - { at: tenants.l3outs.external_endpoint_groups.contracts.masters, from: [tenant, l3out, external_endpoint_group], to: tenants.l3outs.external_endpoint_groups, check: false, fill: { tenant: tenants, l3out: tenants.l3outs } }
+  - { at: tenants.policies.dhcp_relay_policies.providers, from: [tenant, application_profile, endpoint_group], to: tenants.application_profiles.endpoint_groups, check: false, fill: { tenant: tenants } }
+  - { at: tenants.policies.dhcp_relay_policies.providers, from: [tenant, l3out, external_endpoint_group], to: tenants.l3outs.external_endpoint_groups, check: false, fill: { tenant: tenants } }
+  - { at: tenants.policies.netflow_exporters, from: [tenant, application_profile, endpoint_group], to: tenants.application_profiles.endpoint_groups, check: false, fill: { tenant: tenants } }
+  - { at: tenants.policies.netflow_exporters, from: [tenant, l3out, external_endpoint_group], to: tenants.l3outs.external_endpoint_groups, check: false, fill: { tenant: tenants } }
+  - { at: tenants.policies.span.destination_groups, from: [tenant, application_profile, endpoint_group], to: tenants.application_profiles.endpoint_groups, check: false }
+  - { at: tenants.policies.span.source_groups.sources, from: [tenant, application_profile, endpoint_group], to: tenants.application_profiles.endpoint_groups, check: false, fill: { tenant: tenants } }
+  - { at: tenants.services.imported_l4l7_devices, from: [tenant, name], to: tenants.services.l4l7_devices, check: false }
+  - { at: tenants.services.l4l7_devices.logical_interfaces.concrete_interfaces, from: [tenant, l4l7_device, device], to: tenants.services.l4l7_devices.concrete_devices, check: false, fill: { tenant: tenants, l4l7_device: tenants.services.l4l7_devices } }
+  - { at: tenants.services.service_graph_templates.devices, from: [tenant, name], to: tenants.services.l4l7_devices, check: false, fill: { tenant: tenants } }
+  - { at: tenants.vrfs.leaked_external_prefixes.destinations, from: [tenant, vrf], to: tenants.vrfs, check: false }
+  - { at: tenants.vrfs.leaked_internal_prefixes.destinations, from: [tenant, vrf], to: tenants.vrfs, check: false }
+  - { at: tenants.vrfs.leaked_internal_subnets.destinations, from: [tenant, vrf], to: tenants.vrfs, check: false }
+  - { at: tenants.vrfs.pim.inter_vrf_policies, from: [tenant, vrf], to: tenants.vrfs, check: false }
 
 # Objects APIC creates itself (mostly in tenant common). References to them are not reported as missing.
 # APIC classes the extractor cannot read from the module (the module re-shapes the list first)

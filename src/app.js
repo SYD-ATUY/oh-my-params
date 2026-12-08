@@ -631,11 +631,12 @@
     const link = (path, name, tenant, text) => `<a data-goto="${esc(path)}" data-name="${esc(name)}" data-tenant="${esc(tenant || "")}">${esc(text || name)}</a>`;
     const tree = (nodes) => nodes.length ? "<ul>" + nodes.map((n) => `<li>${link(n.path, n.name, n.tenant, T("{where}：{attr}", { where: S.titleOf(n.path), attr: `${n.tenant && n.path !== "tenants" ? n.tenant + " / " : ""}${n.name}` }))}<span class="attr">${esc(n.attr)}</span>${tree(n.children)}</li>`).join("") + "</ul>" : "";
     const outs = Rf.referents(apic, model, o.path, o.name, o.tenant);
-    const imp = Rf.impact(apic, model, o.path, o.name, o.tenant, 4);
+    // 行の名前（親から順に " / " でつないだもの）を渡し、組の参照（要件 10 節）をこの行に絞る
+    const imp = Rf.impact(apic, model, o.path, o.name, o.tenant, 4, String(r.rid || "").split("\u001f").join(" / "));
     p.hidden = false;
     const none = `<div class="none">${T("なし（参照の表にある関係の範囲）")}</div>`;
     p.innerHTML = `<h3>${esc(T("{where}：{attr}", { where: s.title, attr: (o.tenant && o.path !== "tenants" ? o.tenant + " / " : "") + o.name }))}<button class="b icon x" data-close title="${T("閉じる")}">✕</button></h3>${prov}
-      <h4>${T("参照先（この行が指しているもの）")}</h4>${outs.length ? "<ul>" + outs.map((x) => `<li>${esc(x.attr)}: ${link(x.to.join("|"), x.name, o.tenant, x.name)}</li>`).join("") + "</ul>" : none}
+      <h4>${T("参照先（この行が指しているもの）")}</h4>${outs.length ? "<ul>" + outs.map((x) => `<li>${esc(x.attr)}: ${link(x.to.join("|"), x.name, x.where ? x.tenant : o.tenant, x.where || x.name)}</li>`).join("") + "</ul>" : none}
       <h4>${T("影響範囲（この行を参照しているもの・{n} 件）", { n: Rf.count(imp) })}</h4>${imp.length ? tree(imp) : none}
       <div class="none">${esc(T("参照の表（catalog/overrides.yaml）にある関係と、名前から推定したポリシーの関係だけを示しています。ほかにも参照しているものがある場合があります。"))}</div>`;
   }
