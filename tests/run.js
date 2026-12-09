@@ -327,6 +327,90 @@ for (const catalog of catalogs) {
     assert.deepStrictEqual(L.nodes.filter((n) => ["vrf", "bd", "l3out"].includes(n.kind)).map((n) => n.title), ["B2", "V2", "L2"]);
   });
 
+  // 論理構成図の追加（docs/specs/diagram-more）
+  const dgFix = load(path.join(__dirname, "fixtures/diagram"), model);
+  const dgNode = (L, id) => { const n = L.nodes.find((x) => x.id === id); assert.ok(n, `${id} not in ${L.nodes.map((x) => x.id)}`); return n; };
+  const inside = (a, b) => a.x > b.x && a.x + a.w < b.x + b.w && a.y > b.y && a.y + a.h < b.y + b.h;
+  const apart = (ns) => { const s = ns.slice().sort((a, b) => a.y - b.y); for (let i = 1; i < s.length; i++) assert.ok(s[i].y >= s[i - 1].y + s[i - 1].h, `${s[i - 1].id} / ${s[i].id}`); };
+  test("diagram: uSeg EPGs and ESGs are drawn in the EPG column", () => {
+    const L = D.layoutTenant(dgFix.comb.apic, "TENANT-SG", {});
+    const epgX = dgNode(L, "epg:AP-SHOP/EPG-WEB").x;
+    const u = dgNode(L, "useg:AP-SHOP/USEG-QUARANTINE");
+    assert.strictEqual(u.kind, "useg"); assert.strictEqual(u.x, epgX); assert.ok(u.lines.includes("uSeg EPG"));
+    assert.deepStrictEqual(u.ref, { path: "tenants.application_profiles.useg_endpoint_groups", key: "USEG-QUARANTINE" });
+    const kinds = L.edges.map((e) => `${e.from}>${e.to}:${e.kind}`);
+    assert.ok(kinds.includes("bd:BD-WEB>useg:AP-SHOP/USEG-QUARANTINE:tree"));
+    assert.ok(kinds.includes("useg:AP-SHOP/USEG-QUARANTINE>con:CON-MGMT:consumer"));
+    const e = dgNode(L, "esg:AP-SHOP/ESG-PCI");
+    assert.strictEqual(e.kind, "esg"); assert.strictEqual(e.x, epgX);
+    assert.deepStrictEqual(e.lines, ["ESG", "EPG: EPG-APP", "+1 selectors"]);
+    assert.deepStrictEqual(e.ref, { path: "tenants.application_profiles.endpoint_security_groups", key: "ESG-PCI" });
+    assert.ok(kinds.includes("esg:AP-SHOP/ESG-PCI>con:CON-MGMT:provider"));
+    // VRF の枠の中、BD の段の下。BD の列は空ける
+    const v = dgNode(L, "vrf:VRF-PROD"), bds = L.nodes.filter((n) => n.kind === "bd" && n.y < v.y + v.h);
+    assert.ok(e.y >= v.y && e.y + e.h <= v.y + v.h);
+    assert.ok(bds.every((b) => e.y >= b.y + b.h));
+    assert.ok(!L.edges.some((x) => x.to === e.id && x.kind === "tree"));
+    // このテナントに無い VRF の ESG は仮の VRF の枠
+    assert.strictEqual(dgNode(L, "vrf:VRF-SHARED").flag, "missing");
+    assert.ok(dgNode(L, "esg:AP-SHOP/ESG-SHARED"));
+    apart(L.nodes.filter((n) => n.x === epgX));
+    // VRF で絞ると、ほかの VRF の ESG は出ない
+    assert.ok(!D.layoutTenant(dgFix.comb.apic, "TENANT-SG", { vrf: "VRF-PROD" }).nodes.some((n) => n.id === "esg:AP-SHOP/ESG-SHARED"));
+  });
+  test("diagram: subjects with filters and service graphs are nested in the contract box", () => {
+    const L = D.layoutTenant(dgFix.comb.apic, "TENANT-SG", {});
+    const con = dgNode(L, "con:CON-WEB-APP"), sub = dgNode(L, "sub:CON-WEB-APP/SUB-HTTP");
+    assert.ok(!con.lines.some((l) => l.startsWith("filter:")));
+    assert.strictEqual(sub.kind, "subject"); assert.strictEqual(sub.title, "Subject: SUB-HTTP"); assert.ok(inside(sub, con));
+    assert.deepStrictEqual(sub.ref, { path: "tenants.contracts.subjects", key: "SUB-HTTP" });
+    assert.deepStrictEqual(sub.lines, ["両方向 · reverse ports", "▪ FLT-HTTP  tcp dst http, tcp dst https +1"]);
+    const sg = dgNode(L, "sg:CON-WEB-APP/SUB-HTTP/SG-FW");
+    assert.strictEqual(sg.title, "SG: SG-FW"); assert.ok(inside(sg, sub));
+    assert.deepStrictEqual(sg.lines, ["FW_ROUTED", "▸ FW-1  PHYSICAL / FW / GoTo"]);
+    assert.deepStrictEqual(sg.ref, { path: "tenants.services.service_graph_templates", key: "SG-FW" });
+    // reverse_filter_ports: false は書かない。QoS は書く
+    assert.deepStrictEqual(dgNode(L, "sub:CON-MGMT/SUB-SSH").lines, ["両方向 · QoS level2", "▪ FLT-SSH  tcp dst 22"]);
+    // 方向別
+    assert.deepStrictEqual(dgNode(L, "sub:CON-DB/SUB-SQL").lines, ["方向別 · reverse ports", "C→P  QoS level1", "  ▪ FLT-SQL  tcp dst 1433", "P→C", "  ▪ FLT-ANY  ip"]);
+    assert.strictEqual(dgNode(L, "sg:CON-DB/SUB-SQL/C→P/SG-FW").title, "SG (C→P): SG-FW");
+    assert.ok(D.renderSvg(L).includes(`style="white-space:pre">  ▪ FLT-SQL  tcp dst 1433</text>`));
+    // 定義の無いもの
+    assert.ok(dgNode(L, "sub:CON-LEGACY/SUB-OLD").lines.includes("▪ FLT-NONE (missing)"));
+    assert.strictEqual(dgNode(L, "sg:CON-LEGACY/SUB-OLD/SG-NONE").flag, "missing");
+    assert.ok(dgNode(L, "sg:CON-INTERNET/SUB-ANY/SG-LB").lines.includes("▸ LB-9 (missing)"));
+    // 重ならない：Contract の列、Contract の中の Subject、Subject の中のサービスグラフ
+    apart(L.nodes.filter((n) => n.kind === "contract"));
+    for (const c of L.nodes.filter((n) => n.kind === "contract")) {
+      const subs = L.nodes.filter((n) => n.kind === "subject" && n.id.startsWith(`sub:${c.title}/`));
+      apart(subs);
+      for (const s of subs) { assert.ok(inside(s, c), s.id); const g = L.nodes.filter((n) => n.kind === "sg" && n.id.startsWith(`sg:${s.id.slice(4)}/`)); apart(g); for (const x of g) assert.ok(inside(x, s), x.id); }
+    }
+    // 多い場合も重ならない（H3）
+    const many = { tenants: [{ name: "T", vrfs: [{ name: "V" }], bridge_domains: [{ name: "B", vrf: "V" }],
+      application_profiles: [{ name: "AP", endpoint_groups: [{ name: "E1", bridge_domain: "B", contracts: { providers: ["C1", "C2"] } }, { name: "E2", bridge_domain: "B", contracts: { consumers: ["C1"] } }] }],
+      contracts: ["C1", "C2"].map((c) => ({ name: c, subjects: Array.from({ length: 6 }, (_, i) => ({ name: `S${i}`, filters: Array.from({ length: 5 }, (_, j) => ({ filter: `F${j}` })), service_graph: "G" })) })),
+      services: { service_graph_templates: [{ name: "G", devices: Array.from({ length: 8 }, (_, i) => ({ name: `D${i}` })) }] } }] };
+    const M = D.layoutTenant(many, "T", {});
+    apart(M.nodes.filter((n) => n.kind === "contract"));
+    for (const s of M.nodes.filter((n) => n.kind === "subject")) assert.ok(inside(s, M.nodes.find((c) => c.id === `con:${s.id.split("/")[0].slice(4)}`)), s.id);
+    assert.ok(M.height >= Math.max(...M.nodes.map((n) => n.y + n.h)));
+  });
+  test("diagram: the EPG count shows uSeg EPGs and ESGs only when present", () => {
+    assert.strictEqual(D.epgCount(D.layoutTenant(dgFix.comb.apic, "TENANT-SG", {})), "2 (uSeg 1, ESG 2)");
+    assert.strictEqual(D.epgCount(D.layoutTenant(dgFix.comb.apic, "TENANT-SG", { vrf: "VRF-PROD" })), "2 (uSeg 1, ESG 1)");
+    assert.strictEqual(D.epgCount(D.layoutTenant(sample.comb.apic, "TENANT-A", {})), "2");
+  });
+  test("diagram: tenants without the new objects are drawn as before", () => {
+    const before = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures/diagram/sample-layout-before.json"), "utf8"));
+    for (const [t, b] of Object.entries(before)) {
+      const L = D.layoutTenant(sample.comb.apic, t, {});
+      assert.deepStrictEqual(L.nodes.filter((n) => ["vrf", "bd", "epg"].includes(n.kind)).map((n) => [n.id, n.x, n.y, n.w, n.h]), b.nodes, t);
+      assert.deepStrictEqual(L.edges.map((e) => [e.from, e.to, e.kind]).sort(), b.edges, t);
+      assert.ok(!L.nodes.some((n) => ["useg", "esg"].includes(n.kind)));
+    }
+  });
+
   // ---------- ガイド ----------
   test("guide: every chapter resolves on the sample with no missing objects", () => {
     for (const ch of Object.keys(G.CHAPTERS)) for (const st of G.starts(sample.comb.apic, ch)) {
@@ -399,6 +483,33 @@ for (const catalog of catalogs) {
     assert.strictEqual(m.marks["epg:AP-1/EPG-WEB"], "chg");   // Static Port を外した
     const back = Df.diagramMarks(Df.diffSheets(v2.sheets, sample.sheets), "TENANT-A");
     assert.ok(back.removed.some((x) => x.includes("BD-APP")));
+  });
+  test("diff: diagram marks cover uSeg EPGs, ESGs and service graphs", () => {
+    const a2 = N.clone(dgFix.comb.apic), t2 = a2.tenants[0], ap = t2.application_profiles[0];
+    ap.useg_endpoint_groups[0].description = "changed";
+    ap.endpoint_security_groups.push({ name: "ESG-NEW", vrf: "VRF-PROD" });
+    t2.contracts.find((c) => c.name === "CON-MGMT").subjects[0].qos_class = "level3";
+    t2.contracts.find((c) => c.name === "CON-WEB-APP").subjects[0].filters.push({ filter: "FLT-SSH" });
+    t2.services.l4l7_devices.find((d) => d.name === "FW-1").function = "GoThrough";
+    t2.services.service_graph_templates.find((g) => g.name === "SG-LB").template_type = "ADC_TWO_ARM";
+    const after = S.buildSheets(a2, model, dgFix.comb.defaults, {}).sheets;
+    const m = Df.diagramMarks(Df.diffSheets(dgFix.sheets, after), "TENANT-SG");
+    const L = D.layoutTenant(a2, "TENANT-SG", {});
+    const svg = D.renderSvg(L, null, { marks: m.marks });
+    const stroke = (id) => {
+      const n = dgNode(L, id), i = L.nodes.indexOf(n), parts = svg.split(`<g class="node `);
+      return /stroke="([^"]+)"/.exec(parts[i + 1])[1];
+    };
+    assert.strictEqual(stroke("useg:AP-SHOP/USEG-QUARANTINE"), "#e8590c");
+    assert.strictEqual(stroke("esg:AP-SHOP/ESG-NEW"), "#2b8a3e");
+    assert.strictEqual(stroke("sub:CON-MGMT/SUB-SSH"), "#e8590c");
+    assert.strictEqual(stroke("sub:CON-WEB-APP/SUB-HTTP"), "#e8590c");   // Subject の Filter だけ変えた
+    assert.strictEqual(stroke("con:CON-MGMT"), "#e8590c");               // 今までどおり Contract にも
+    assert.strictEqual(stroke("sg:CON-WEB-APP/SUB-HTTP/SG-FW"), "#e8590c");   // 使うデバイスが変わった
+    assert.strictEqual(stroke("sg:CON-DB/SUB-SQL/C→P/SG-FW"), "#e8590c");
+    assert.strictEqual(stroke("sg:CON-INTERNET/SUB-ANY/SG-LB"), "#e8590c");   // テンプレートが変わった
+    assert.notStrictEqual(stroke("sub:CON-DB/SUB-SQL"), "#e8590c");          // 変えていない
+    assert.notStrictEqual(stroke("esg:AP-SHOP/ESG-PCI"), "#e8590c");
   });
   test("diff: the workbook gets a change list sheet", () => {
     const ExcelJS = { Workbook: class { constructor() { this.ws = []; } addWorksheet(n) { const w = { name: n, cells: {}, columns: [], getCell: () => ({}), getRow: () => ({ getCell: () => ({}), values: [] }), addImage() {}, mergeCells() {} }; this.ws.push(w); return w; } addImage() { return 0; } } };

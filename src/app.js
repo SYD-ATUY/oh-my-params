@@ -758,7 +758,7 @@
   function themePalette() {
     const cs = getComputedStyle(document.documentElement), v = (n) => cs.getPropertyValue(n).trim();
     return { bg: v("--panel"), ink: v("--strong"), sub: v("--muted"), line: v("--dim"), head: v("--muted"), vrf: v("--panel-2"), bd: v("--panel-2"), epg: v("--panel"),
-      contract: v("--accent-bg"), l3out: v("--hover"), ext: v("--panel"), border: v("--line"), provider: v("--value"), consumer: v("--orange") || "#cb4b16", imported: v("--muted"), missing: v("--err-ink") };
+      contract: v("--accent-bg"), l3out: v("--hover"), ext: v("--panel"), useg: v("--panel-2"), esg: v("--hover"), subject: v("--panel"), sg: v("--panel-2"), border: v("--line"), provider: v("--value"), consumer: v("--orange") || "#cb4b16", imported: v("--muted"), missing: v("--err-ink") };
   }
   let dgLayout = null;
   function renderDiagram() {
@@ -769,7 +769,7 @@
     area.innerHTML = D.renderSvg(dgLayout, themePalette(), { marks: mk ? mk.marks : null });
     applyZoom();
     const n = (k) => dgLayout.nodes.filter((x) => x.kind === k).length;
-    setStatus(st, T("Tenant {t}{v}：VRF {vrf}・BD {bd}・EPG {epg}・Contract {con}・L3Out {l3}　箱をクリックするとシートの該当行へ移ります", { t: dg.tenant, v: dg.vrf ? ` / VRF ${dg.vrf}` : "", vrf: n("vrf"), bd: n("bd"), epg: n("epg"), con: n("contract"), l3: n("l3out") }) +
+    setStatus(st, T("Tenant {t}{v}：VRF {vrf}・BD {bd}・EPG {epg}・Contract {con}・L3Out {l3}　箱をクリックするとシートの該当行へ移ります", { t: dg.tenant, v: dg.vrf ? ` / VRF ${dg.vrf}` : "", vrf: n("vrf"), bd: n("bd"), epg: D.epgCount(dgLayout), con: n("contract"), l3: n("l3out") }) +
       (mk ? "\n" + T("比較：緑の枠＝追加、橙の枠＝変更") + (mk.removed.length ? T("／削除：{list}", { list: I.list(mk.removed.slice(0, 8)) }) + (mk.removed.length > 8 ? " " + T("ほか {n} 件", { n: mk.removed.length - 8 }) : "") : "") : ""), "ok");
     store.set("diagram", dg);
   }

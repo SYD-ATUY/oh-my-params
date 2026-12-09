@@ -1,0 +1,107 @@
+{
+ "TENANT-A": {
+  "nodes": [
+   [
+    "bd:BD-WEB",
+    220,
+    86,
+    130.00000000000003,
+    80
+   ],
+   [
+    "epg:AP-1/EPG-WEB",
+    434,
+    86,
+    120,
+    80
+   ],
+   [
+    "bd:BD-DB",
+    220,
+    174,
+    130.00000000000003,
+    36
+   ],
+   [
+    "epg:AP-1/EPG-DB",
+    434,
+    174,
+    120,
+    36
+   ],
+   [
+    "vrf:VRF-1",
+    16,
+    86,
+    120,
+    124
+   ]
+  ],
+  "edges": [
+   [
+    "bd:BD-DB",
+    "epg:AP-1/EPG-DB",
+    "tree"
+   ],
+   [
+    "bd:BD-WEB",
+    "epg:AP-1/EPG-WEB",
+    "tree"
+   ],
+   [
+    "con:CON-WEB",
+    "ext:L3OUT-WAN/EXT-ALL",
+    "consumer"
+   ],
+   [
+    "epg:AP-1/EPG-DB",
+    "con:CON-WEB",
+    "consumer"
+   ],
+   [
+    "epg:AP-1/EPG-WEB",
+    "con:CON-WEB",
+    "provider"
+   ],
+   [
+    "vrf:VRF-1",
+    "bd:BD-DB",
+    "tree"
+   ],
+   [
+    "vrf:VRF-1",
+    "bd:BD-WEB",
+    "tree"
+   ]
+  ]
+ },
+ "infra": {
+  "nodes": [],
+  "edges": []
+ },
+ "mgmt": {
+  "nodes": [
+   [
+    "bd:inb",
+    220,
+    86,
+    137.20000000000005,
+    36
+   ],
+   [
+    "vrf:inb",
+    16,
+    86,
+    120,
+    36
+   ]
+  ],
+  "edges": [
+   [
+    "vrf:inb",
+    "bd:inb",
+    "tree"
+   ]
+  ]
+ }
+}
