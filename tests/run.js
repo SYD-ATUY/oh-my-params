@@ -396,6 +396,11 @@ for (const catalog of catalogs) {
     for (const s of M.nodes.filter((n) => n.kind === "subject")) assert.ok(inside(s, M.nodes.find((c) => c.id === `con:${s.id.split("/")[0].slice(4)}`)), s.id);
     assert.ok(M.height >= Math.max(...M.nodes.map((n) => n.y + n.h)));
   });
+  test("diagram: the EPG count shows uSeg EPGs and ESGs only when present", () => {
+    assert.strictEqual(D.epgCount(D.layoutTenant(dgFix.comb.apic, "TENANT-SG", {})), "2 (uSeg 1, ESG 2)");
+    assert.strictEqual(D.epgCount(D.layoutTenant(dgFix.comb.apic, "TENANT-SG", { vrf: "VRF-PROD" })), "2 (uSeg 1, ESG 1)");
+    assert.strictEqual(D.epgCount(D.layoutTenant(sample.comb.apic, "TENANT-A", {})), "2");
+  });
   test("diagram: tenants without the new objects are drawn as before", () => {
     const before = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures/diagram/sample-layout-before.json"), "utf8"));
     for (const [t, b] of Object.entries(before)) {

@@ -416,7 +416,14 @@
     return marks[n.markIds[0]] || (n.markIds.slice(1).some((id) => marks[id]) ? "chg" : undefined);
   }
 
-  const api = { layoutTenant, renderSvg, LIGHT };
+  // 画面の状況の行に出す EPG の数。uSeg EPG と ESG は、あるときだけ内訳を添える（使わないテナントの表示を変えないため）
+  function epgCount(L) {
+    const n = (k) => L.nodes.filter((x) => x.kind === k).length;
+    const more = [["uSeg", n("useg")], ["ESG", n("esg")]].filter(([, c]) => c).map(([k, c]) => `${k} ${c}`);
+    return `${n("epg")}${more.length ? ` (${more.join(", ")})` : ""}`;
+  }
+
+  const api = { layoutTenant, renderSvg, epgCount, LIGHT };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else (root.OMP = root.OMP || {}).diagram = api;
 })(typeof window !== "undefined" ? window : globalThis);
