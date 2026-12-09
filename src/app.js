@@ -681,7 +681,7 @@
     // 行を示すかは S.provenanceLines が決める（秘密の値を含む行は示さない）
     const linesOf = (sh, row, srcList) => S.provenanceLines(sh, row, c.h, srcList, model, { mask: opts.mask !== false });
     const listHtml = (lst) => {
-      if (!lst.length) return `<div class="none">${esc(T("出どころを特定できませんでした（件数の列・マージキー（<<）で入った値など）。"))}</div>`;
+      if (!lst.length) return `<div class="none">${esc(T("出どころを特定できませんでした（件数の列など）。"))}</div>`;
       const lineText = (x) => (x.text ? `<code>${esc(x.text)}</code>` : "");
       const hidden = lst.some((x) => x.hidden) ? `<div class="none">${esc(T("秘密の値を含むため、YAML の行は表示しません。"))}</div>` : "";
       return "<ul>" + lst.map((x, i) => `<li>${esc(x.source)}${x.line ? esc(T("：{n} 行目", { n: x.line })) : ""} ${lineText(x)}${lst.length > 1 ? (i === lst.length - 1 ? ` <b>${T("（採用）")}</b>` : ` <span class="attr">${T("上書きされた")}</span>`) : ""}</li>`).join("") + "</ul>" + hidden;

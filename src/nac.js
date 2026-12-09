@@ -61,6 +61,17 @@
         /** @type {Record<string, number>} */
         const m = {};
         for (let i = 0; i < f.kids.length; i += 2) { const k = f.kids[i].v; if (isPrim(k) && k !== null) m[String(k)] = f.kids[i].line + 1; }
+        // マージキー（<<）で取り込んだキーは、アンカーを付けたマップのそのキーの行にする（docs/specs/merge-key-origin）。
+        // js-yaml は、<< の値として、アンカーのマップと同じオブジェクトを渡す。直接書いたキーが優先、並べたときは先のマップ
+        for (let i = 0; i < f.kids.length; i += 2) {
+          if (f.kids[i].v !== "<<") continue;
+          delete m["<<"];
+          const v = f.kids[i + 1].v;
+          for (const src of Array.isArray(v) ? v : [v]) {
+            const lines = isMap(src) ? LINES.get(src) : undefined;
+            if (lines) for (const [k, ln] of Object.entries(lines)) if (!(k in m)) m[k] = ln;
+          }
+        }
         LINES.set(st.result, m);
       }
     };
