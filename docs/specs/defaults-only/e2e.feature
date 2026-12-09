@@ -20,6 +20,7 @@
     かつ L3Out のノードの pod_id の既定値は、今のとおり 1
 
   # manual: ?demo で、Physical Domain のシートに allocation の列が無いこと、L3Out / Node Profile / Interface Profile / Interface のシートに forged_transmit・mac_change・promiscous_mode の列が無いことを確かめる
+  # result: 2026-12-09 確認済み（コミット f0803ac）。人間が ?demo で、Physical Domain のシートに allocation の列が無いこと、L3Out / Node Profile / Interface Profile / Interface のシートに forged_transmit・mac_change・promiscous_mode の列が無いことを確かめた
   @AC-11-1
   シナリオ: 画面で偽の列が無い
     ならば Physical Domain と L3Out のインターフェースのシートに、偽の列が無い

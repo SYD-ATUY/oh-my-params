@@ -199,7 +199,14 @@ Status: Approved
 
 ### 現在の状態・未確認事項
 
-最終確認日：`2026-12-06`
+最終確認日：`2026-12-09`
 
-- 現在のリリース・開発段階：`VERSION` は `2.0.0-dev` で、2.0.0 は未リリースです。`feat/child-preview` に、`main` に取り込んでいない 7 コミットがあります。
+- 現在のリリース・開発段階：`VERSION` は `2.0.1` です。2.0.0 と 2.0.1 はリリース済みです（タグ `v2.0.0`・`v2.0.1`）。`main` には、2.0.1 の後の変更（要件 6〜11 節など）があり、まだリリースしていません。`feat/child-preview` の変更は、`main` に取り込み済みです。
 - 既存の機能（2.0.0-dev までに作ったもの）の要件と spec は、遡って書きません（2026-12-06 に人間が決定）。`docs/requirements.md` と `docs/specs/` には、これからの変更の分だけを書きます。既存の機能に触れる変更では、その変更で変わる振る舞いだけを要件と spec に書きます。
+- 未確認事項（人間が確かめるもの）：
+  - 既定値の色（灰色・青みの灰色・琥珀色）の、印刷での見分けやすさと、英語の画面での表示（`docs/specs/default-certainty/`、`docs/specs/default-conditions/`）
+  - 組の参照の、画面での見え方とリンク（`docs/specs/references-complete/e2e.feature` の手動のシナリオ）
+  - Dependabot が `package-lock.json` の開発用の依存を見るか（`docs/specs/typecheck/` の前提 H4。GitHub の Security の画面で）
+- 未確認事項（調べが足りないもの）：
+  - External EPG の Contract の master で、`l3out` を書かないときに、nac-aci のモジュールが今の L3Out を使うか（`docs/specs/references-complete/` の前提 H3）
+  - YAML から読まない属性（カタログの `unread`）を、nac-aci のモジュールの側で読んでいないか。判定はルートの `.tf` だけを見ている（`docs/specs/defaults-only/` の前提 H3）
