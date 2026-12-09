@@ -7,6 +7,8 @@
   const EN = {
     "(BD の定義なし)": "(BD not defined)",
     "(BD 未指定)": "(no BD)",
+    "方向別": "per direction",
+    "両方向": "both directions",
     "(VRF 未指定)": "(no VRF)",
     "<b>*.nac.yaml</b> またはフォルダをここにドロップ<br>またはクリックして選択（複数可）": "Drop <b>*.nac.yaml</b> files or a folder here<br>or click to choose (several allowed)",
     "<b>見本データ</b>で表示中": "Showing the <b>sample data</b>",

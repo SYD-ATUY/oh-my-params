@@ -1,0 +1,93 @@
+# 論理構成図の試験データ（docs/specs/diagram-more）。uSeg EPG・ESG・Subject・サービスグラフ・L4-L7 デバイス。値はすべて例の値
+apic:
+  tenants:
+    - name: TENANT-SG
+      vrfs:
+        - name: VRF-PROD
+      bridge_domains:
+        - name: BD-WEB
+          vrf: VRF-PROD
+          subnets: [{ ip: 192.0.2.1/24 }]
+        - name: BD-APP
+          vrf: VRF-PROD
+          subnets: [{ ip: 198.51.100.1/24 }]
+      application_profiles:
+        - name: AP-SHOP
+          endpoint_groups:
+            - name: EPG-WEB
+              bridge_domain: BD-WEB
+              contracts: { consumers: [CON-WEB-APP] }
+            - name: EPG-APP
+              bridge_domain: BD-APP
+              contracts: { providers: [CON-WEB-APP, CON-DB], consumers: [CON-LEGACY] }
+          useg_endpoint_groups:
+            - name: USEG-QUARANTINE
+              bridge_domain: BD-WEB
+              contracts: { consumers: [CON-MGMT] }
+          endpoint_security_groups:
+            - name: ESG-PCI
+              vrf: VRF-PROD
+              epg_selectors:
+                - { endpoint_group: EPG-APP }
+              ip_subnet_selectors:
+                - { value: 198.51.100.128/25 }
+              contracts: { providers: [CON-MGMT] }
+            - name: ESG-SHARED
+              vrf: VRF-SHARED
+              contracts: { consumers: [CON-DB] }
+      contracts:
+        - name: CON-WEB-APP
+          subjects:
+            - name: SUB-HTTP
+              filters: [{ filter: FLT-HTTP }]
+              service_graph: SG-FW
+        - name: CON-MGMT
+          subjects:
+            - name: SUB-SSH
+              reverse_filter_ports: false
+              qos_class: level2
+              filters: [{ filter: FLT-SSH }]
+        - name: CON-DB
+          subjects:
+            - name: SUB-SQL
+              consumer_to_provider:
+                qos_class: level1
+                filters: [{ filter: FLT-SQL }]
+                service_graph: SG-FW
+              provider_to_consumer:
+                filters: [{ filter: FLT-ANY }]
+        - name: CON-LEGACY
+          subjects:
+            - name: SUB-OLD
+              filters: [{ filter: FLT-NONE }]
+              service_graph: SG-NONE
+        - name: CON-INTERNET
+          subjects:
+            - name: SUB-ANY
+              service_graph: SG-LB
+      filters:
+        - name: FLT-HTTP
+          entries: [{ name: HTTP, ethertype: ip, protocol: tcp, destination_from_port: http }, { name: HTTPS, ethertype: ip, protocol: tcp, destination_from_port: https }, { name: ALT, ethertype: ip, protocol: tcp, destination_from_port: 8080, destination_to_port: 8081 }]
+        - { name: FLT-SSH, entries: [{ name: SSH, ethertype: ip, protocol: tcp, destination_from_port: "22" }] }
+        - { name: FLT-SQL, entries: [{ name: SQL, ethertype: ip, protocol: tcp, destination_from_port: "1433" }] }
+        - { name: FLT-ANY, entries: [{ name: ANY, ethertype: ip }] }
+      l3outs:
+        - name: L3OUT-WAN
+          vrf: VRF-PROD
+          external_endpoint_groups:
+            - name: EXT-ANY
+              subnets: [{ prefix: 0.0.0.0/0 }]
+              contracts: { consumers: [CON-INTERNET] }
+      services:
+        l4l7_devices:
+          - { name: FW-1, type: PHYSICAL, function: GoTo, service_type: FW, physical_domain: PD-SVC }
+          - { name: LB-1, type: VIRTUAL, function: GoTo, service_type: ADC, vmware_vmm_domain: VMM-1 }
+          - { name: LB-2, type: VIRTUAL, function: GoTo, service_type: ADC, vmware_vmm_domain: VMM-1 }
+          - { name: LB-3, type: VIRTUAL, function: GoThrough, service_type: ADC, vmware_vmm_domain: VMM-1 }
+        service_graph_templates:
+          - name: SG-FW
+            template_type: FW_ROUTED
+            devices: [{ name: FW-1 }]
+          - name: SG-LB
+            template_type: ADC_ONE_ARM
+            devices: [{ name: LB-1 }, { name: LB-2 }, { name: LB-3 }, { name: LB-9 }]

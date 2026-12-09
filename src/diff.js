@@ -146,6 +146,11 @@
     const map = {
       "tenants.vrfs": (k) => `vrf:${k[1]}`, "tenants.bridge_domains": (k) => `bd:${k[1]}`,
       "tenants.application_profiles.endpoint_groups": (k) => `epg:${k[1]}/${k[2]}`, "tenants.contracts": (k) => `con:${k[1]}`,
+      "tenants.application_profiles.useg_endpoint_groups": (k) => `useg:${k[1]}/${k[2]}`,
+      "tenants.application_profiles.endpoint_security_groups": (k) => `esg:${k[1]}/${k[2]}`,
+      "tenants.contracts.subjects": (k) => `sub:${k[1]}/${k[2]}`,
+      // サービスグラフの箱は Contract ごとにあるので、テンプレートとデバイスの名前で印を付け、描くときに箱へ対応させる（diagram.js の markIds）
+      "tenants.services.service_graph_templates": (k) => `sgt:${k[1]}`, "tenants.services.l4l7_devices": (k) => `dev:${k[1]}`,
       "tenants.l3outs": (k) => `l3out:${k[1]}`, "tenants.l3outs.external_endpoint_groups": (k) => `ext:${k[1]}/${k[2]}`,
     };
     /** @type {Record<string, string>} */
@@ -165,20 +170,26 @@
       }
     }
     // 子のシート（サブネット・Static Port など）だけが変わった場合も、親の箱を「変更」にする
-    /** @type {Record<string, (k: string[]) => string>} */
+    /** @type {Record<string, (k: string[]) => string[]>} */
     const parents = {
-      "tenants.bridge_domains.subnets": (k) => `bd:${k[1]}`,
-      "tenants.application_profiles.endpoint_groups.static_ports": (k) => `epg:${k[1]}/${k[2]}`,
-      "tenants.contracts.subjects": (k) => `con:${k[1]}`, "tenants.contracts.subjects.filters": (k) => `con:${k[1]}`,
-      "tenants.l3outs.external_endpoint_groups.subnets": (k) => `ext:${k[1]}/${k[2]}`,
+      "tenants.bridge_domains.subnets": (k) => [`bd:${k[1]}`],
+      "tenants.application_profiles.endpoint_groups.static_ports": (k) => [`epg:${k[1]}/${k[2]}`],
+      "tenants.contracts.subjects": (k) => [`con:${k[1]}`],
+      "tenants.contracts.subjects.filters": (k) => [`con:${k[1]}`, `sub:${k[1]}/${k[2]}`],
+      "tenants.contracts.subjects.consumer_to_provider.filters": (k) => [`con:${k[1]}`, `sub:${k[1]}/${k[2]}`],
+      "tenants.contracts.subjects.provider_to_consumer.filters": (k) => [`con:${k[1]}`, `sub:${k[1]}/${k[2]}`],
+      "tenants.l3outs.external_endpoint_groups.subnets": (k) => [`ext:${k[1]}/${k[2]}`],
     };
     for (const s of diffResult.sheets) {
-      const f = parents[s.id];
+      // デバイスとサービスグラフのテンプレートの子のシート（具体デバイス、テンプレートのデバイスなど）も、その親へ
+      const f = parents[s.id] || (s.id.startsWith("tenants.services.l4l7_devices.") ? (k) => [`dev:${k[1]}`]
+        : s.id.startsWith("tenants.services.service_graph_templates.") ? (k) => [`sgt:${k[1]}`] : null);
       if (!f) continue;
       for (const r of s.rows) {
         if (!r.ds || !r.rid) continue;
         const k = String(r.rid).split("\u001f");
-        if (k[0] === tenant && !marks[f(k)]) marks[f(k)] = "chg";
+        if (k[0] !== tenant) continue;
+        for (const id of f(k)) if (!marks[id]) marks[id] = "chg";
       }
     }
     return { marks, removed };

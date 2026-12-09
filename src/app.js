@@ -758,7 +758,7 @@
   function themePalette() {
     const cs = getComputedStyle(document.documentElement), v = (n) => cs.getPropertyValue(n).trim();
     return { bg: v("--panel"), ink: v("--strong"), sub: v("--muted"), line: v("--dim"), head: v("--muted"), vrf: v("--panel-2"), bd: v("--panel-2"), epg: v("--panel"),
-      contract: v("--accent-bg"), l3out: v("--hover"), ext: v("--panel"), border: v("--line"), provider: v("--value"), consumer: v("--orange") || "#cb4b16", imported: v("--muted"), missing: v("--err-ink") };
+      contract: v("--accent-bg"), l3out: v("--hover"), ext: v("--panel"), useg: v("--panel-2"), esg: v("--hover"), subject: v("--panel"), sg: v("--panel-2"), border: v("--line"), provider: v("--value"), consumer: v("--orange") || "#cb4b16", imported: v("--muted"), missing: v("--err-ink") };
   }
   let dgLayout = null;
   function renderDiagram() {
