@@ -1,4 +1,4 @@
-Status: In Review
+Status: Approved
 
 # nac-aci が YAML から読まない属性を、シートの列にしない
 

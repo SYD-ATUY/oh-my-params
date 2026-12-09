@@ -1,4 +1,4 @@
-Status: In Review
+Status: Approved
 
 # nac-aci が読まない属性：実装の方針
 
