@@ -109,6 +109,28 @@ for (const catalog of catalogs) {
   });
 
   // ---------- YAML ----------
+  test("yaml: values brought in by a merge key point to the anchor's lines", () => {
+    // docs/specs/merge-key-origin：マージキー（<<）で取り込んだ値の出どころは、アンカーを付けたマップのそのキーの行。
+    // 直接書いたキーが優先。並べたときは先のマップ
+    const text = [
+      "apic:", "  tenants:", "    - name: T1", "      bridge_domains:",
+      "        - &bd_base", "          name: BD-BASE", "          unicast_routing: false", "          arp_flooding: true",
+      "        - <<: *bd_base", "          name: BD-2", "          arp_flooding: false",
+      "        - &bd_more", "          name: BD-MORE", "          unicast_routing: true", "          mac: 00:22:BD:F8:19:FF",
+      "        - <<: [*bd_more, *bd_base]", "          name: BD-3",
+    ].join("\n");
+    const c = N.combine(N.parseYaml(text, yaml).map((doc) => ({ doc, source: "t.yaml" })));
+    const [, bd2, , bd3] = c.apic.tenants[0].bridge_domains;
+    const line = (m, k) => N.originOf(m, k).map((o) => `${o.source}:${o.line}`);
+    assert.deepStrictEqual(line(bd2, "unicast_routing"), ["t.yaml:7"], "from the anchor");
+    assert.deepStrictEqual(line(bd2, "arp_flooding"), ["t.yaml:11"], "written here wins");
+    assert.deepStrictEqual(line(bd2, "name"), ["t.yaml:10"]);
+    // 並べたときは先のマップ（bd_more）の値と行
+    assert.strictEqual(bd3.unicast_routing, true);
+    assert.deepStrictEqual(line(bd3, "unicast_routing"), ["t.yaml:14"]);
+    assert.deepStrictEqual(line(bd3, "arp_flooding"), ["t.yaml:8"], "only in the later map");
+    assert.deepStrictEqual(line(bd3, "mac"), ["t.yaml:15"]);
+  });
   test("yaml: !env and !vault are kept as tags, not resolved", () => {
     const [d] = N.parseYaml("a: !env SECRET_VAR\nb: !vault abc\n", yaml);
     assert.ok(N.isTag(d.a) && String(d.a) === "!env SECRET_VAR");
@@ -960,6 +982,20 @@ for (const catalog of catalogs) {
     assert.ok(!web.hidden);
     // 伏せ字を無効にしたときは、今のとおり行を示す
     assert.ok(lines(peers, "password", { mask: false })[0].text.includes("password:"));
+    // マージキー（<<）で取り込んだ秘密の値：出どころはアンカーの行で、その行は示さない（docs/specs/merge-key-origin）
+    const mk = [
+      "apic:", "  tenants:", "    - name: T1", "      l3outs:", "        - name: L1", "          vrf: V1", "          node_profiles:", "            - name: NP1",
+      "              interface_profiles:", "                - name: IP1", "                  interfaces:", "                    - node_id: 101", "                      port: 1",
+      "                      bgp_peers:", "                        - &peer", "                          ip: 192.0.2.9", "                          remote_as: 65001",
+      "                          password: sample-not-a-real-secret", "                        - <<: *peer", "                          ip: 192.0.2.10",
+    ].join("\n");
+    const mkc = N.combine(N.parseYaml(mk, yaml).map((doc) => ({ doc, source: "m.yaml" })), (mp, it, i) => model.label(mp, it, i));
+    const mks = S.buildSheets(mkc.apic, model, null, {}).sheets.find((x) => x.path === "tenants.l3outs.node_profiles.interface_profiles.interfaces.bgp_peers");
+    const row = mks.rows.find((r) => String(r.rid).endsWith("192.0.2.10"));
+    const [pw] = S.provenanceLines(mks, row, "password", [{ name: "m.yaml", text: mk }], model, { mask: true });
+    assert.deepStrictEqual([pw.source, pw.line, pw.text, pw.hidden], ["m.yaml", 18, undefined, true]);
+    const [ra] = S.provenanceLines(mks, row, "remote_as", [{ name: "m.yaml", text: mk }], model, { mask: true });
+    assert.deepStrictEqual([ra.line, ra.text], [17, "remote_as: 65001"], "a line without a secret is shown");
   });
 
   // ---------- 参照の逆引き（影響範囲） ----------

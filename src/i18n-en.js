@@ -243,7 +243,7 @@
     "内容": "Description",
     "凡例": "Legend",
     "処理はすべてこのブラウザ内で行い、データは外部に送信しません。YAML は保存しません": "Everything runs in this browser. Nothing is sent anywhere and the YAML is not stored.",
-    "出どころを特定できませんでした（件数の列・マージキー（<<）で入った値など）。": "The source could not be determined (count columns, values from YAML merge keys (<<), ...).",
+    "出どころを特定できませんでした（件数の列など）。": "The source could not be determined (count columns and the like).",
     "秘密の値を含むため、YAML の行は表示しません。": "The YAML line is not shown because it contains a secret value.",
     "出どころ：{col} = {v}": "Source: {col} = {v}",
     "出力": "Export",
