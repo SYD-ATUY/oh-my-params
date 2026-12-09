@@ -1,4 +1,4 @@
-Status: In Review
+Status: Approved
 
 # 論理構成図に、uSeg EPG・ESG・サービスグラフ・L4-L7 デバイスを描く
 

@@ -1,4 +1,4 @@
-Status: In Review
+Status: Approved
 
 # 論理構成図の追加：タスク
 
