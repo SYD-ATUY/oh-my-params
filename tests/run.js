@@ -57,6 +57,27 @@ for (const catalog of catalogs) {
     for (const sec of ["keys", "ignore_attrs", "default_not_applicable", "builtin_objects", "extra_attrs"]) for (const p of Object.keys(overrides[sec] || {})) if (!model.node(p)) bad.push(`${sec}: ${p}`);
     assert.deepStrictEqual(bad, []);
   });
+  test("catalog: attributes nac-aci never reads from YAML are marked unread", () => {
+    // AC-11-2・AC-11-3：カタログの抽出が、YAML から読まない属性（defaults.yaml にあるだけ）に unread の印を付ける。
+    // 2026-12-09 に .tf で 1 列ずつ確かめた結果（docs/requirements.md 11 節）
+    const nodes = catalog.nodes;
+    const unread = (p, a) => !!(nodes[p] && nodes[p].attrs[a] && nodes[p].attrs[a].unread);
+    for (const full of ["tenants.application_profiles.endpoint_groups.subnets.primary_ip", "tenants.vxlan_l3outs.node_profiles.nodes.router_id_as_loopback",
+      "fabric_policies.fabric_bgp_rr.pod_id", "access_policies.physical_domains.allocation", "tenants.l3outs.node_profiles.interface_profiles.interfaces.forged_transmit",
+      "tenants.l3outs.nodes.pod", "fabric_policies.span.source_groups.sources.access_paths.module"]) {
+      const i = full.lastIndexOf(".");
+      assert.ok(unread(full.slice(0, i), full.slice(i + 1)), `${full} is unread (${catalog.source.version})`);
+    }
+    // 本物の列（抽出が読み落としていたもの）と、モジュールへ丸ごと渡す要素の中身には、印を付けない
+    for (const full of ["access_policies.monitoring.policies.fault_severity_policies.initial_severity", "tenants.policies.monitoring.policies.fault_severity_policies.target_severity",
+      "tenants.l3outs.nodes.static_routes.next_hops.type", "tenants.l3outs.node_profiles.nodes.static_routes.next_hops.preference",
+      "access_policies.aaeps.endpoint_groups.mode", "tenants.bridge_domains.subnets.primary_ip", "tenants.l3outs.node_profiles.nodes.router_id_as_loopback"]) {
+      const i = full.lastIndexOf(".");
+      assert.ok(!unread(full.slice(0, i), full.slice(i + 1)), `${full} is read (${catalog.source.version})`);
+    }
+    const n = Object.values(nodes).reduce((k, x) => k + Object.values(x.attrs || {}).filter((a) => a.unread).length, 0);
+    assert.ok(n >= 20 && n <= 30, `about 25 unread attributes, got ${n}`);
+  });
   test("overrides: references point to existing attributes and lists", () => {
     const bad = [];
     // since の版より古いカタログには、そのリストが無い（model.references() も返さない）
@@ -524,6 +545,22 @@ for (const catalog of catalogs) {
     assert.strictEqual(m.defaultConditionMet(P, "peak_rate", { type: N.parseYaml("a: !env X", yaml)[0].a }, null), null);
     assert.strictEqual(m.defaultConditionMet(P, "name", {}, null), true, "no condition");
     assert.strictEqual(m.defaultConditionMet("tenants.vrfs", "enforcement_direction", { ndo_managed: false }, null), true);
+  });
+  test("sheets: unread attributes get no default column and are reported when written", () => {
+    // AC-11-1・AC-11-4・AC-11-5：読まない属性は既定値の列にしない。書かれていれば、データモデルに無い属性として知らせ、値はシートに出す
+    const pd = sheet(sample, "access_policies.physical_domains");
+    assert.ok(col(pd, "allocation") < 0, "no allocation column on physical domains");
+    const ifs = sheet(sample, "tenants.l3outs.node_profiles.interface_profiles.interfaces");
+    assert.ok(col(ifs, "forged_transmit") < 0 && col(ifs, "mac_change") < 0);
+    assert.strictEqual(cellAt(ifs, 0, "pod_id").v, "1", "the L3Out pod_id default still comes from pod");
+    assert.ok(col(ifs, "pod") < 0);
+    const apic = { access_policies: { physical_domains: [{ name: "PD-1", vlan_pool: "P1", allocation: "dynamic" }] } };
+    const b = S.buildSheets(apic, model, null, {});
+    const s = b.sheets.find((x) => x.path === "access_policies.physical_domains");
+    assert.strictEqual(cellAt(s, 0, "allocation").v, "dynamic", "a written value is shown");
+    assert.ok(b.unknown.some((u) => u.path === "access_policies.physical_domains" && u.attr === "allocation"), "and reported as unknown");
+    const ch = C.checkAll(apic, model, { conflicts: [], duplicates: [], scalarDuplicates: [], shapes: [] }, b.unknown, null);
+    assert.ok(ch.some((c) => c.id === "unknown-attr"));
   });
   test("defaults: cells keep where a default comes from", () => {
     // AC-7-1：既定値のセルに出どころ（user＝defaults.nac.yaml、modfile＝モジュールの defaults.yaml、module＝同梱のカタログ）を残す
