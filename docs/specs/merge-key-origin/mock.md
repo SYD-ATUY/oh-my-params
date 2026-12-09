@@ -1,4 +1,4 @@
-Status: In Review
+Status: Approved
 
 # マージキーの出どころ：文字のモック
 

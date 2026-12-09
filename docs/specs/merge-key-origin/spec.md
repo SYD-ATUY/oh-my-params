@@ -1,4 +1,4 @@
-Status: In Review
+Status: Approved
 
 # YAML のマージキー（`<<`）で取り込んだ値の出どころを示す
 
