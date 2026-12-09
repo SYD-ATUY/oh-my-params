@@ -114,7 +114,8 @@
       const n = model.node(path);
       if (!n) return true;
       const child = path ? `${path}.${attr}` : attr;
-      return attr in n.attrs || model.node(child) !== undefined;
+      // nac-aci が YAML から読まない属性（カタログの unread。要件 11 節）は、書いてあっても使われないので「無い属性」として扱う
+      return (attr in n.attrs && !n.attrs[attr].unread) || model.node(child) !== undefined;
     };
 
     /**
@@ -170,7 +171,7 @@
       }
       // 省略された属性の既定値（map が書かれているときだけ）
       for (const [a, meta] of Object.entries(model.attrs(mapPath))) {
-        if (a === "name_suffix" || obj[a] !== undefined || meta.list || model.ignored(mapPath, a)) continue;
+        if (a === "name_suffix" || obj[a] !== undefined || meta.list || meta.unread || model.ignored(mapPath, a)) continue;
         if (model.node(mapPath ? `${mapPath}.${a}` : a)) continue;
         if (model.defaultNotApplicable(mapPath, a, itemForDefaults || obj)) continue;
         // 同じ要素のほかの値によって使われない既定値は出さない（判断できない null のときは出す）
@@ -230,7 +231,7 @@
       }
       if (!showDefaults) return;
       for (const [a, meta] of Object.entries(model.attrs(path))) {
-        if (a === "name_suffix" || obj[a] !== undefined || meta.list || model.node(path ? `${path}.${a}` : a)) continue;
+        if (a === "name_suffix" || obj[a] !== undefined || meta.list || meta.unread || model.node(path ? `${path}.${a}` : a)) continue;
         const met = model.defaultConditionMet(path, a, obj, userDefaults);
         if (met === false) continue;
         const d = model.defaultOf(path, a, userDefaults);

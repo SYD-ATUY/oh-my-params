@@ -37,7 +37,8 @@
      "default": false
     },
     "version": {
-     "default": "5.2.1g"
+     "default": "5.2.1g",
+     "unread": true
     }
    }
   },
@@ -1102,7 +1103,8 @@
    "kind": "list",
    "attrs": {
     "allocation": {
-     "default": "static"
+     "default": "static",
+     "unread": true
     },
     "name": {},
     "name_suffix": {
@@ -1187,7 +1189,8 @@
    "kind": "list",
    "attrs": {
     "allocation": {
-     "default": "static"
+     "default": "static",
+     "unread": true
     },
     "name": {},
     "name_suffix": {
@@ -2405,7 +2408,8 @@
      "default": "inb"
     },
     "mgmt_epg_oob": {
-     "default": "default"
+     "default": "default",
+     "unread": true
     },
     "name": {},
     "name_suffix": {
@@ -2527,7 +2531,8 @@
    "kind": "map",
    "attrs": {
     "pod_id": {
-     "default": 1
+     "default": 1,
+     "unread": true
     }
    }
   },
@@ -2535,7 +2540,8 @@
    "kind": "map",
    "attrs": {
     "pod_id": {
-     "default": 1
+     "default": 1,
+     "unread": true
     }
    }
   },
@@ -3898,7 +3904,8 @@
    "kind": "map",
    "attrs": {
     "module": {
-     "default": 1
+     "default": 1,
+     "unread": true
     }
    }
   },
@@ -4876,7 +4883,8 @@
      "default": false
     },
     "primary_ip": {
-     "default": false
+     "default": false,
+     "unread": true
     },
     "public": {
      "default": false
@@ -4885,7 +4893,8 @@
      "default": false
     },
     "virtual": {
-     "default": false
+     "default": false,
+     "unread": true
     }
    },
    "apic": [
@@ -5189,7 +5198,8 @@
      "default": false
     },
     "primary_ip": {
-     "default": false
+     "default": false,
+     "unread": true
     },
     "public": {
      "default": false
@@ -5198,7 +5208,8 @@
      "default": false
     },
     "virtual": {
-     "default": false
+     "default": false,
+     "unread": true
     }
    },
    "apic": [
@@ -6434,7 +6445,8 @@
      "default": "unspecified"
     },
     "target_dscp": {
-     "default": "unspecified"
+     "default": "unspecified",
+     "unread": true
     }
    },
    "key": [
@@ -6478,7 +6490,8 @@
      "default": false
     },
     "forged_transmit": {
-     "default": false
+     "default": false,
+     "unread": true
     },
     "ip": {
      "default": "0.0.0.0"
@@ -6494,7 +6507,8 @@
      "default": "00:22:BD:F8:19:FF"
     },
     "mac_change": {
-     "default": false
+     "default": false,
+     "unread": true
     },
     "mode": {
      "default": "regular"
@@ -6511,12 +6525,14 @@
     "node2_id": {},
     "node_id": {},
     "pod": {
-     "default": 1
+     "default": 1,
+     "unread": true
     },
     "pod_id": {},
     "port": {},
     "promiscous_mode": {
-     "default": false
+     "default": false,
+     "unread": true
     },
     "scope": {
      "default": "local"
@@ -6649,7 +6665,8 @@
     "loopbacks": {},
     "node_id": {},
     "pod": {
-     "default": 1
+     "default": 1,
+     "unread": true
     },
     "pod_id": {},
     "router_id": {},
@@ -6707,7 +6724,8 @@
     "loopbacks": {},
     "node_id": {},
     "pod": {
-     "default": 1
+     "default": 1,
+     "unread": true
     },
     "pod_id": {},
     "router_id": {},
@@ -6737,7 +6755,8 @@
      "default": false
     },
     "forged_transmit": {
-     "default": false
+     "default": false,
+     "unread": true
     },
     "ip": {
      "default": "0.0.0.0"
@@ -6753,7 +6772,8 @@
      "default": "00:22:BD:F8:19:FF"
     },
     "mac_change": {
-     "default": false
+     "default": false,
+     "unread": true
     },
     "mode": {
      "default": "regular"
@@ -6769,11 +6789,13 @@
     },
     "node2_id": {},
     "pod": {
-     "default": 1
+     "default": 1,
+     "unread": true
     },
     "port": {},
     "promiscous_mode": {
-     "default": false
+     "default": false,
+     "unread": true
     },
     "scope": {
      "default": "local"
@@ -9691,7 +9713,8 @@
      "default": false
     },
     "as_propagate": {
-     "default": "none"
+     "default": "none",
+     "unread": true
     },
     "bfd": {
      "default": false
@@ -10168,7 +10191,8 @@
     "peer_prefix_policy": {},
     "remote_as": {},
     "unicast_address_family": {
-     "default": true
+     "default": true,
+     "unread": true
     }
    },
    "key": [
@@ -10184,7 +10208,8 @@
     "pod_id": {},
     "router_id": {},
     "router_id_as_loopback": {
-     "default": false
+     "default": false,
+     "unread": true
     }
    },
    "apic": [

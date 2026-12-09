@@ -68,6 +68,8 @@ export interface Combined {
 export interface CatalogAttr {
   default?: YamlValue;
   list?: boolean;
+  /** nac-aci が YAML から読まない（defaults.yaml にあるだけ。要件 11 節）。シートの列にしない */
+  unread?: boolean;
 }
 
 /** カタログのパス（list か map） */

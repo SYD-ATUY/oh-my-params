@@ -86,11 +86,6 @@ extra_attrs: {}
 # Attributes read by the module from a re-shaped list, not from the data model.
 ignore_attrs:
   interface_policies.nodes: [name, role]
-  # nac-aci reads pod_id; pod is only the key of its default (default_inherited.default_key below)
-  tenants.l3outs.nodes: [pod]
-  tenants.l3outs.nodes.interfaces: [pod]
-  tenants.l3outs.node_profiles.nodes: [pod]
-  tenants.l3outs.node_profiles.interface_profiles.interfaces: [pod]
 
 # Values shown masked unless the user turns masking off. Matched against the
 # attribute name (regex, case-insensitive) and against full paths.

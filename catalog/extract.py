@@ -33,6 +33,7 @@ CHAIN_RE = re.compile(rf"\b({IDENT})((?:\.{IDENT})+)")
 FOR_RE = re.compile(rf"\bfor\s+({IDENT})(?:\s*,\s*({IDENT}))?\s+in\s+")
 FOREACH_RE = re.compile(rf"for_each\s*=\s*\{{\s*for\s+({IDENT})(?:\s*,\s*({IDENT}))?\s+in\s+")
 KEY_LINE_RE = re.compile(r"^\s*key\s*=\s*(.+)$", re.M)
+READ_FORM_RE = re.compile(r"try\(\s*[\w.\[\]]+\.(\w+)\s*,\s*local\.defaults\.apic\.([\w.]+)\.\1\b")
 
 
 def strip_comments(text):
@@ -386,13 +387,25 @@ def main():
             n["attrs"].setdefault(a_, {})
             if child in sc.lists:
                 n["attrs"][a_]["list"] = True
+    # Defaults the module never reads from the YAML get "unread" (requirement 11): the sheets show no column for
+    # them. Evidence of a read, besides the scan: the module's usual form try(<value>.<attr>, local.defaults.apic.<path>.<attr>),
+    # which also covers loop variables the scan cannot follow. An item the module passes whole to a submodule
+    # (its parent reads it by name and nothing inside it) is not judged: the submodule reads its contents.
+    text_all = "\n".join(strip_comments(f.read_text()) for f in sorted(repo.glob("aci_*.tf")))
+    read_by_form = {m.group(2) + "." + m.group(1) for m in READ_FORM_RE.finditer(text_all)}
     for p, vals in d["objects"].items():
         n = node(p)
+        parent, _, last = p.rpartition(".")
+        passed_whole = last in sc.attrs.get(parent, set())
+        judged = bool(sc.attrs.get(p)) or sc.lists.get(p) == "scalar" or not passed_whole
         for k, v in vals.items():
             child = f"{p}.{k}" if p else k
             if child in nodes and nodes[child]["kind"] == "list":
                 continue
             n["attrs"].setdefault(k, {})["default"] = v
+            if (judged and k != "name_suffix" and not isinstance(v, dict) and k not in sc.attrs.get(p, set())
+                    and f"{p}.{k}" not in read_by_form):
+                n["attrs"][k]["unread"] = True
     for p, ks in sc.keys.items():
         if p in nodes and nodes[p]["kind"] == "list":
             nodes[p]["key"] = ks
